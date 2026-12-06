@@ -1,0 +1,7 @@
+numpy
+scipy
+trimesh
+nibabel
+nilearn
+scikit-image
+fast-simplification

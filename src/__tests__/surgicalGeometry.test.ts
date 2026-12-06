@@ -1,0 +1,44 @@
+// @vitest-environment node
+import { Vector3 } from 'three'
+import { expect, it } from 'vitest'
+import { SURGICAL_APPROACHES } from '../data/approaches'
+import { getReachRegionMatrix, getSurgicalGeometry, world } from '../components/viewport/surgicalGeometry'
+import { evaluateApproachCoverage } from '../engine/reachEvaluator'
+import type { ReachRegionPrimitive } from '../types/neuro'
+import { threeToRas } from '../utils/coordinates'
+
+it('uses and reflects both Kempe limbs with a fallback to the default or legacy incision', () => {
+  const approach = SURGICAL_APPROACHES.find(({ id }) => id === 'trauma-hemispheric-flap')!
+  const kempe = approach.incisionVariants.find(({ id }) => id === 'trauma-kempe')!
+  const right = getSurgicalGeometry(approach, false, kempe.id)
+  const left = getSurgicalGeometry(approach, true, kempe.id)
+  expect(right.incision).toEqual(kempe.pointsRas.map(world))
+  expect(right.secondaryIncision).toEqual(kempe.secondaryPointsRas!.map(world))
+  expect(left.incision).toEqual(right.incision.map((point) => point.clone().setX(-point.x)))
+  expect(left.secondaryIncision).toEqual(right.secondaryIncision.map((point) => point.clone().setX(-point.x)))
+  const fallback = getSurgicalGeometry(approach, false, 'unknown')
+  expect(fallback.incision).toEqual(approach.incision.pointsRas.map(world))
+  expect(fallback.secondaryIncision).toEqual([])
+  expect(getSurgicalGeometry({ ...approach, incisionVariants: [] }, false)).toEqual(fallback)
+})
+
+it('renders a reflected, rotated ellipsoid in the same coordinates used to evaluate coverage', () => {
+  const coreRegion: ReachRegionPrimitive = {
+    centerRas: [10, 20, 30], radiiRasMm: [11, 3, 5], rotationDeg: [18, 37, -29],
+  }
+  const approach = SURGICAL_APPROACHES[0]
+  const route = { ...approach, reachEnvelope: { ...approach.reachEnvelope, coreRegions: [coreRegion], extendedRegions: [] } }
+  const matrix = getReachRegionMatrix(coreRegion, false)
+  const mirror = getReachRegionMatrix(coreRegion, true)
+  expect(new Vector3().applyMatrix4(mirror)).toEqual(world([-10, 20, 30]))
+
+  for (const axis of [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]) {
+    const right = axis.clone().applyMatrix4(matrix)
+    expect(axis.clone().applyMatrix4(mirror)).toEqual(right.setX(-right.x))
+    for (const [scale, status] of [[0.99, 'full'], [1.01, 'uncovered']] as const) {
+      const point = axis.clone().multiplyScalar(scale).applyMatrix4(mirror)
+      const coverage = evaluateApproachCoverage(route, { centerRas: threeToRas(point.toArray()), radiusMm: 0 }, true)
+      expect(coverage.status).toBe(status)
+    }
+  }
+})

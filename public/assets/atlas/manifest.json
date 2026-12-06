@@ -1,0 +1,966 @@
+{
+  "coordinateSystem": "MNI152 RAS+ mm",
+  "rasToThree": [
+    [
+      -0.01,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0.01,
+      0
+    ],
+    [
+      0,
+      0.01,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1
+    ]
+  ],
+  "bodyParts3dRegistration": {
+    "matrix": [
+      [
+        -1.31024151,
+        0,
+        0,
+        -0.6523718015
+      ],
+      [
+        0,
+        -1.30650343,
+        0,
+        -135.91248129
+      ],
+      [
+        0,
+        0,
+        1.21133246,
+        -1897.49633789
+      ],
+      [
+        0,
+        0,
+        0,
+        1
+      ]
+    ],
+    "inputAxes": [
+      "left",
+      "posterior",
+      "superior"
+    ],
+    "neckCutZ": -188.78645330598147,
+    "meshIds": {
+      "skull_vault": [
+        "FMA52734",
+        "FMA52788",
+        "FMA52789",
+        "FMA52738",
+        "FMA52739",
+        "FMA52735"
+      ],
+      "skull_base": [
+        "FMA52736",
+        "FMA52740",
+        "FMA52892",
+        "FMA52893",
+        "FMA53649",
+        "FMA53650",
+        "FMA53647",
+        "FMA53648",
+        "FMA53645",
+        "FMA53646",
+        "FMA9710",
+        "FMA53655",
+        "FMA53656",
+        "FMA52748"
+      ],
+      "cervical_spine": [
+        "FMA12519",
+        "FMA12520",
+        "FMA12521",
+        "FMA12522",
+        "FMA25058",
+        "FMA13896",
+        "FMA13897"
+      ],
+      "skin_head_neck": [
+        "FMA7163"
+      ]
+    },
+    "method": "Axis sign conversion and three scale factors fitted against the fsaverage5 pial surfaces and checked against the occipital opening and upper cervical canal."
+  },
+  "centroidDefinition": "Area-weighted mesh surface centroid before export",
+  "references": {
+    "fsaverage": "https://nilearn.github.io/stable/modules/generated/nilearn.datasets.fetch_surf_fsaverage.html",
+    "fsaverageDatasetLicense": "https://nilearn.github.io/dev/modules/description/fsaverage5.html#license",
+    "registration": "https://surfer.nmr.mgh.harvard.edu/fswiki/CoordinateSystems",
+    "freesurferTerms": "https://surfer.nmr.mgh.harvard.edu/registration.html",
+    "fslTerms": "https://fsl.fmrib.ox.ac.uk/fsl/docs/license.html",
+    "fslLicense": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "harvardOxford": "https://nilearn.github.io/stable/modules/generated/nilearn.datasets.fetch_atlas_harvard_oxford.html",
+    "diedrichsen": "https://doi.org/10.1016/j.neuroimage.2009.01.045",
+    "skullBase": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6170943/",
+    "foramina": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3698894/",
+    "sylvianFissure": "https://www.ncbi.nlm.nih.gov/books/NBK574552/"
+  },
+  "provenanceNotes": {
+    "cortex": "FreeSurfer affine followed by an envelope fit. Nilearn lists the fsaverage5 dataset license as unknown. See the upstream terms for redistribution.",
+    "ventricles": "Harvard–Oxford lateral ventricles with modeled temporal and occipital horn extensions, interventricular foramina, third and fourth ventricles and aqueduct.",
+    "brainstem": "Harvard–Oxford brainstem with authored pontine divisions and a modeled medulla-to-cord transition through the BodyParts3D upper cervical canal.",
+    "fslDerivatives": "Harvard–Oxford and Diedrichsen/FSL FNIRT atlas labels were converted to smoothed, decimated surfaces under CC BY-SA 4.0.",
+    "bodyParts3d": "BodyParts3D 3.0, © DBCLS. The skull, facial bones, upper cervical spine, and outer skin share one affine. The supplied skin exterior has smooth ear regions. The skin is cut 12 mm below the C4 bone.",
+    "schematicModels": "Dura, vessels, cranial nerves, callosum, fornix, pituitary and pineal use authored landmarks for education. Clinical registration has not been validated."
+  },
+  "structures": [
+    {
+      "id": "cortex_left",
+      "file": "cortex_left.glb",
+      "layer": "cortex",
+      "source": "fsaverage5_mni152",
+      "license": "BSD-3-Clause (nilearn / FreeSurfer fsaverage5)",
+      "boundsRas": {
+        "min": [
+          -68.73890133516471,
+          -103.42869256929391,
+          -46.491204292702676
+        ],
+        "max": [
+          -0.1499999999999999,
+          70.3869337047577,
+          79.58697499580383
+        ]
+      },
+      "centroidRas": [
+        -29.474288876417937,
+        -17.49251546712539,
+        16.058486223072215
+      ],
+      "vertices": 10242,
+      "faces": 20480,
+      "defaultColor": "#D9B3A6",
+      "defaultOpacity": 0.45
+    },
+    {
+      "id": "cortex_right",
+      "file": "cortex_right.glb",
+      "layer": "cortex",
+      "source": "fsaverage5_mni152",
+      "license": "BSD-3-Clause (nilearn / FreeSurfer fsaverage5)",
+      "boundsRas": {
+        "min": [
+          0.15,
+          -102.7334437013626,
+          -47.52485539531708
+        ],
+        "max": [
+          69.86278054928513,
+          70.9371393807411,
+          80.36564657230377
+        ]
+      },
+      "centroidRas": [
+        30.15480559364838,
+        -15.998331088216647,
+        15.143867146919755
+      ],
+      "vertices": 8002,
+      "faces": 16000,
+      "defaultColor": "#D9B3A6",
+      "defaultOpacity": 0.45
+    },
+    {
+      "id": "ventricles",
+      "file": "ventricles.glb",
+      "layer": "deep",
+      "source": "harvard_oxford_mni152+neuroapproach_schematic_ras",
+      "license": "CC BY-SA 4.0",
+      "boundsRas": {
+        "min": [
+          -33.2384831905365,
+          -63.20702128678966,
+          -44.14410232222631
+        ],
+        "max": [
+          34.544654846191406,
+          29.670272827148438,
+          28.648670196533203
+        ]
+      },
+      "centroidRas": [
+        -0.10742157000322071,
+        -17.923867743356233,
+        7.606879914918149
+      ],
+      "vertices": 15314,
+      "faces": 30588,
+      "defaultColor": "#7FA7C9",
+      "defaultOpacity": 0.6
+    },
+    {
+      "id": "basal_ganglia_left",
+      "file": "basal_ganglia_left.glb",
+      "layer": "deep",
+      "source": "harvard_oxford_mni152",
+      "license": "CC BY-SA 4.0",
+      "boundsRas": {
+        "min": [
+          -32.6956102848053,
+          -22.74756407737732,
+          -13.624647378921509
+        ],
+        "max": [
+          -4.335601806640625,
+          25.438220977783203,
+          26.367366790771484
+        ]
+      },
+      "centroidRas": [
+        -19.550722743613296,
+        1.2480346734829892,
+        3.7503485130917924
+      ],
+      "vertices": 7716,
+      "faces": 15420,
+      "defaultColor": "#C7A27C",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "basal_ganglia_right",
+      "file": "basal_ganglia_right.glb",
+      "layer": "deep",
+      "source": "harvard_oxford_mni152",
+      "license": "CC BY-SA 4.0",
+      "boundsRas": {
+        "min": [
+          5.304893237995504,
+          -23.444546461105347,
+          -12.689432144165039
+        ],
+        "max": [
+          33.69561004638672,
+          26.087718963623047,
+          26.571611339891085
+        ]
+      },
+      "centroidRas": [
+        20.04364476853712,
+        2.405009572764062,
+        4.102849897588597
+      ],
+      "vertices": 6646,
+      "faces": 13280,
+      "defaultColor": "#C7A27C",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "thalamus_left",
+      "file": "thalamus_left.glb",
+      "layer": "deep",
+      "source": "harvard_oxford_mni152",
+      "license": "CC BY-SA 4.0",
+      "boundsRas": {
+        "min": [
+          -23.160046577453613,
+          -38.12426161766052,
+          -5.692792177200317
+        ],
+        "max": [
+          0.6956100463867188,
+          0.6478538513183594,
+          19.695594787597656
+        ]
+      },
+      "centroidRas": [
+        -9.94728033739724,
+        -19.188359264916535,
+        5.818226580687349
+      ],
+      "vertices": 3850,
+      "faces": 7696,
+      "defaultColor": "#A9B48F",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "thalamus_right",
+      "file": "thalamus_right.glb",
+      "layer": "deep",
+      "source": "harvard_oxford_mni152",
+      "license": "CC BY-SA 4.0",
+      "boundsRas": {
+        "min": [
+          0.30438971519470215,
+          -37.28770160675049,
+          -5.126314878463745
+        ],
+        "max": [
+          23.695039749145508,
+          0.6934585571289062,
+          20.41452407836914
+        ]
+      },
+      "centroidRas": [
+        10.955137008118589,
+        -18.320372004535088,
+        6.277565918111891
+      ],
+      "vertices": 3782,
+      "faces": 7560,
+      "defaultColor": "#A9B48F",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "hippocampus_left",
+      "file": "hippocampus_left.glb",
+      "layer": "deep",
+      "source": "harvard_oxford_mni152",
+      "license": "CC BY-SA 4.0",
+      "boundsRas": {
+        "min": [
+          -36.66858100891113,
+          -43.415855884552,
+          -29.69156374325128
+        ],
+        "max": [
+          -7.628467559814453,
+          2.1812076568603516,
+          5.692506957521681
+        ]
+      },
+      "centroidRas": [
+        -23.504434766615372,
+        -18.07756234637651,
+        -14.488964242233424
+      ],
+      "vertices": 3346,
+      "faces": 6684,
+      "defaultColor": "#C79AA8",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "hippocampus_right",
+      "file": "hippocampus_right.glb",
+      "layer": "deep",
+      "source": "harvard_oxford_mni152",
+      "license": "CC BY-SA 4.0",
+      "boundsRas": {
+        "min": [
+          9.729269981384277,
+          -40.695037603378296,
+          -29.69504189491272
+        ],
+        "max": [
+          38.64592361450195,
+          4.5726318359375,
+          6.574642181396484
+        ]
+      },
+      "centroidRas": [
+        24.63259384529691,
+        -16.333123692627666,
+        -14.58892998610761
+      ],
+      "vertices": 5382,
+      "faces": 10756,
+      "defaultColor": "#C79AA8",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "corpus_callosum",
+      "file": "corpus_callosum.glb",
+      "layer": "deep",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -23.78779083840364,
+          -39.98014377816754,
+          -9.615942850374356
+        ],
+        "max": [
+          23.78779083840364,
+          31.857011337771837,
+          27.701106345654907
+        ]
+      },
+      "centroidRas": [
+        -7.490264532621466e-05,
+        -8.516889717274351,
+        15.1031946416114
+      ],
+      "vertices": 2250,
+      "faces": 4488,
+      "defaultColor": "#D9C7B8",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "brainstem",
+      "file": "brainstem.glb",
+      "layer": "posterior_fossa",
+      "source": "harvard_oxford_mni152+neuroapproach_schematic_ras",
+      "license": "CC BY-SA 4.0",
+      "boundsRas": {
+        "min": [
+          -21.695602655410767,
+          -51.67039394378662,
+          -174.0
+        ],
+        "max": [
+          23.69225311279297,
+          -10.307781219482422,
+          0.6911602020263672
+        ]
+      },
+      "centroidRas": [
+        0.5041304005381112,
+        -33.42683157287997,
+        -55.29424886079718
+      ],
+      "vertices": 19293,
+      "faces": 38574,
+      "defaultColor": "#CDB0A3",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "cerebellum",
+      "file": "cerebellum.glb",
+      "layer": "posterior_fossa",
+      "source": "diedrichsen_fsl_mnifnirt",
+      "license": "CC BY-SA 4.0",
+      "boundsRas": {
+        "min": [
+          -56.68479100172649,
+          -93.69559526443481,
+          -66.64859318733215
+        ],
+        "max": [
+          57.69561004638672,
+          -26.429153442382812,
+          2.2869491577148438
+        ]
+      },
+      "centroidRas": [
+        0.7391848820986735,
+        -59.56751217439701,
+        -35.083591993725754
+      ],
+      "vertices": 26821,
+      "faces": 53636,
+      "defaultColor": "#BFA096",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "pituitary_sella",
+      "file": "pituitary_sella.glb",
+      "layer": "deep",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -7.0,
+          -1.0,
+          -28.0
+        ],
+        "max": [
+          7.0,
+          9.0,
+          -11.512833863089323
+        ]
+      },
+      "centroidRas": [
+        2.4072863240442924e-06,
+        3.6775181654758193,
+        -22.63246279711757
+      ],
+      "vertices": 800,
+      "faces": 1592,
+      "defaultColor": "#D9C7B8",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "pineal",
+      "file": "pineal.glb",
+      "layer": "deep",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -3.5,
+          -35.086538829916506,
+          -1.2449783543673143
+        ],
+        "max": [
+          3.5,
+          -26.913461170083494,
+          5.244978354367314
+        ]
+      },
+      "centroidRas": [
+        3.4264573158593266e-16,
+        -30.999999999999932,
+        1.999999999999997
+      ],
+      "vertices": 642,
+      "faces": 1280,
+      "defaultColor": "#D9C7B8",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "dura_falx_tentorium",
+      "file": "dura_falx_tentorium.glb",
+      "layer": "dura",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -66.00000000000001,
+          -123.88169601553099,
+          -43.575
+        ],
+        "max": [
+          66.00000000000001,
+          69.08648245040348,
+          78.28822767292667
+        ]
+      },
+      "centroidRas": [
+        0.0056930126985953134,
+        -63.29221587701275,
+        8.014197510631654
+      ],
+      "vertices": 9216,
+      "faces": 18424,
+      "defaultColor": "#9C8F86",
+      "defaultOpacity": 0.25
+    },
+    {
+      "id": "skull_vault",
+      "file": "skull_vault.glb",
+      "layer": "skull",
+      "source": "BodyParts3D_3.0_MNI152_aligned",
+      "license": "CC-BY-SA 2.1 Japan (BodyParts3D, © DBCLS)",
+      "boundsRas": {
+        "min": [
+          -94.1112571405142,
+          -138.78010191619808,
+          -96.91906628472643
+        ],
+        "max": [
+          94.51467279111074,
+          102.23267155088861,
+          86.9308637875536
+        ]
+      },
+      "centroidRas": [
+        0.1262772480028865,
+        -26.44367059485254,
+        -1.2602526390298685
+      ],
+      "vertices": 16749,
+      "faces": 33466,
+      "defaultColor": "#A89A82",
+      "defaultOpacity": 0.18
+    },
+    {
+      "id": "skull_base",
+      "file": "skull_base.glb",
+      "layer": "skull",
+      "source": "BodyParts3D_3.0_MNI152_aligned",
+      "license": "CC-BY-SA 2.1 Japan (BodyParts3D, © DBCLS)",
+      "boundsRas": {
+        "min": [
+          -78.95783302803471,
+          -5.86952356972548,
+          -158.44000794236786
+        ],
+        "max": [
+          79.36838473022252,
+          118.8529724655688,
+          -13.158334314512581
+        ]
+      },
+      "centroidRas": [
+        0.4657469876943827,
+        53.36569015663532,
+        -76.20245797595065
+      ],
+      "vertices": 14992,
+      "faces": 29968,
+      "defaultColor": "#96876F",
+      "defaultOpacity": 0.35
+    },
+    {
+      "id": "cervical_spine",
+      "file": "cervical_spine.glb",
+      "layer": "cervical_spine",
+      "source": "BodyParts3D_3.0_MNI152_aligned",
+      "license": "CC-BY-SA 2.1 Japan (BodyParts3D, © DBCLS)",
+      "boundsRas": {
+        "min": [
+          -55.63531786936999,
+          -76.27879101191866,
+          -177.03364282243516
+        ],
+        "max": [
+          54.79148614414483,
+          -4.009309474189127,
+          -91.92494881759565
+        ]
+      },
+      "centroidRas": [
+        0.41561840940978045,
+        -30.75432247012389,
+        -134.53528906670164
+      ],
+      "vertices": 9192,
+      "faces": 18420,
+      "defaultColor": "#A4967E",
+      "defaultOpacity": 0.9
+    },
+    {
+      "id": "skin_head_neck",
+      "file": "skin_head_neck.glb",
+      "layer": "skin",
+      "source": "BodyParts3D_3.0_MNI152_aligned",
+      "license": "CC-BY-SA 2.1 Japan (BodyParts3D, © DBCLS)",
+      "boundsRas": {
+        "min": [
+          -118.24969746326684,
+          -144.15282041655485,
+          -188.78645330598147
+        ],
+        "max": [
+          118.66065857984717,
+          139.72970319896953,
+          91.12400010460192
+        ]
+      },
+      "centroidRas": [
+        0.14101510690794652,
+        -11.893144574906847,
+        -55.7808544902487
+      ],
+      "vertices": 11756,
+      "faces": 23500,
+      "defaultColor": "#D5B5A0",
+      "defaultOpacity": 0.3
+    },
+    {
+      "id": "arteries_willis_anterior",
+      "file": "arteries_willis_anterior.glb",
+      "layer": "arteries",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -20.083613243682155,
+          -27.050586350477538,
+          -38.276225310601006
+        ],
+        "max": [
+          20.083613243682155,
+          35.798115853566266,
+          36.076425194183535
+        ]
+      },
+      "centroidRas": [
+        0.0008546784192400669,
+        7.369604766827524,
+        -6.092425313398833
+      ],
+      "vertices": 3706,
+      "faces": 7368,
+      "defaultColor": "#C8302E",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "arteries_mca_left",
+      "file": "arteries_mca_left.glb",
+      "layer": "arteries",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -63.345770416245294,
+          -39.257494721578865,
+          -10.59045460638199
+        ],
+        "max": [
+          -12.508251067894571,
+          12.301263976219655,
+          25.187409718941513
+        ]
+      },
+      "centroidRas": [
+        -41.442896591664685,
+        -8.431095463503912,
+        1.618587044308546
+      ],
+      "vertices": 1694,
+      "faces": 3360,
+      "defaultColor": "#C8302E",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "arteries_mca_right",
+      "file": "arteries_mca_right.glb",
+      "layer": "arteries",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          12.508251067894571,
+          -39.257494721578865,
+          -10.59045460638199
+        ],
+        "max": [
+          63.345770416245294,
+          12.301263976219655,
+          25.187409718941513
+        ]
+      },
+      "centroidRas": [
+        41.442893101789245,
+        -8.431099237792953,
+        1.6185887698642198
+      ],
+      "vertices": 1694,
+      "faces": 3360,
+      "defaultColor": "#C8302E",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "arteries_posterior",
+      "file": "arteries_posterior.glb",
+      "layer": "arteries",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -39.464734225824294,
+          -67.35575794991817,
+          -127.62054196459479
+        ],
+        "max": [
+          39.45619208383075,
+          -12.603748284223624,
+          -5.457499466322617
+        ]
+      },
+      "centroidRas": [
+        0.07951104050755142,
+        -32.179184652036376,
+        -53.61489373591394
+      ],
+      "vertices": 6278,
+      "faces": 12504,
+      "defaultColor": "#C8302E",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "veins_dural_sinuses",
+      "file": "veins_dural_sinuses.glb",
+      "layer": "veins",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -73.45813603443685,
+          -126.55597961011654,
+          -64.22127539436971
+        ],
+        "max": [
+          73.45813603443685,
+          72.27745496849471,
+          80.76952176206272
+        ]
+      },
+      "centroidRas": [
+        -1.32600612150905e-06,
+        -58.66962336389578,
+        -10.301782936384885
+      ],
+      "vertices": 10338,
+      "faces": 20616,
+      "defaultColor": "#3B5BA9",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "veins_deep_galen",
+      "file": "veins_deep_galen.glb",
+      "layer": "veins",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -24.04568411103155,
+          -42.16772705796791,
+          -9.227471954081311
+        ],
+        "max": [
+          24.04568411103155,
+          2.1614812484974872,
+          15.130676363452881
+        ]
+      },
+      "centroidRas": [
+        -7.962687326996663e-07,
+        -25.32189158750731,
+        3.387796741235338
+      ],
+      "vertices": 2182,
+      "faces": 4344,
+      "defaultColor": "#3B5BA9",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "cn2_optic",
+      "file": "cn2_optic.glb",
+      "layer": "cranial_nerves",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -30.622753634929513,
+          -23.596663759032246,
+          -22.79999963302584
+        ],
+        "max": [
+          30.622753634929513,
+          47.7788906472176,
+          -6.897609656837227
+        ]
+      },
+      "centroidRas": [
+        -2.4096690455412556e-06,
+        13.413877611191156,
+        -15.377689389348031
+      ],
+      "vertices": 1822,
+      "faces": 3624,
+      "defaultColor": "#F1E4B8",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "cn3_4_6_ocular",
+      "file": "cn3_4_6_ocular.glb",
+      "layer": "cranial_nerves",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -27.579216727434222,
+          -40.43764592526541,
+          -41.39626120074561
+        ],
+        "max": [
+          27.579216727434222,
+          31.21812835574658,
+          -9.591031284210306
+        ]
+      },
+      "centroidRas": [
+        6.553238480247947e-07,
+        -2.357307223897548,
+        -22.3342361401561
+      ],
+      "vertices": 3900,
+      "faces": 7776,
+      "defaultColor": "#F1E4B8",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "cn5_trigeminal",
+      "file": "cn5_trigeminal.glb",
+      "layer": "cranial_nerves",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -35.20305312404726,
+          -31.653660607146133,
+          -45.19814402665328
+        ],
+        "max": [
+          35.20305312404726,
+          31.240299292441932,
+          -21.085587755840933
+        ]
+      },
+      "centroidRas": [
+        -9.659701287714686e-06,
+        -5.486804370856653,
+        -29.255305495808173
+      ],
+      "vertices": 2152,
+      "faces": 4272,
+      "defaultColor": "#F1E4B8",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "cn7_8_cpa",
+      "file": "cn7_8_cpa.glb",
+      "layer": "cranial_nerves",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -43.144778454731814,
+          -39.21668426708933,
+          -43.27883609143997
+        ],
+        "max": [
+          43.144778454731814,
+          -32.333660053313274,
+          -36.24013773898461
+        ]
+      },
+      "centroidRas": [
+        -8.138113803729255e-08,
+        -35.45530157484259,
+        -40.00205884322662
+      ],
+      "vertices": 1256,
+      "faces": 2496,
+      "defaultColor": "#F1E4B8",
+      "defaultOpacity": 1.0
+    },
+    {
+      "id": "cn9_12_lower",
+      "file": "cn9_12_lower.glb",
+      "layer": "cranial_nerves",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -27.408108553687743,
+          -47.540527257912395,
+          -80.13507549747052
+        ],
+        "max": [
+          27.408108553687743,
+          -30.27552186020959,
+          -43.46056631961687
+        ]
+      },
+      "centroidRas": [
+        -1.7987381740466338e-06,
+        -37.43663937805879,
+        -57.963938884862
+      ],
+      "vertices": 2272,
+      "faces": 4512,
+      "defaultColor": "#F1E4B8",
+      "defaultOpacity": 1.0
+    }
+  ]
+}

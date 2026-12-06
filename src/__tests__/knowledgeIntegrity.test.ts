@@ -1,0 +1,296 @@
+import { describe, expect, it } from 'vitest'
+import manifest from '../../public/assets/atlas/manifest.json'
+import { ANATOMY_CATALOG, ANATOMY_LAYERS, CRANIOMETRIC_LANDMARKS } from '../data/anatomyCatalog'
+import { SURGICAL_APPROACHES } from '../data/approaches'
+import { LESION_SCENARIOS } from '../data/scenarios'
+import type { BilingualText, RasPoint3D } from '../types/neuro'
+
+const expectedScenarios = [
+  'acoma-aneurysm', 'pcoma-mca-aneurysm', 'putaminal-ich', 'cerebellar-ich', 'sellar-tuberculum',
+  'cpa-vestibular-schwannoma', 'petroclival-tentorial', 'parasagittal-falcine', 'pineal-posterior-3v',
+  'cortical-sylvian-avm', 'trauma-sdh-malignant-mca', 'mvd-tn-hfs', 'foramen-magnum-ventral',
+  'ventricular-trigone-colloid', 'insular-medial-temporal', 'medial-sphenoid-clinoid',
+  'basilar-apex-aneurysm', 'trigeminal-schwannoma',
+]
+const expectedApproaches = [
+  'pterional', 'orbitozygomatic', 'subfrontal', 'anterior-interhemispheric', 'transsylvian-insular',
+  'transcortical-convexity', 'subtemporal-kawase', 'retrosigmoid', 'midline-suboccipital', 'far-lateral',
+  'supracerebellar-infratentorial', 'endoscopic-endonasal', 'trauma-hemispheric-flap',
+  'subtemporal', 'modified-subtemporal', 'lateral-supraorbital', 'modified-lateral-supraorbital',
+]
+const expectedVariants: Record<string, string[]> = {
+  retrosigmoid: ['retrosigmoid-linear', 'retrosigmoid-c', 'retrosigmoid-lazy-s'],
+  pterional: ['pterional-standard', 'pterional-mini'],
+  'trauma-hemispheric-flap': ['trauma-rqm', 'trauma-kempe'],
+  subfrontal: ['subfrontal-unilateral', 'subfrontal-eyebrow', 'subfrontal-bicoronal'],
+  'far-lateral': ['far-lateral-hockey', 'far-lateral-retroauricular', 'far-lateral-horseshoe'],
+  subtemporal: ['subtemporal-horseshoe', 'subtemporal-linear', 'subtemporal-qmark'],
+  'modified-subtemporal': ['mod-subtemporal-ext-qmark', 'mod-subtemporal-arch'],
+  'subtemporal-kawase': ['kawase-qmark', 'kawase-horseshoe'],
+  'lateral-supraorbital': ['lso-hernesniemi', 'lso-short-frontotemporal'],
+  'modified-lateral-supraorbital': ['mlso-extended-hairline', 'mlso-eyebrow-lateral'],
+  'endoscopic-endonasal': ['endonasal-natural'],
+}
+const expectedLandmarks = [
+  'pterion', 'mccarty-keyhole', 'asterion', 'inion', 'nasion', 'ts-junction', 'mastoid-tip',
+  'zygomatic-root', 'supraorbital-notch', 'bregma',
+]
+const structures = new Map(manifest.structures.map((entry) => [entry.id, entry]))
+const approachIds = new Set(SURGICAL_APPROACHES.map(({ id }) => id))
+
+function expectBilingual(text: BilingualText): void {
+  expect(text.zh).toMatch(/[\u3400-\u9fff]/u)
+  expect(text.en).toMatch(/[a-z]/i)
+  expect(text.zh + text.en).not.toMatch(/[()（）]/u)
+}
+
+function expectWithinBounds(point: RasPoint3D, bounds: { min: number[]; max: number[] }, margin: number): void {
+  expect(point).toHaveLength(3)
+  point.forEach((value, axis) => {
+    expect(Number.isFinite(value)).toBe(true)
+    expect(value).toBeGreaterThanOrEqual(bounds.min[axis] - margin)
+    expect(value).toBeLessThanOrEqual(bounds.max[axis] + margin)
+  })
+}
+
+describe('clinical knowledge integrity', () => {
+  it('exactly covers all 30 atlas structures, 17 approaches, 18 scenarios, and 10 landmarks', () => {
+    expect(manifest.coordinateSystem).toBe('MNI152 RAS+ mm')
+    expect(manifest.structures).toHaveLength(30)
+    expect(structures.size).toBe(30)
+    expect(ANATOMY_CATALOG.map(({ id }) => id).sort()).toEqual([...structures.keys()].sort())
+    expect(SURGICAL_APPROACHES.map(({ id }) => id).sort()).toEqual([...expectedApproaches].sort())
+    expect(LESION_SCENARIOS.map(({ id }) => id)).toEqual(expectedScenarios)
+    expect(CRANIOMETRIC_LANDMARKS.map(({ id }) => id).sort()).toEqual([...expectedLandmarks].sort())
+    expect(ANATOMY_LAYERS.map(({ id, defaultOpacity }) => [id, defaultOpacity])).toEqual([
+      ['skin', 0.30], ['skull', 0.18], ['cervical_spine', 0.90], ['dura', 0.25], ['cortex', 0.45], ['deep', 1],
+      ['posterior_fossa', 1], ['arteries', 1], ['veins', 1], ['cranial_nerves', 1],
+    ])
+    expect(ANATOMY_LAYERS.filter(({ id }) => id === 'skin' || id === 'cervical_spine')).toEqual([
+      expect.objectContaining({ id: 'skin', defaultVisible: true, defaultOpacity: 0.30 }),
+      expect.objectContaining({ id: 'cervical_spine', defaultVisible: true, defaultOpacity: 0.90 }),
+    ])
+    expect(ANATOMY_CATALOG).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'skin_head_neck', layer: 'skin' }),
+      expect.objectContaining({ id: 'cervical_spine', layer: 'cervical_spine' }),
+      expect.objectContaining({ id: 'skull_vault', defaultColor: '#A89A82' }),
+      expect.objectContaining({ id: 'skull_base', defaultColor: '#96876F' }),
+      expect.objectContaining({ id: 'cervical_spine', defaultColor: '#A4967E' }),
+    ]))
+
+    for (const structure of ANATOMY_CATALOG) {
+      expect(structure).toMatchObject({
+        layer: structures.get(structure.id)?.layer,
+        defaultColor: structures.get(structure.id)?.defaultColor,
+        defaultOpacity: structures.get(structure.id)?.defaultOpacity,
+        boundsRas: structures.get(structure.id)?.boundsRas,
+        centroidRas: structures.get(structure.id)?.centroidRas,
+      })
+      expectBilingual(structure.name)
+    }
+  })
+
+  it('defines all incision variants, a compatible default, and a connected Kempe T-bar', () => {
+    const allIds = new Set<string>()
+    for (const { id, incision, incisionVariants } of SURGICAL_APPROACHES) {
+      if (expectedVariants[id]) expect(incisionVariants.map((variant) => variant.id)).toEqual(expectedVariants[id])
+      else expect(incisionVariants).toHaveLength(2)
+      const defaults = incisionVariants.filter(({ isDefault }) => isDefault)
+      expect(defaults).toHaveLength(1)
+      expect(defaults[0]).toMatchObject(incision)
+      for (const variant of incisionVariants) {
+        expect(allIds.has(variant.id)).toBe(false)
+        allIds.add(variant.id)
+        expectBilingual(variant.name)
+        expect(variant.description).toBeTruthy()
+        for (const items of [variant.indications, variant.advantages, variant.limitations, variant.protectivePearls]) {
+          expect(items.length).toBeGreaterThan(0)
+        }
+        if (variant.id === 'trauma-kempe') {
+          expect(variant.shape).toBe('kempe-t')
+          expect(variant.secondaryPointsRas!.length).toBeGreaterThan(2)
+          expect(variant.pointsRas.slice(1, -1)).toContainEqual(variant.secondaryPointsRas!.at(-1))
+        }
+        if (id === 'endoscopic-endonasal') expect(variant.shape).toBe('endonasal')
+      }
+    }
+    expect(allIds.size).toBe(37)
+    const mini = SURGICAL_APPROACHES.find(({ id }) => id === 'pterional')!.incisionVariants[1].pointsRas
+    const lengthMm = mini.slice(1).reduce((sum, point, index) =>
+      sum + Math.hypot(...point.map((value, axis) => value - mini[index][axis])), 0)
+    expect(lengthMm).toBeGreaterThanOrEqual(50)
+    expect(lengthMm).toBeLessThanOrEqual(70)
+  })
+
+  it('defines the supraorbital burr holes, default incisions, and a high eyebrow overlay', () => {
+    const classic = SURGICAL_APPROACHES.find(({ id }) => id === 'lateral-supraorbital')!
+    const modified = SURGICAL_APPROACHES.find(({ id }) => id === 'modified-lateral-supraorbital')!
+    expect(classic.craniotomy.burrHolesRas).toHaveLength(1)
+    expect(modified.craniotomy.burrHolesRas).toHaveLength(2)
+    expect(classic.incisionVariants[0]).toMatchObject({ id: 'lso-hernesniemi', isDefault: true })
+    expect(modified.incisionVariants[0]).toMatchObject({ id: 'mlso-extended-hairline', isDefault: true })
+    const eyebrow = modified.incisionVariants[1]
+    expect(eyebrow.shape).toBe('eyebrow')
+    for (const [, , z] of eyebrow.pointsRas) {
+      expect(z).toBeGreaterThanOrEqual(-32)
+      expect(z).toBeLessThanOrEqual(-20)
+    }
+  })
+
+  it('defines finite positive RAS reach volumes and anatomical limits for every approach', () => {
+    for (const { reachEnvelope } of SURGICAL_APPROACHES) {
+      const { coreRegions, extendedRegions, anatomicalLimits, typicalTargets, blindSpots } = reachEnvelope
+      expect(coreRegions.length).toBeGreaterThan(0)
+      expect(extendedRegions.length).toBeGreaterThan(0)
+      expect(Object.values(anatomicalLimits).every((limit) => limit.length > 0)).toBe(true)
+      expect(typicalTargets.length).toBeGreaterThan(0)
+      expect(blindSpots.length).toBeGreaterThan(0)
+      for (const { centerRas, radiiRasMm, rotationDeg } of [...coreRegions, ...extendedRegions]) {
+        expectWithinBounds(centerRas, { min: [-80, -110, -85], max: [80, 85, 90] }, 0)
+        expect(radiiRasMm).toHaveLength(3)
+        expect(radiiRasMm.every((radius) => Number.isFinite(radius) && radius > 0)).toBe(true)
+        if (rotationDeg) expect(rotationDeg.every(Number.isFinite)).toBe(true)
+      }
+    }
+  })
+
+  it('defines a bilingual surgical pose with finite angles for every approach', () => {
+    const positions = ['supine', 'lateral', 'park-bench', 'prone', 'semi-sitting']
+    for (const { surgicalPose: pose } of SURGICAL_APPROACHES) {
+      expect(positions).toContain(pose.patientPosition)
+      expectBilingual(pose.positionLabel)
+      expect(pose.summary).toContain(pose.positionLabel.zh)
+      expect(pose.baseEulerDeg).toHaveLength(3)
+      for (const angle of [...pose.baseEulerDeg, pose.headTurnDeg, pose.headExtensionDeg, pose.headTiltDeg]) {
+        expect(Number.isFinite(angle)).toBe(true)
+        expect(Math.abs(angle)).toBeLessThanOrEqual(180)
+      }
+    }
+    expect(new Set(SURGICAL_APPROACHES.map(({ surgicalPose }) => surgicalPose.patientPosition))).toEqual(new Set(positions))
+  })
+
+  it('gives every draft both authoritative citations and bilingual labels', () => {
+    for (const item of [...LESION_SCENARIOS, ...SURGICAL_APPROACHES]) {
+      expectBilingual(item.name)
+      expect(item.reviewStatus).toBe('draft')
+      const citations = item.references.filter(({ title, chapterOrTopic }) => title.trim() && chapterOrTopic.trim())
+      expect(citations.map(({ source }) => source)).toEqual(expect.arrayContaining(['Rhoton', 'Neurosurgical Atlas']))
+    }
+    ANATOMY_LAYERS.forEach(({ label }) => expectBilingual(label))
+    CRANIOMETRIC_LANDMARKS.forEach(({ name, description }) => {
+      expectBilingual(name)
+      expectBilingual(description)
+    })
+    LESION_SCENARIOS.forEach(({ region }) => expectBilingual(region))
+    SURGICAL_APPROACHES.forEach(({ shortName, positioning }) => {
+      expectBilingual(shortName)
+      expectBilingual(positioning.position)
+    })
+  })
+
+  it('contains ranked, unique approach links with four atlas-linked stages per recommendation', () => {
+    const linkedApproaches = new Set<string>()
+    const ranks = ['primary', 'alternative', 'conditional']
+    for (const scenario of LESION_SCENARIOS) {
+      expect(scenario.lesionRadiusMm).toBeGreaterThan(0)
+      expect(scenario.recommendations.length).toBeGreaterThanOrEqual(2)
+      expect(scenario.recommendations.length).toBeLessThanOrEqual(4)
+      expect(scenario.recommendations[0].rank).toBe('primary')
+      expect(scenario.recommendations.filter(({ rank }) => rank === 'primary')).toHaveLength(1)
+      const unique = new Set<string>()
+      let previousRank = 0
+      let previousScore = 100
+      for (const { approachId, rank, score, corridorSteps } of scenario.recommendations) {
+        expect(approachIds.has(approachId), scenario.id).toBe(true)
+        expect(unique.has(approachId), scenario.id).toBe(false)
+        unique.add(approachId)
+        linkedApproaches.add(approachId)
+        const rankIndex = ranks.indexOf(rank)
+        expect(rankIndex).toBeGreaterThanOrEqual(previousRank)
+        expect(score).toBeLessThanOrEqual(previousScore)
+        expect(score).toBeGreaterThanOrEqual(0)
+        previousRank = rankIndex
+        previousScore = score
+        expect(corridorSteps.map(({ depthRatio }) => depthRatio)).toEqual([0.15, 0.4, 0.7, 0.95])
+        expect(corridorSteps.map(({ stepNumber }) => stepNumber)).toEqual([1, 2, 3, 4])
+        for (const { visibleStructures, structuresAtRisk, phase } of corridorSteps) {
+          expectBilingual(phase)
+          expect(visibleStructures.length).toBeGreaterThan(0)
+          expect(structuresAtRisk.length).toBeGreaterThan(0)
+          for (const id of [...visibleStructures, ...structuresAtRisk]) {
+            expect(structures.has(id), `${scenario.id}/${approachId}: ${id}`).toBe(true)
+          }
+        }
+      }
+    }
+    expect(linkedApproaches).toEqual(approachIds)
+  })
+
+  it('checks skull overlay and nasal access coordinates against their atlas envelopes', () => {
+    const vault = structures.get('skull_vault')!.boundsRas
+    const base = structures.get('skull_base')!.boundsRas
+    const skull = {
+      min: vault.min.map((value, axis) => Math.min(value, base.min[axis])),
+      max: vault.max.map((value, axis) => Math.max(value, base.max[axis])),
+    }
+    const skin = structures.get('skin_head_neck')!.boundsRas
+    CRANIOMETRIC_LANDMARKS.forEach(({ ras }) => expectWithinBounds(ras, skull, 0.51))
+    for (const { id, incisionVariants, craniotomy, defaultEntryRas } of SURGICAL_APPROACHES) {
+      expect(craniotomy.landmarkIds.every((landmark) => expectedLandmarks.includes(landmark))).toBe(true)
+      expectWithinBounds(defaultEntryRas, skull, 0.51)
+      for (const { pointsRas, secondaryPointsRas } of incisionVariants) {
+        expect(pointsRas.length).toBeGreaterThanOrEqual(3)
+        for (const limb of [pointsRas, ...(secondaryPointsRas ? [secondaryPointsRas] : [])]) {
+          limb.forEach((point, index) => {
+            expectWithinBounds(point, skin, 1.51)
+            const [x, y, z] = point
+            expect(Math.abs(x) > 65 && y >= -35.5 && y <= 4.5 && z >= -95.5 && z <= -28).toBe(false)
+            if (index > 0) expect(Math.hypot(...point.map((value, axis) => value - limb[index - 1][axis]))).toBeLessThanOrEqual(7)
+          })
+        }
+      }
+      if (id === 'endoscopic-endonasal') {
+        expect(craniotomy.boneFlapRas).toEqual([])
+        expect(craniotomy.burrHolesRas).toEqual([])
+        for (const point of [...incisionVariants[0].pointsRas, defaultEntryRas]) {
+          expectWithinBounds(point, { min: [-16, 85, -102], max: [16, 142, -78] }, 0)
+        }
+      } else {
+        expect(craniotomy.boneFlapRas.length).toBeGreaterThanOrEqual(3)
+        expect(craniotomy.burrHolesRas.length).toBeGreaterThanOrEqual(1)
+        for (const point of [...craniotomy.boneFlapRas, ...craniotomy.burrHolesRas]) {
+          expectWithinBounds(point, skull, 0.51)
+        }
+      }
+    }
+    LESION_SCENARIOS.forEach(({ lesionCenterRas }) => expectWithinBounds(lesionCenterRas, skull, 0))
+  })
+
+  it.each([
+    ['acoma-aneurysm', 'alternative', 'conditional'],
+    ['pcoma-mca-aneurysm', 'alternative', 'conditional'],
+    ['sellar-tuberculum', 'conditional', 'alternative'],
+    ['medial-sphenoid-clinoid', 'conditional', 'alternative'],
+  ])('assigns both supraorbital ranks for %s', (scenarioId, classicRank, modifiedRank) => {
+    const { recommendations } = LESION_SCENARIOS.find(({ id }) => id === scenarioId)!
+    expect(recommendations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ approachId: 'lateral-supraorbital', rank: classicRank }),
+      expect.objectContaining({ approachId: 'modified-lateral-supraorbital', rank: modifiedRank }),
+    ]))
+  })
+
+  it('includes the specified new teaching comparisons and lesion geometry', () => {
+    const [basilar, trigeminal] = LESION_SCENARIOS.slice(-2)
+    expect(basilar).toMatchObject({ id: 'basilar-apex-aneurysm', lesionCenterRas: [0, -14, -15], lesionRadiusMm: 5, category: 'aneurysm' })
+    expect(basilar.recommendations.map(({ approachId, rank }) => [approachId, rank])).toEqual([
+      ['modified-subtemporal', 'primary'], ['subtemporal', 'alternative'], ['orbitozygomatic', 'alternative'],
+    ])
+    expect(trigeminal).toMatchObject({ id: 'trigeminal-schwannoma', lesionCenterRas: [18, -14, -22], lesionRadiusMm: 14, category: 'tumor' })
+    expect(trigeminal.recommendations.map(({ approachId, rank }) => [approachId, rank])).toEqual([
+      ['modified-subtemporal', 'primary'], ['subtemporal-kawase', 'alternative'],
+      ['subtemporal', 'conditional'], ['retrosigmoid', 'conditional'],
+    ])
+    expect(LESION_SCENARIOS.find(({ id }) => id === 'petroclival-tentorial')!.recommendations)
+      .toContainEqual(expect.objectContaining({ approachId: 'modified-subtemporal', rank: 'alternative' }))
+  })
+})

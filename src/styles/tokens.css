@@ -1,0 +1,12 @@
+:root {
+  --bg-0:#0E0F11; --bg-1:#16181B; --bg-2:#1E2125; --line:#2A2E33;
+  --text-1:#E8E6E1; --text-2:#A3A09A; --text-3:#6B6862;
+  --accent:#C9A46A; --primary-rec:#7FB59A; --corridor:#5FB3B3;
+  --risk:#F08A3C; --incision:#7B4BC9; --caution:#D9A441;
+  --font-ui:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",sans-serif;
+  --font-term:"Source Serif 4",Georgia,serif;
+  --font-mono:"JetBrains Mono",Consolas,monospace;
+  --r-card:6px; --r-chip:4px; --ease:cubic-bezier(.65,0,.35,1);
+}
+.term-en { font-family:var(--font-term); font-style:italic; font-size:.92em; color:var(--text-2); }
+[data-bilingual="off"] .term-en { display:none; }

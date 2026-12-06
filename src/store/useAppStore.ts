@@ -1,0 +1,280 @@
+import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import type { PersistStorage } from 'zustand/middleware'
+import { ANATOMY_CATALOG, ANATOMY_LAYERS } from '../data/anatomyCatalog'
+import { SURGICAL_APPROACHES } from '../data/approaches'
+import { CORRIDOR_DEPTH_RATIOS, LESION_SCENARIOS } from '../data/scenarios'
+import type { AnatomyLayerId, AppMode, CameraPreset, CustomLesion, PoseAdjust, PositioningMode } from '../types/neuro'
+
+type RightTab = 'comparison' | 'craniotomy' | 'corridor'
+type DepthStepIndex = 0 | 1 | 2 | 3
+
+interface SelfTestState {
+  pickedApproachId: string | null
+  pickedRiskIds: string[]
+  submitted: boolean
+  completedCount: number
+  correctCount: number
+}
+
+interface VerificationState {
+  verifiedIds: string[]
+}
+
+interface AppState extends VerificationState {
+  mode: AppMode
+  showBilingual: boolean
+  selectedScenarioId: string
+  selectedApproachId: string
+  selectedIncisionVariantId: string
+  freeIncisionVariantId: string | null
+  showReachEnvelope: boolean
+  compareApproachId: string | null
+  activeRightTab: RightTab
+  depthStepIndex: DepthStepIndex
+  depthRatio: number
+  craniotomyOpen: boolean
+  showIncision: boolean
+  showLandmarks: boolean
+  positioningMode: PositioningMode
+  poseAdjust: PoseAdjust
+  showCorridor: boolean
+  customLesion: CustomLesion
+  layerVisibility: Record<AnatomyLayerId, boolean>
+  layerOpacity: Record<AnatomyLayerId, number>
+  cameraPreset: CameraPreset
+  hoveredStructureId: string | null
+  selfTest: SelfTestState
+  setMode: (mode: AppMode) => void
+  setShowBilingual: (enabled: boolean) => void
+  selectScenario: (id: string) => void
+  selectApproach: (id: string) => void
+  setSelectedIncisionVariantId: (id: string, freeApproachId?: string) => void
+  setShowReachEnvelope: (visible: boolean) => void
+  setCompareApproachId: (id: string | null) => void
+  setActiveRightTab: (tab: RightTab) => void
+  setDepthStepIndex: (index: DepthStepIndex) => void
+  setDepthRatio: (ratio: number) => void
+  setCraniotomyOpen: (open: boolean) => void
+  setShowIncision: (visible: boolean) => void
+  setShowLandmarks: (visible: boolean) => void
+  setPositioningMode: (mode: PositioningMode) => void
+  setPoseAdjust: (changes: Partial<PoseAdjust>) => void
+  resetPoseAdjust: () => void
+  setShowCorridor: (visible: boolean) => void
+  setCustomLesion: (changes: Partial<CustomLesion>) => void
+  setLayerVisibility: (id: AnatomyLayerId, visible: boolean) => void
+  setLayerOpacity: (id: AnatomyLayerId, opacity: number) => void
+  setCameraPreset: (preset: CameraPreset) => void
+  setHoveredStructureId: (id: string | null) => void
+  pickSelfTestApproach: (id: string | null) => void
+  toggleSelfTestRisk: (id: string) => void
+  submitSelfTest: (isCorrect: boolean) => void
+  resetSelfTestQuestion: () => void
+  setVerified: (id: string, verified: boolean) => void
+}
+
+const scenarioById = new Map(LESION_SCENARIOS.map((scenario) => [scenario.id, scenario]))
+const approachById = new Map(SURGICAL_APPROACHES.map((approach) => [approach.id, approach]))
+const approachIds = new Set(approachById.keys())
+const structureIds = new Set(ANATOMY_CATALOG.map(({ id }) => id))
+const verifiableIds = new Set([...scenarioById.keys(), ...approachIds])
+const depthIndices: DepthStepIndex[] = [0, 1, 2, 3]
+const defaultScenario = LESION_SCENARIOS[0]
+const defaultApproachId = defaultScenario.recommendations[0].approachId
+const defaultVariantIds = new Map(SURGICAL_APPROACHES.map(({ id, incisionVariants }) => [
+  id, incisionVariants.find(({ isDefault }) => isDefault)!.id,
+]))
+const initialQuestion = { pickedApproachId: null, pickedRiskIds: [], submitted: false }
+const initialDepth = { depthStepIndex: 0, depthRatio: CORRIDOR_DEPTH_RATIOS[0] } as const
+const initialPoseAdjust: PoseAdjust = { turnDeg: 0, extensionDeg: 0, tiltDeg: 0 }
+
+export function selectIncisionVariantId(state: AppState) {
+  return state.mode === 'free' ? state.freeIncisionVariantId : state.selectedIncisionVariantId
+}
+
+function layerDefaults<T>(getValue: (layer: (typeof ANATOMY_LAYERS)[number]) => T): Record<AnatomyLayerId, T> {
+  return Object.fromEntries(ANATOMY_LAYERS.map((layer) => [layer.id, getValue(layer)])) as Record<AnatomyLayerId, T>
+}
+
+function clampUnit(value: number): number {
+  return Math.min(1, Math.max(0, value))
+}
+
+function nearestDepthStep(ratio: number): DepthStepIndex {
+  return depthIndices.reduce((nearest, index) =>
+    Math.abs(CORRIDOR_DEPTH_RATIOS[index] - ratio) < Math.abs(CORRIDOR_DEPTH_RATIOS[nearest] - ratio) ? index : nearest,
+  )
+}
+
+function readVerifiedIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return [...new Set(value.filter((id): id is string => typeof id === 'string' && verifiableIds.has(id)))]
+}
+
+const verificationStorage: PersistStorage<VerificationState> = {
+  getItem(name) {
+    try {
+      if (typeof window === 'undefined') return null
+      const raw = window.localStorage.getItem(name)
+      if (raw === null) return null
+      const data = JSON.parse(raw) as { state?: { verifiedIds?: unknown }; version?: unknown } | null
+      if (data?.version !== 0) return null
+      return { state: { verifiedIds: readVerifiedIds(data.state?.verifiedIds) }, version: 0 }
+    } catch {
+      return null
+    }
+  },
+  setItem(name, value) {
+    try {
+      if (typeof window !== 'undefined') window.localStorage.setItem(name, JSON.stringify(value))
+    } catch {
+      // The live store still works when storage is disabled or full.
+    }
+  },
+  removeItem(name) {
+    try {
+      if (typeof window !== 'undefined') window.localStorage.removeItem(name)
+    } catch {
+      // Storage access can be blocked by the browser.
+    }
+  },
+}
+
+export const useAppStore = create<AppState>()(persist(
+  (set, get) => ({
+    mode: 'study',
+    showBilingual: true,
+    selectedScenarioId: defaultScenario.id,
+    selectedApproachId: defaultApproachId,
+    selectedIncisionVariantId: defaultVariantIds.get(defaultApproachId)!,
+    freeIncisionVariantId: null,
+    showReachEnvelope: false,
+    compareApproachId: null,
+    activeRightTab: 'comparison',
+    ...initialDepth,
+    craniotomyOpen: true,
+    showIncision: true,
+    showLandmarks: true,
+    positioningMode: 'anatomical',
+    poseAdjust: initialPoseAdjust,
+    showCorridor: true,
+    customLesion: {
+      centerRas: [...defaultScenario.lesionCenterRas],
+      radiusMm: defaultScenario.lesionRadiusMm,
+      category: defaultScenario.category,
+    },
+    layerVisibility: layerDefaults((layer) => layer.defaultVisible),
+    layerOpacity: layerDefaults((layer) => layer.defaultOpacity),
+    cameraPreset: 'overview',
+    hoveredStructureId: null,
+    selfTest: { ...initialQuestion, completedCount: 0, correctCount: 0 },
+    verifiedIds: [],
+
+    setMode: (mode) => set({ mode }),
+    setShowBilingual: (showBilingual) => set({ showBilingual }),
+    selectScenario: (id) => {
+      const scenario = scenarioById.get(id)
+      if (!scenario || get().selectedScenarioId === id) return
+      const selectedApproachId = scenario.recommendations[0].approachId
+      set((state) => ({
+        ...initialDepth,
+        selectedScenarioId: id,
+        selectedApproachId,
+        selectedIncisionVariantId: selectedApproachId === state.selectedApproachId
+          ? state.selectedIncisionVariantId : defaultVariantIds.get(selectedApproachId)!,
+        poseAdjust: initialPoseAdjust,
+        selfTest: { ...state.selfTest, ...initialQuestion },
+      }))
+    },
+    selectApproach: (id) => {
+      const selectedIncisionVariantId = defaultVariantIds.get(id)
+      if (!selectedIncisionVariantId) return
+      if (get().selectedApproachId === id) set({ poseAdjust: initialPoseAdjust })
+      else set({ ...initialDepth, selectedApproachId: id, selectedIncisionVariantId, poseAdjust: initialPoseAdjust })
+    },
+    setSelectedIncisionVariantId: (selectedIncisionVariantId, freeApproachId) => {
+      const { mode, selectedApproachId } = get()
+      const approach = approachById.get(mode === 'free' ? freeApproachId ?? selectedApproachId : selectedApproachId)
+      if (approach?.incisionVariants.some(({ id }) => id === selectedIncisionVariantId)) {
+        set(mode === 'free' ? { freeIncisionVariantId: selectedIncisionVariantId } : { selectedIncisionVariantId })
+      }
+    },
+    setShowReachEnvelope: (showReachEnvelope) => set({ showReachEnvelope }),
+    setCompareApproachId: (compareApproachId) => {
+      if (compareApproachId === null || approachIds.has(compareApproachId)) set({ compareApproachId })
+    },
+    setActiveRightTab: (activeRightTab) => set({ activeRightTab }),
+    setDepthStepIndex: (depthStepIndex) => set({ depthStepIndex, depthRatio: CORRIDOR_DEPTH_RATIOS[depthStepIndex] }),
+    setDepthRatio: (ratio) => {
+      if (!Number.isFinite(ratio)) return
+      const depthRatio = clampUnit(ratio)
+      set({ depthRatio, depthStepIndex: nearestDepthStep(depthRatio) })
+    },
+    setCraniotomyOpen: (craniotomyOpen) => set({ craniotomyOpen }),
+    setShowIncision: (showIncision) => set({ showIncision }),
+    setShowLandmarks: (showLandmarks) => set({ showLandmarks }),
+    setPositioningMode: (positioningMode) => set({ positioningMode }),
+    setPoseAdjust: (changes) => {
+      if (Object.values(changes).every(Number.isFinite)) {
+        set(({ poseAdjust }) => ({ poseAdjust: { ...poseAdjust, ...changes }, positioningMode: 'surgical' }))
+      }
+    },
+    resetPoseAdjust: () => {
+      if (get().poseAdjust !== initialPoseAdjust) set({ poseAdjust: initialPoseAdjust })
+    },
+    setShowCorridor: (showCorridor) => set({ showCorridor }),
+    setCustomLesion: (changes) => {
+      const lesion = { ...get().customLesion, ...changes }
+      if (!lesion.centerRas.every(Number.isFinite) || !Number.isFinite(lesion.radiusMm) || lesion.radiusMm < 0) return
+      set({ customLesion: { ...lesion, centerRas: [...lesion.centerRas] } })
+    },
+    setLayerVisibility: (id, visible) => set(({ layerVisibility }) => ({ layerVisibility: { ...layerVisibility, [id]: visible } })),
+    setLayerOpacity: (id, opacity) => {
+      if (Number.isFinite(opacity)) {
+        set(({ layerOpacity }) => ({ layerOpacity: { ...layerOpacity, [id]: clampUnit(opacity) } }))
+      }
+    },
+    setCameraPreset: (cameraPreset) => set({ cameraPreset }),
+    setHoveredStructureId: (id) => {
+      if (id === null || structureIds.has(id)) set({ hoveredStructureId: id })
+    },
+    pickSelfTestApproach: (id) => {
+      const { selfTest } = get()
+      if (!selfTest.submitted && (id === null || approachIds.has(id))) {
+        set({ selfTest: { ...selfTest, pickedApproachId: id } })
+      }
+    },
+    toggleSelfTestRisk: (id) => {
+      const { selfTest } = get()
+      if (selfTest.submitted || !structureIds.has(id)) return
+      const pickedRiskIds = selfTest.pickedRiskIds.includes(id)
+        ? selfTest.pickedRiskIds.filter((riskId) => riskId !== id)
+        : [...selfTest.pickedRiskIds, id]
+      set({ selfTest: { ...selfTest, pickedRiskIds } })
+    },
+    submitSelfTest: (isCorrect) => {
+      const { selfTest } = get()
+      if (selfTest.submitted || selfTest.pickedApproachId === null) return
+      set({ selfTest: {
+        ...selfTest,
+        submitted: true,
+        completedCount: selfTest.completedCount + 1,
+        correctCount: selfTest.correctCount + Number(isCorrect),
+      } })
+    },
+    resetSelfTestQuestion: () => set(({ selfTest }) => ({ selfTest: { ...selfTest, ...initialQuestion } })),
+    setVerified: (id, verified) => {
+      if (!verifiableIds.has(id)) return
+      const { verifiedIds } = get()
+      if (verified === verifiedIds.includes(id)) return
+      set({ verifiedIds: verified ? [...verifiedIds, id] : verifiedIds.filter((verifiedId) => verifiedId !== id) })
+    },
+  }),
+  {
+    name: 'neuroapproach-verification',
+    version: 0,
+    storage: verificationStorage,
+    partialize: ({ verifiedIds }) => ({ verifiedIds }),
+  },
+))

@@ -1,0 +1,114 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useAppStore } from '../store/useAppStore'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  useAppStore.setState(useAppStore.getInitialState(), true)
+})
+
+describe('application store', () => {
+  it('tracks selections and depth without browser storage', () => {
+    expect(useAppStore.getState()).toMatchObject({
+      mode: 'study', showBilingual: true, selectedScenarioId: 'acoma-aneurysm',
+      selectedApproachId: 'pterional', depthStepIndex: 0, craniotomyOpen: true, showLandmarks: true,
+      selectedIncisionVariantId: 'pterional-standard', showReachEnvelope: false, compareApproachId: null,
+    })
+    useAppStore.getState().setDepthStepIndex(2)
+    expect(useAppStore.getState().depthRatio).toBe(0.7)
+    useAppStore.getState().setDepthRatio(3)
+    expect(useAppStore.getState()).toMatchObject({ depthStepIndex: 3, depthRatio: 1 })
+    useAppStore.getState().selectScenario('sellar-tuberculum')
+    expect(useAppStore.getState()).toMatchObject({ selectedApproachId: 'endoscopic-endonasal', depthStepIndex: 0 })
+    useAppStore.getState().setVerified('pterional', true)
+    expect(useAppStore.getState().verifiedIds).toEqual(['pterional'])
+  })
+
+  it('keeps variant selection scoped to the active approach and tracks reach comparison', () => {
+    const store = useAppStore.getState()
+    store.setSelectedIncisionVariantId('pterional-mini')
+    store.setSelectedIncisionVariantId('trauma-kempe')
+    expect(useAppStore.getState().selectedIncisionVariantId).toBe('pterional-mini')
+    store.selectApproach('pterional')
+    expect(useAppStore.getState().selectedIncisionVariantId).toBe('pterional-mini')
+    store.selectApproach('trauma-hemispheric-flap')
+    expect(useAppStore.getState().selectedIncisionVariantId).toBe('trauma-rqm')
+    store.setSelectedIncisionVariantId('trauma-kempe')
+    expect(useAppStore.getState().selectedIncisionVariantId).toBe('trauma-kempe')
+
+    store.selectScenario('trigeminal-schwannoma')
+    store.setShowReachEnvelope(true)
+    store.setCompareApproachId('subtemporal')
+    store.setCompareApproachId('invalid')
+    expect(useAppStore.getState()).toMatchObject({
+      selectedApproachId: 'modified-subtemporal', selectedIncisionVariantId: 'mod-subtemporal-ext-qmark',
+      showReachEnvelope: true, compareApproachId: 'subtemporal',
+    })
+    store.setCompareApproachId(null)
+    store.setShowReachEnvelope(false)
+    expect(useAppStore.getState()).toMatchObject({ showReachEnvelope: false, compareApproachId: null })
+  })
+
+  it('merges pose adjustments, resets them on selection, and toggles positioning and corridor independently', () => {
+    const store = useAppStore.getState()
+    const zero = { turnDeg: 0, extensionDeg: 0, tiltDeg: 0 }
+    expect(store).toMatchObject({
+      positioningMode: 'anatomical', poseAdjust: zero, showCorridor: true,
+      layerVisibility: { skin: true, cervical_spine: true }, layerOpacity: { skin: 0.30, cervical_spine: 0.90 },
+    })
+    store.setPoseAdjust({ turnDeg: 25, extensionDeg: -10 })
+    store.setPoseAdjust({ tiltDeg: 5 })
+    store.setShowCorridor(false)
+    expect(useAppStore.getState()).toMatchObject({
+      positioningMode: 'surgical', poseAdjust: { turnDeg: 25, extensionDeg: -10, tiltDeg: 5 }, showCorridor: false,
+    })
+    store.selectApproach('orbitozygomatic')
+    expect(useAppStore.getState()).toMatchObject({ positioningMode: 'surgical', poseAdjust: zero, showCorridor: false })
+    store.setPoseAdjust({ tiltDeg: 5 })
+    store.selectScenario('sellar-tuberculum')
+    expect(useAppStore.getState().poseAdjust).toEqual(zero)
+    store.setPoseAdjust({ turnDeg: 7 })
+    store.setPositioningMode('anatomical')
+    expect(useAppStore.getState().poseAdjust.turnDeg).toBe(7)
+    store.resetPoseAdjust()
+    expect(useAppStore.getState()).toMatchObject({ positioningMode: 'anatomical', poseAdjust: zero })
+  })
+
+  it('persists only validated verification IDs and handles corrupted or blocked storage', async () => {
+    const key = 'neuroapproach-verification'
+    const storage = new Map<string, string>()
+    vi.stubGlobal('window', { localStorage: {
+      getItem: (name: string) => storage.get(name) ?? null,
+      setItem: (name: string, raw: string) => storage.set(name, raw),
+    } })
+    storage.set(key, JSON.stringify({ state: { verifiedIds: ['pterional', 7, 'pterional', 'invalid'] }, version: 0 }))
+    await useAppStore.persist.rehydrate()
+    expect(useAppStore.getState().verifiedIds).toEqual(['pterional'])
+    useAppStore.getState().setVerified('acoma-aneurysm', true)
+    useAppStore.getState().setMode('free')
+    expect(JSON.parse(storage.get(key)!)).toEqual({
+      state: { verifiedIds: ['pterional', 'acoma-aneurysm'] }, version: 0,
+    })
+
+    storage.set(key, '{ invalid json')
+    await expect(useAppStore.persist.rehydrate()).resolves.toBeUndefined()
+    vi.stubGlobal('window', { get localStorage() { throw new Error('storage blocked') } })
+    useAppStore.getState().setVerified('pterional', false)
+    expect(useAppStore.getState().verifiedIds).toEqual(['acoma-aneurysm'])
+  })
+
+  it('counts a self-test submission once and clears picks for the next question', () => {
+    const store = useAppStore.getState()
+    store.pickSelfTestApproach('pterional')
+    store.toggleSelfTestRisk('cn2_optic')
+    store.submitSelfTest(true)
+    store.submitSelfTest(false)
+    expect(useAppStore.getState().selfTest).toEqual({
+      pickedApproachId: 'pterional', pickedRiskIds: ['cn2_optic'], submitted: true, completedCount: 1, correctCount: 1,
+    })
+    store.resetSelfTestQuestion()
+    expect(useAppStore.getState().selfTest).toEqual({
+      pickedApproachId: null, pickedRiskIds: [], submitted: false, completedCount: 1, correctCount: 1,
+    })
+  })
+})

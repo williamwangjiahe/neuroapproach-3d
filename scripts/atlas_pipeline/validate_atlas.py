@@ -1,0 +1,201 @@
+"""Validate the manifest and the exported GLB geometry. Exit 1 on failure."""
+
+import json
+from pathlib import Path
+import sys
+
+import numpy as np
+from scipy.spatial import ConvexHull
+import trimesh
+
+from atlas_spec import (
+    ATLAS, BODY_PARTS_FACES, BODY_PARTS_LICENSE, BODY_PARTS_SOURCE, BODY_PARTS_TO_RAS,
+    BRAIN_MAX, BRAIN_MIN, COORDINATES, FSAVERAGE_LICENSE, FSAVERAGE_SOURCE,
+    MAX_BYTES, OUTER_MAX, OUTER_MIN, RAS_TO_THREE, STYLES,
+)
+from geometry import load_ras_meshes
+from surface_queries import closest_point, radial_hits, section_membership
+
+# IEEE float32 tolerances when converting GLB positions back to millimeters.
+ROUND_TRIP_MM = 0.0001
+
+
+def _check_geometry(path, entry):
+    key = entry["id"]
+    meshes = load_ras_meshes(path)
+    if not meshes:
+        raise ValueError("GLB contains no mesh")
+    for node, mesh in meshes.items():
+        if not len(mesh.vertices) or not len(mesh.faces) or not np.isfinite(mesh.vertices).all():
+            raise ValueError(f"{node}: empty mesh or non-finite coordinates")
+        if not mesh.is_volume:
+            raise ValueError(f"{node}: mesh is open, inverted, or has inconsistent winding")
+
+    merged = trimesh.util.concatenate(list(meshes.values()))
+    if (len(merged.vertices), len(merged.faces)) != (entry.get("vertices"), entry.get("faces")):
+        raise ValueError("measured vertex/face counts differ from manifest")
+    metadata_bounds = np.array([entry["boundsRas"]["min"], entry["boundsRas"]["max"]])
+    metadata_centroid = np.asarray(entry["centroidRas"])
+    if (metadata_bounds.shape != (2, 3) or metadata_centroid.shape != (3,)
+            or not np.allclose(merged.bounds, metadata_bounds, rtol=0, atol=ROUND_TRIP_MM)
+            or not np.allclose(merged.centroid, metadata_centroid, rtol=0, atol=ROUND_TRIP_MM)):
+        raise ValueError("inverse-transformed GLB bounds or centroid differ from RAS metadata")
+    if np.any(merged.bounds[0] < np.asarray(OUTER_MIN) - ROUND_TRIP_MM) or np.any(
+        merged.bounds[1] > np.asarray(OUTER_MAX) + ROUND_TRIP_MM
+    ):
+        raise ValueError("outside the atlas head and neck envelope")
+    if key in BODY_PARTS_FACES:
+        if entry["source"] != BODY_PARTS_SOURCE or entry["license"] != BODY_PARTS_LICENSE:
+            raise ValueError("incorrect BodyParts3D provenance")
+        low, high = BODY_PARTS_FACES[key]
+        if not low <= len(merged.faces) <= high:
+            raise ValueError(f"mesh requires {low:,}–{high:,} faces")
+    if entry["layer"] == "cortex":
+        if entry["source"] != FSAVERAGE_SOURCE or entry["license"] != FSAVERAGE_LICENSE or len(merged.faces) < 5000:
+            raise ValueError("cortex requires fsaverage5 MNI152 provenance and at least 5,000 faces")
+        if np.any(merged.bounds[0] < BRAIN_MIN) or np.any(merged.bounds[1] > BRAIN_MAX):
+            raise ValueError("cortex is outside the specified brain envelope")
+        if (key.endswith("_left") and merged.bounds[1, 0] >= 0
+                or key.endswith("_right") and merged.bounds[0, 0] <= 0):
+            raise ValueError("cortical mesh crosses or is on the wrong side of the RAS midline")
+    return merged, meshes
+
+
+def _check_registration(geometry, registration):
+    skull = trimesh.util.concatenate([geometry[key][0] for key in ("skull_vault", "skull_base")])
+    cortex = np.vstack([geometry[key][0].vertices for key in ("cortex_left", "cortex_right")])
+    if np.any(cortex < skull.bounds[0] - ROUND_TRIP_MM) or np.any(cortex > skull.bounds[1] + ROUND_TRIP_MM):
+        raise ValueError("a cortex vertex is outside the combined skull bounds")
+    # A convex envelope bridges open sutures, followed by a direct check of
+    # actual inner and outer triangles wherever the ray intersects bone.
+    hull = ConvexHull(skull.vertices)
+    for planes in np.array_split(hull.equations, 16):
+        if np.any(cortex @ planes[:, :3].T + planes[:, 3] > ROUND_TRIP_MM):
+            raise ValueError("a cortex vertex is outside the skull convex envelope")
+    center = np.array([0., -12., 0.])
+    rays = cortex - center
+    radii = np.linalg.norm(rays, axis=1)
+    first, last = radial_hits(skull, center, rays / radii[:, None])
+    covered = last > 0
+    outside = covered & (radii > last + ROUND_TRIP_MM)
+    if outside.any():
+        raise ValueError(f"{outside.sum()} cortex vertices protrude through the outer skull surface")
+    margin = first[covered] - radii[covered]
+    if np.any(margin < -ROUND_TRIP_MM):
+        raise ValueError(f"{(margin < -ROUND_TRIP_MM).sum()} cortex rays pass the inner skull surface "
+                         f"({margin.min():.3f} mm worst case)")
+    exposed = cortex[ConvexHull(cortex).vertices]
+    _, clearance, _ = closest_point(skull, exposed)
+    p10, p50, p90 = np.percentile(clearance, [10, 50, 90])
+    print(f"PASS cortex enclosure: {len(cortex):,} vertices, {covered.sum():,} with direct bone hits, "
+          f"{(~covered).sum()} checked against the sutural envelope; minimum inner ray gap {margin.min():.2f} mm.")
+    print(f"Cortical convexity distance to bone, P10/median/P90: {p10:.2f}/{p50:.2f}/{p90:.2f} mm.")
+
+    skin = geometry["skin_head_neck"][0]
+    skin_parts = geometry["skin_head_neck"][1]
+    if (
+        len(skin_parts["Outer head and neck"].split(only_watertight=True, repair=False)) != 1
+        or len(skin_parts["Bilateral auricles"].split(only_watertight=True, repair=False)) != 2
+    ):
+        raise ValueError("skin requires a closed exterior shell and two closed bilateral auricles")
+    if abs(skin.bounds[0, 2] - registration["neckCutZ"]) > .01:
+        raise ValueError("skin neck cut differs from registration metadata")
+    cervical = geometry["cervical_spine"][0]
+    if not 11.3 <= cervical.bounds[0, 2] - skin.bounds[0, 2] <= 12.7:
+        raise ValueError("neck cut is inconsistent with the cervical spine")
+    cord = geometry["brainstem"][1]["Medulla"]
+    heights = np.array([-82., -93., -105., -122., -129., -146., -163., -170.])
+    samples = []
+    for height in heights:
+        intersections = trimesh.intersections.mesh_plane(cord, [0, 0, 1], [0, 0, height])
+        if not len(intersections):
+            raise ValueError(f"medulla/cord does not reach Z={height:g} mm")
+        samples.extend(intersections.mean(axis=1))
+    lower_bone = trimesh.util.concatenate([skull, cervical])
+    if section_membership(lower_bone, np.array(samples)).any():
+        raise ValueError("medulla/cord intersects bone at a checked foramen or canal section")
+    print("PASS medulla/cord transition through occipital opening and C1–C4 sections.")
+
+    posterior = geometry["arteries_posterior"][1]
+    for side in ("Left", "Right"):
+        artery = posterior[f"{side} Vertebral V3 to V4"]
+        samples = []
+        for height in np.arange(-126.9, -70., .5):
+            section = trimesh.intersections.mesh_plane(artery, [0, 0, 1], [0, 0, height])
+            if not len(section):
+                raise ValueError(f"{side} vertebral artery is missing a C1–C2 section")
+            samples.extend(section[:, 0])
+        if section_membership(lower_bone, np.asarray(samples)).any():
+            raise ValueError(f"{side} vertebral artery intersects bone in the sampled C1–C2 route")
+    print("PASS bilateral vertebral artery paths through sampled C1–C2 sections.")
+
+
+def validate(directory: Path) -> bool:
+    try:
+        with (directory / "manifest.json").open(encoding="utf-8") as stream:
+            manifest = json.load(stream)
+        entries = manifest["structures"]
+        structures = {entry["id"]: entry for entry in entries}
+        registration = manifest["bodyParts3dRegistration"]
+        if registration["matrix"] != [list(row) for row in BODY_PARTS_TO_RAS]:
+            raise ValueError("BodyParts3D affine mismatch")
+        if len(entries) != len(structures):
+            raise ValueError("duplicate structure IDs")
+        if manifest["coordinateSystem"] != COORDINATES or manifest["rasToThree"] != [
+            list(row) for row in RAS_TO_THREE
+        ]:
+            raise ValueError("manifest coordinate convention mismatch")
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        print(f"FAIL manifest: {error}")
+        return False
+
+    files = {path.name: path.stat().st_size for path in directory.glob("*.glb") if path.is_file()}
+    size = sum(files.values())
+    errors = []
+    for key in sorted(structures.keys() - STYLES.keys()):
+        errors.append(f"unexpected structure: {key}")
+    for extra in sorted(files.keys() - {f"{key}.glb" for key in STYLES}):
+        errors.append(f"unexpected GLB: {extra}")
+
+    print(f"{'Structure':<33} {'Vertices':>8} {'Faces':>8} {'Bytes':>9}   Result")
+    print("-" * 78)
+    geometry = {}
+    for key in STYLES:
+        entry = structures.get(key, {})
+        filename = f"{key}.glb"
+        status = "PASS"
+        try:
+            if not entry:
+                raise ValueError("missing manifest entry")
+            if entry.get("file") != filename or filename not in files:
+                raise ValueError("missing GLB or incorrect filename")
+            if (entry.get("layer"), entry.get("defaultColor"), entry.get("defaultOpacity")) != STYLES[key]:
+                raise ValueError("layer or material defaults differ from specification")
+            if not entry.get("source") or not entry.get("license"):
+                raise ValueError("missing source or license")
+            geometry[key] = _check_geometry(directory / filename, entry)
+        except (OSError, AttributeError, IndexError, KeyError, RuntimeError, TypeError, ValueError) as error:
+            errors.append(f"{key}: {error}")
+            status = "FAIL"
+        print(f"{key:<33} {str(entry.get('vertices', '-')):>8} {str(entry.get('faces', '-')):>8} "
+              f"{files.get(filename, 0):>9,}   {status}")
+
+    print("-" * 78)
+    print(f"{len(structures)} manifest entries, {len(files)} GLBs, {size:,} bytes ({size / 1_000_000:.3f} MB)")
+    if not errors:
+        try:
+            _check_registration(geometry, registration)
+        except (KeyError, TypeError, ValueError, RuntimeError) as error:
+            errors.append(f"registration: {error}")
+    if files.get("skin_head_neck.glb", 0) >= 800_000:
+        errors.append("skin_head_neck.glb must be smaller than 800,000 bytes")
+    if size >= MAX_BYTES:
+        errors.append(f"GLBs must be smaller than {MAX_BYTES:,} bytes")
+    for error in errors:
+        print(f"FAIL {error}")
+    print("Atlas validation " + ("FAIL" if errors else "PASS"))
+    return not errors
+
+
+if __name__ == "__main__":
+    sys.exit(0 if validate(ATLAS) else 1)

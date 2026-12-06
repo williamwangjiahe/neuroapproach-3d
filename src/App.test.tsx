@@ -1,0 +1,161 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, expect, it } from 'vitest'
+import App from './App'
+import { useAppStore } from './store/useAppStore'
+
+afterEach(() => {
+  cleanup()
+  useAppStore.setState(useAppStore.getInitialState(), true)
+})
+
+it('renders the lab shell and toggles bilingual terminology', () => {
+  const { container } = render(<App />)
+  expect(screen.getByRole('heading', { name: 'NeuroApproach 3D' })).toBeDefined()
+  expect(screen.getByRole('main', { name: '三维解剖视窗' })).toBeDefined()
+  fireEvent.click(screen.getByRole('checkbox', { name: '双语术语' }))
+  expect(container.querySelector('.lab-app')?.getAttribute('data-bilingual')).toBe('off')
+})
+
+it('searches English case terms and synchronizes the clinical and viewport depth controls', () => {
+  render(<App />)
+  const search = screen.getByRole('searchbox', { name: '搜索病例' })
+  fireEvent.change(search, { target: { value: 'tuberculum' } })
+  const left = screen.getByRole('complementary', { name: '病例与图层' })
+  fireEvent.click(within(left).getByRole('button', { name: /Tuberculum/i }))
+  expect(useAppStore.getState().selectedScenarioId).toBe('sellar-tuberculum')
+  fireEvent.click(screen.getByRole('tab', { name: '术野解剖' }))
+  fireEvent.click(screen.getByRole('button', { name: /靶区界面 Target interface/ }))
+  expect(screen.getByRole('button', { name: '阶段 4 靶区界面' }).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(screen.getByRole('button', { name: '上一深度阶段' }))
+  expect(screen.getByRole('button', { name: /深层解剖 Deep anatomy/ }).getAttribute('aria-pressed')).toBe('true')
+})
+
+it('moves the free lesion in RAS and hides the clinical answers until a self-test submission', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: '自由定位' }))
+  fireEvent.change(screen.getByRole('slider', { name: 'X 坐标' }), { target: { value: '-22' } })
+  expect(useAppStore.getState().customLesion.centerRas[0]).toBe(-22)
+  fireEvent.click(screen.getByRole('button', { name: '自测考核' }))
+  expect(screen.queryByRole('tab', { name: '入路对比' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '术者视角' })).toBeNull()
+  expect(screen.queryByRole('button', { name: '覆盖范围' })).toBeNull()
+  fireEvent.click(screen.getByRole('radio', { name: /^翼点入路/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /^大脑动脉环前部/ }))
+  fireEvent.click(screen.getByRole('checkbox', { name: /^视神经与视交叉/ }))
+  fireEvent.click(screen.getByRole('button', { name: '提交答案' }))
+  expect(screen.getByText('本题正确')).toBeDefined()
+  expect(screen.getByRole('tab', { name: '入路对比' })).toBeDefined()
+  expect(useAppStore.getState().selfTest.correctCount).toBe(1)
+})
+
+it('synchronizes head positioning, live adjustments and the viewport corridor controls', () => {
+  render(<App />)
+  const viewport = within(screen.getByRole('main', { name: '三维解剖视窗' }))
+  const surgical = viewport.getByRole('button', { name: '手术体位' })
+  expect(surgical.getAttribute('aria-pressed')).toBe('false')
+  expect(viewport.queryByText(/对侧转头 30°/)).toBeNull()
+  fireEvent.click(surgical)
+  expect(viewport.getByText(/仰卧位 · 对侧转头 30°/)).toBeDefined()
+
+  fireEvent.click(screen.getByRole('tab', { name: '体位·切口·开颅' }))
+  const panel = within(screen.getByRole('tabpanel'))
+  expect(panel.getByRole('button', { name: '手术体位' }).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(panel.getByRole('button', { name: '标准解剖位' }))
+  expect(surgical.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.change(panel.getByRole('slider', { name: '转头' }), { target: { value: '25' } })
+  fireEvent.change(panel.getByRole('slider', { name: '仰俯' }), { target: { value: '-10' } })
+  fireEvent.change(panel.getByRole('slider', { name: '侧倾' }), { target: { value: '5' } })
+  expect(surgical.getAttribute('aria-pressed')).toBe('true')
+  expect(useAppStore.getState().poseAdjust).toEqual({ turnDeg: 25, extensionDeg: -10, tiltDeg: 5 })
+  fireEvent.click(panel.getByRole('button', { name: '重置微调' }))
+  expect(useAppStore.getState().poseAdjust).toEqual({ turnDeg: 0, extensionDeg: 0, tiltDeg: 0 })
+
+  const corridor = viewport.getByRole('button', { name: '走廊' })
+  expect(corridor.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(corridor)
+  expect(corridor.getAttribute('aria-pressed')).toBe('false')
+  expect(useAppStore.getState().showCorridor).toBe(false)
+  expect(viewport.queryByRole('button', { name: '回正轴线' })).toBeNull()
+  fireEvent.click(viewport.getByRole('button', { name: '术者视角' }))
+  expect(viewport.getByRole('button', { name: '回正轴线' })).toBeDefined()
+})
+
+it('applies the surface incision layer preset', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: '体表切口' }))
+  expect(useAppStore.getState().layerOpacity).toEqual({
+    skin: 0.78, skull: 0.92, cervical_spine: 1, cortex: 0.25, arteries: 0.45,
+    veins: 0.45, cranial_nerves: 0.45, dura: 0, deep: 0, posterior_fossa: 0,
+  })
+  expect(useAppStore.getState().layerVisibility).toMatchObject({ skin: true, dura: false, deep: false, posterior_fossa: false })
+})
+
+it('changes the retrosigmoid incision variant and displays its clinical details', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: /^桥小脑角前庭神经鞘瘤/ }))
+  fireEvent.click(screen.getByRole('tab', { name: '体位·切口·开颅' }))
+  const panel = within(screen.getByRole('tabpanel'))
+  const linear = panel.getByRole('button', { name: /^经典直切口/ })
+  const curved = panel.getByRole('button', { name: /^C 形切口/ })
+  expect(linear.getAttribute('aria-pressed')).toBe('true')
+  expect(panel.getByText('沿乳突后近纵向布置，以星点或更低靶点为中心。')).toBeDefined()
+
+  fireEvent.click(curved)
+  expect(curved.getAttribute('aria-pressed')).toBe('true')
+  expect(linear.getAttribute('aria-pressed')).toBe('false')
+  expect(useAppStore.getState().selectedIncisionVariantId).toBe('retrosigmoid-c')
+  expect(panel.getByText('由乳突尖附近向后凸出，回弯至耳廓上方。')).toBeDefined()
+  expect(panel.getByText('便于分层牵开。')).toBeDefined()
+  expect(panel.queryByText('分离集中且易上下延长。')).toBeNull()
+})
+
+it('changes the free-location incision without overwriting the study selection', () => {
+  useAppStore.getState().setCustomLesion({ centerRas: [-35, -37, -39], radiusMm: 7, category: 'functional' })
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: '自由定位' }))
+  fireEvent.click(screen.getByRole('tab', { name: '体位·切口·开颅' }))
+  const panel = within(screen.getByRole('tabpanel'))
+  const curved = panel.getByRole('button', { name: /^C 形切口/ })
+  fireEvent.click(curved)
+  expect(curved.getAttribute('aria-pressed')).toBe('true')
+  expect(useAppStore.getState()).toMatchObject({
+    freeIncisionVariantId: 'retrosigmoid-c',
+    selectedIncisionVariantId: 'pterional-standard',
+  })
+})
+
+it('toggles the reach envelope and compares the active and selected approaches side by side', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: /^桥小脑角前庭神经鞘瘤/ }))
+  const reach = screen.getByRole('button', { name: '覆盖范围' })
+  expect(reach.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(reach)
+  expect(reach.getAttribute('aria-pressed')).toBe('true')
+  expect(useAppStore.getState().showReachEnvelope).toBe(true)
+  fireEvent.click(reach)
+  expect(reach.getAttribute('aria-pressed')).toBe('false')
+
+  const compare = screen.getByRole('combobox', { name: /^叠加对比入路范围/ })
+  expect(within(compare).getAllByRole('option')).toHaveLength(17)
+  expect(within(compare).getByRole('option', { name: /^眶上外侧入路/ })).toBeDefined()
+  expect(within(compare).getByRole('option', { name: /^改良眶上外侧入路/ })).toBeDefined()
+  expect(within(compare).queryByRole('option', { name: /^乙状窦后入路/ })).toBeNull()
+  fireEvent.change(compare, { target: { value: 'pterional' } })
+  expect(useAppStore.getState().compareApproachId).toBe('pterional')
+  expect(reach.getAttribute('aria-pressed')).toBe('true')
+  const table = within(screen.getByRole('table', { name: '入路范围对比' }))
+  expect(table.getByRole('columnheader', { name: /入路 A.*乙状窦后/ })).toBeDefined()
+  expect(table.getByRole('columnheader', { name: /入路 B.*翼点/ })).toBeDefined()
+  const totalRow = within(table.getByRole('row', { name: /^总覆盖/ }))
+  expect(totalRow.getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['100%', '0%'])
+
+  fireEvent.change(compare, { target: { value: '' } })
+  expect(screen.queryByRole('table', { name: '入路范围对比' })).toBeNull()
+  expect(reach.getAttribute('aria-pressed')).toBe('false')
+
+  fireEvent.change(compare, { target: { value: 'pterional' } })
+  fireEvent.click(reach)
+  expect(useAppStore.getState().compareApproachId).toBeNull()
+  expect(screen.queryByRole('table', { name: '入路范围对比' })).toBeNull()
+  expect(reach.getAttribute('aria-pressed')).toBe('false')
+})
