@@ -42,3 +42,20 @@ it('renders a reflected, rotated ellipsoid in the same coordinates used to evalu
     }
   }
 })
+
+it('uses the selected variant flap and burr holes for the reflected geometry and the cutaway', () => {
+  const approach = SURGICAL_APPROACHES.find(({ id }) => id === 'pterional')!
+  const mini = approach.incisionVariants.find(({ id }) => id === 'pterional-mini')!
+  const override = mini.craniotomyOverride!
+  const standard = getSurgicalGeometry(approach, false)
+  const selected = getSurgicalGeometry(approach, false, mini.id)
+  const reflected = getSurgicalGeometry(approach, true, mini.id)
+  expect(selected.flap).toEqual(override.boneFlapRas.map(world))
+  expect(selected.burrHoles).toEqual(override.burrHolesRas.map(world))
+  expect(selected.flap).not.toEqual(standard.flap)
+  expect(selected.burrHoles).not.toEqual(standard.burrHoles)
+  expect(selected.opening?.vertices).toHaveLength(override.boneFlapRas.length)
+  expect(selected.opening).not.toEqual(standard.opening)
+  expect(reflected.flap).toEqual(selected.flap.map((point) => point.clone().setX(-point.x)))
+  expect(reflected.burrHoles).toEqual(selected.burrHoles.map((point) => point.clone().setX(-point.x)))
+})

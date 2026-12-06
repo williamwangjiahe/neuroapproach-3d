@@ -227,6 +227,7 @@ function Craniotomy({ approach }: { approach: SurgicalApproach }) {
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
   const variant = getIncisionVariant(approach, selectedIncisionVariantId)
   const { positioning, craniotomy } = approach
+  const selectedCraniotomy = variant?.craniotomyOverride ?? craniotomy
   const incision = variant ?? approach.incision
   const hasVariants = approach.incisionVariants.length > 0
   const hasIncision = incision.pointsRas.length >= 2 || (variant?.secondaryPointsRas?.length ?? 0) >= 2
@@ -236,7 +237,7 @@ function Craniotomy({ approach }: { approach: SurgicalApproach }) {
       <div className="overlay-controls">
         <label><input type="checkbox" checked={showIncision} disabled={!hasIncision}
           onChange={(event) => setShowIncision(event.target.checked)} />显示切口</label>
-        <label><input type="checkbox" checked={craniotomyOpen} disabled={!craniotomy.boneFlapRas.length}
+        <label><input type="checkbox" checked={craniotomyOpen} disabled={!selectedCraniotomy.boneFlapRas.length}
           onChange={(event) => setCraniotomyOpen(event.target.checked)} />骨窗开启</label>
         <label><input type="checkbox" checked={showLandmarks} onChange={(event) => setShowLandmarks(event.target.checked)} />
           颅骨标志点（持续显示）</label>
@@ -279,8 +280,8 @@ function Craniotomy({ approach }: { approach: SurgicalApproach }) {
         <Bullets items={incision.protectivePearls} />
       </section>
       <section className="clinical-section">
-        <h3>骨瓣与钻孔</h3><p>{craniotomy.sizeDescription}</p>
-        {craniotomy.burrHolesRas.length > 0 && <p className="muted">图谱钻孔 {craniotomy.burrHolesRas.length} 处</p>}
+        <h3>骨瓣与钻孔</h3><p>{selectedCraniotomy.sizeDescription}</p>
+        {selectedCraniotomy.burrHolesRas.length > 0 && <p className="muted">图谱钻孔 {selectedCraniotomy.burrHolesRas.length} 处</p>}
         <Bullets items={craniotomy.pearls} />
         <h3>硬膜开放</h3><p>{craniotomy.duralOpening}</p>
       </section>

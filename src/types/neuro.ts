@@ -71,6 +71,11 @@ export interface IncisionVariant {
   protectivePearls: string[]
   pointsRas: RasPoint3D[]
   secondaryPointsRas?: RasPoint3D[]
+  craniotomyOverride?: {
+    boneFlapRas: RasPoint3D[]
+    burrHolesRas: RasPoint3D[]
+    sizeDescription: string
+  }
   isDefault?: boolean
 }
 

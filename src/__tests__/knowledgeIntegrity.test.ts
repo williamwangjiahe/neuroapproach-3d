@@ -92,6 +92,7 @@ describe('clinical knowledge integrity', () => {
 
   it('defines all incision variants, a compatible default, and a connected Kempe T-bar', () => {
     const allIds = new Set<string>()
+    const overrideIds: string[] = []
     for (const { id, incision, incisionVariants } of SURGICAL_APPROACHES) {
       if (expectedVariants[id]) expect(incisionVariants.map((variant) => variant.id)).toEqual(expectedVariants[id])
       else expect(incisionVariants).toHaveLength(2)
@@ -101,6 +102,7 @@ describe('clinical knowledge integrity', () => {
       for (const variant of incisionVariants) {
         expect(allIds.has(variant.id)).toBe(false)
         allIds.add(variant.id)
+        if (variant.craniotomyOverride) overrideIds.push(variant.id)
         expectBilingual(variant.name)
         expect(variant.description).toBeTruthy()
         for (const items of [variant.indications, variant.advantages, variant.limitations, variant.protectivePearls]) {
@@ -115,6 +117,10 @@ describe('clinical knowledge integrity', () => {
       }
     }
     expect(allIds.size).toBe(37)
+    expect(overrideIds).toEqual(expect.arrayContaining([
+      'pterional-mini', 'mlso-eyebrow-lateral', 'subfrontal-eyebrow', 'subfrontal-bicoronal',
+      'insular-posterior-qmark', 'subtemporal-linear',
+    ]))
     const mini = SURGICAL_APPROACHES.find(({ id }) => id === 'pterional')!.incisionVariants[1].pointsRas
     const lengthMm = mini.slice(1).reduce((sum, point, index) =>
       sum + Math.hypot(...point.map((value, axis) => value - mini[index][axis])), 0)
@@ -238,7 +244,7 @@ describe('clinical knowledge integrity', () => {
     for (const { id, incisionVariants, craniotomy, defaultEntryRas } of SURGICAL_APPROACHES) {
       expect(craniotomy.landmarkIds.every((landmark) => expectedLandmarks.includes(landmark))).toBe(true)
       expectWithinBounds(defaultEntryRas, skull, 0.51)
-      for (const { pointsRas, secondaryPointsRas } of incisionVariants) {
+      for (const { pointsRas, secondaryPointsRas, craniotomyOverride } of incisionVariants) {
         expect(pointsRas.length).toBeGreaterThanOrEqual(3)
         for (const limb of [pointsRas, ...(secondaryPointsRas ? [secondaryPointsRas] : [])]) {
           limb.forEach((point, index) => {
@@ -247,6 +253,14 @@ describe('clinical knowledge integrity', () => {
             expect(Math.abs(x) > 65 && y >= -35.5 && y <= 4.5 && z >= -95.5 && z <= -28).toBe(false)
             if (index > 0) expect(Math.hypot(...point.map((value, axis) => value - limb[index - 1][axis]))).toBeLessThanOrEqual(7)
           })
+        }
+        if (craniotomyOverride) {
+          const { boneFlapRas, burrHolesRas, sizeDescription } = craniotomyOverride
+          expect(boneFlapRas.length).toBeGreaterThanOrEqual(24)
+          expect(boneFlapRas.length).toBeLessThanOrEqual(44)
+          expect(burrHolesRas.length).toBeGreaterThanOrEqual(1)
+          expect(sizeDescription).toMatch(/[\u3400-\u9fff]/u)
+          for (const point of [...boneFlapRas, ...burrHolesRas]) expectWithinBounds(point, skull, 0.51)
         }
       }
       if (id === 'endoscopic-endonasal') {

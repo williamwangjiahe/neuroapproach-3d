@@ -5,3 +5,5 @@ nibabel
 nilearn
 scikit-image
 fast-simplification
+shapely>=2
+matplotlib
