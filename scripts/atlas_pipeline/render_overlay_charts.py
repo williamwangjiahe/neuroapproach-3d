@@ -291,9 +291,11 @@ def write_metrics(charts):
              "`burrRimMax` is the maximum 3D burr-hole distance to the closed flap rim. "
              "The 0.5 mm limit applies to every craniotomy. `sinusClearance` is the nearest "
              "surface distance for burr holes subject to the 1.5 mm posterior sinus gate. "
-             "For trauma variants it covers both the flap rim vertices and the burr holes, with an 8 mm minimum.", "",
-             "RQM sub-pinna retraction is checked in the sagittal RAS plane. "
-             "Its protected foot and body gaps are measured against the rim in 3D.", "",
+             "For trauma variants the minimum distance across the sampled flap rim and burr holes must be 12–26 mm.", "",
+             "RQM `insideFraction` is the fraction of projected flap area inside the incision and pedicle. "
+             "Retraction is checked in the sagittal RAS plane, including the posteroinferior sweep from the back of the band. "
+             "The protected foot and body gaps are measured against the rim in 3D, and `arcGap` covers the sweep "
+             "above the posterior-inferior burr hole and across the crown.", "",
              "`keyholeAng` is the 3D endpoint angle, and `keyholeAngTangent` is its tangent-plane counterpart. "
              "Both must exceed 150° for both OZ variants, 135° for pterional-standard and trauma-rqm, "
              "125° for insular-frontotemporal and 130° for insular-posterior-qmark. "

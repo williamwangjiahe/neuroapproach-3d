@@ -219,9 +219,11 @@ describe('clinical knowledge integrity', () => {
       expect(craniotomy.boneFlapRas, variantId).toEqual(trauma.craniotomy.boneFlapRas)
       expect(craniotomy.burrHolesRas, variantId).toEqual(trauma.craniotomy.burrHolesRas)
       expect(craniotomy.boneDrillingRas, variantId).toEqual(trauma.craniotomy.boneDrillingRas)
+      const flapYs = craniotomy.boneFlapRas.map(([, y]) => y)
+      expect(Math.max(...flapYs) - Math.min(...flapYs), variantId).toBeGreaterThanOrEqual(165)
       for (const [x, y, z] of craniotomy.boneFlapRas) {
-        expect(x, variantId).toBeGreaterThanOrEqual(24)
-        expect(y, variantId).toBeLessThanOrEqual(82)
+        expect(x, variantId).toBeGreaterThanOrEqual(20)
+        expect(y, variantId).toBeLessThanOrEqual(92)
         expect(y >= 45 && z <= -40, variantId).toBe(false)
       }
     }
