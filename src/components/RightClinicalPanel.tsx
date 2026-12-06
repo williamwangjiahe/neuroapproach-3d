@@ -240,7 +240,7 @@ function Craniotomy({ approach }: { approach: SurgicalApproach }) {
         <label><input type="checkbox" checked={craniotomyOpen} disabled={!selectedCraniotomy.boneFlapRas.length}
           onChange={(event) => setCraniotomyOpen(event.target.checked)} />骨窗开启</label>
         <label><input type="checkbox" checked={showLandmarks} onChange={(event) => setShowLandmarks(event.target.checked)} />
-          颅骨标志点（持续显示）</label>
+          颅骨标志点</label>
       </div>
       <HeadPositioning />
       <section className="clinical-section">

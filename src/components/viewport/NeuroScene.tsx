@@ -342,7 +342,7 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
   rollDeltaRef: RefObject<number>
 }) {
   const {
-    cameraPreset, activeRightTab, depthRatio, showLandmarks, showIncision, craniotomyOpen,
+    cameraPreset, depthRatio, showLandmarks, showIncision, craniotomyOpen,
     positioningMode, poseAdjust, showCorridor, showReachEnvelope, layerVisibility,
   } = useAppStore()
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
@@ -403,7 +403,7 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
         {entry && (showReachEnvelope || compareApproach) && <ReachEnvelopeOverlay {...{ approach, compareApproach, reflected }} />}
         {entry && (
           <SurgicalOverlay {...{ approach, geometry, lesion, entry, reflected, depthRatio, showIncision, showCorridor }}
-            surgeon={ocular} open={craniotomyOpen} showLandmarks={showLandmarks || activeRightTab === 'craniotomy'}
+            surgeon={ocular} open={craniotomyOpen} showLandmarks={showLandmarks}
             showHairline={layerVisibility.skin && (showIncision || showLandmarks)} />
         )}
       </group>
