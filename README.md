@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="public/icon.png" alt="NeuroApproach 3D Icon" width="120" height="120" />
+</p>
+
 # NeuroApproach 3D
 
 **交互式神经外科手术入路与颅脑三维解剖教学实验室**  
