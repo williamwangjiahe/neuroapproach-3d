@@ -252,11 +252,17 @@ describe('clinical knowledge integrity', () => {
       if (id === 'endoscopic-endonasal') {
         expect(craniotomy.boneFlapRas).toEqual([])
         expect(craniotomy.burrHolesRas).toEqual([])
-        for (const point of [...incisionVariants[0].pointsRas, defaultEntryRas]) {
-          expectWithinBounds(point, { min: [-16, 85, -102], max: [16, 142, -78] }, 0)
+        for (const point of incisionVariants[0].pointsRas) {
+          expectWithinBounds(point, { min: [-7, 135, -91], max: [7, 139, -89] }, 1.51)
         }
+        expectWithinBounds(defaultEntryRas, { min: [-2, 88, -96], max: [2, 106, -77] }, 0.51)
       } else {
-        expect(craniotomy.boneFlapRas.length).toBeGreaterThanOrEqual(3)
+        const flap = craniotomy.boneFlapRas
+        expect(flap.length).toBeGreaterThanOrEqual(24)
+        expect(flap.length).toBeLessThanOrEqual(44)
+        flap.forEach((point, index) => {
+          expect(point).not.toEqual(flap[(index + 1) % flap.length])
+        })
         expect(craniotomy.burrHolesRas.length).toBeGreaterThanOrEqual(1)
         for (const point of [...craniotomy.boneFlapRas, ...craniotomy.burrHolesRas]) {
           expectWithinBounds(point, skull, 0.51)

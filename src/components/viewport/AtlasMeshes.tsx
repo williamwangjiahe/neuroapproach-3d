@@ -47,7 +47,7 @@ function style({ id, layer }: AnatomyStructureMeta): { params: THREE.MeshPhysica
   return { params, order: 0 }
 }
 
-const vertexLimit = 12
+const vertexLimit = 48
 
 function useBoneCutaway(
   materials: Map<boolean, THREE.MeshPhysicalMaterial>, skull: boolean, opening: BoneOpening | null, worldToSpecimen: THREE.Matrix4,
@@ -74,16 +74,16 @@ function useBoneCutaway(
         'varying vec3 vBoneSpecimen;',
         'uniform int boneCount;',
         'uniform vec3 boneOrigin, boneU, boneV, boneNormal;',
-        'uniform vec2 boneVertices[12];',
+        `uniform vec2 boneVertices[${vertexLimit}];`,
         shader.fragmentShader.replace('#include <clipping_planes_fragment>', [
           '#include <clipping_planes_fragment>',
           'if (boneCount >= 3) {',
           '  vec3 q = vBoneSpecimen - boneOrigin;',
           '  vec2 p = vec2(dot(q, boneU), dot(q, boneV));',
-          '  if (abs(dot(q, boneNormal)) < 0.22) {',
+          '  if (abs(dot(q, boneNormal)) < 0.38) {',
           '    bool inside = false;',
           '    vec2 a = boneVertices[0];',
-          '    for (int j = 1; j <= 12; j++) {',
+          `    for (int j = 1; j <= ${vertexLimit}; j++) {`,
           '      if (j > boneCount) break;',
           '      vec2 b = boneVertices[j == boneCount ? 0 : j];',
           '      if ((a.y > p.y) != (b.y > p.y)) {',
