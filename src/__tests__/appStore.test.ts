@@ -27,14 +27,14 @@ describe('application store', () => {
   it('keeps variant selection scoped to the active approach and tracks reach comparison', () => {
     const store = useAppStore.getState()
     store.setSelectedIncisionVariantId('pterional-mini')
-    store.setSelectedIncisionVariantId('trauma-kempe')
+    store.setSelectedIncisionVariantId('trauma-extended-rqm')
     expect(useAppStore.getState().selectedIncisionVariantId).toBe('pterional-mini')
     store.selectApproach('pterional')
     expect(useAppStore.getState().selectedIncisionVariantId).toBe('pterional-mini')
     store.selectApproach('trauma-hemispheric-flap')
     expect(useAppStore.getState().selectedIncisionVariantId).toBe('trauma-rqm')
-    store.setSelectedIncisionVariantId('trauma-kempe')
-    expect(useAppStore.getState().selectedIncisionVariantId).toBe('trauma-kempe')
+    store.setSelectedIncisionVariantId('trauma-extended-rqm')
+    expect(useAppStore.getState().selectedIncisionVariantId).toBe('trauma-extended-rqm')
 
     store.selectScenario('trigeminal-schwannoma')
     store.setShowReachEnvelope(true)

@@ -4,20 +4,36 @@ import { expect, it } from 'vitest'
 import { SURGICAL_APPROACHES } from '../data/approaches'
 import { getReachRegionMatrix, getSurgicalGeometry, world } from '../components/viewport/surgicalGeometry'
 import { evaluateApproachCoverage } from '../engine/reachEvaluator'
-import type { ReachRegionPrimitive } from '../types/neuro'
+import type { RasPoint3D, ReachRegionPrimitive } from '../types/neuro'
 import { threeToRas } from '../utils/coordinates'
 
-it('uses and reflects both Kempe limbs with a fallback to the default or legacy incision', () => {
+it('uses and reflects the extended hemispheric geometry and falls back to the standard incision', () => {
   const approach = SURGICAL_APPROACHES.find(({ id }) => id === 'trauma-hemispheric-flap')!
-  const kempe = approach.incisionVariants.find(({ id }) => id === 'trauma-kempe')!
-  const right = getSurgicalGeometry(approach, false, kempe.id)
-  const left = getSurgicalGeometry(approach, true, kempe.id)
-  expect(right.incision).toEqual(kempe.pointsRas.map(world))
-  expect(right.secondaryIncision).toEqual(kempe.secondaryPointsRas!.map(world))
-  expect(left.incision).toEqual(right.incision.map((point) => point.clone().setX(-point.x)))
-  expect(left.secondaryIncision).toEqual(right.secondaryIncision.map((point) => point.clone().setX(-point.x)))
+  const extended = approach.incisionVariants.find(({ id }) => id === 'trauma-extended-rqm')!
+  const override = extended.craniotomyOverride!
+  const right = getSurgicalGeometry(approach, false, extended.id)
+  const left = getSurgicalGeometry(approach, true, extended.id)
+  const reflect = (points: Vector3[]) => points.map((point) => point.clone().setX(-point.x))
+
+  expect(right.incision).toEqual(extended.pointsRas.map(world))
+  expect(right.flap).toEqual(override.boneFlapRas.map(world))
+  expect(right.burrHoles).toEqual(override.burrHolesRas.map(world))
+  expect(right.drillingZone).toEqual(override.boneDrillingRas!.map(world))
+  expect(right.drillingLabel).toEqual(override.boneDrillingLabel)
+  expect(left.incision).toEqual(reflect(right.incision))
+  expect(left.flap).toEqual(reflect(right.flap))
+  expect(left.burrHoles).toEqual(reflect(right.burrHoles))
+  expect(left.drillingZone).toEqual(reflect(right.drillingZone))
+
+  const secondaryPointsRas = [[29, 12, 70], [9, 12, 88]] satisfies RasPoint3D[]
+  const fixture = { ...approach, incisionVariants: [{ ...extended, secondaryPointsRas }] }
+  const secondary = getSurgicalGeometry(fixture, false, extended.id).secondaryIncision
+  expect(secondary).toEqual(secondaryPointsRas.map(world))
+  expect(getSurgicalGeometry(fixture, true, extended.id).secondaryIncision).toEqual(reflect(secondary))
+
   const fallback = getSurgicalGeometry(approach, false, 'unknown')
   expect(fallback.incision).toEqual(approach.incision.pointsRas.map(world))
+  expect(fallback.flap).toEqual(approach.craniotomy.boneFlapRas.map(world))
   expect(fallback.secondaryIncision).toEqual([])
   expect(getSurgicalGeometry({ ...approach, incisionVariants: [] }, false)).toEqual(fallback)
 })

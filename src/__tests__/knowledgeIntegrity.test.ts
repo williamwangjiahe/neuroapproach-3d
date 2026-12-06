@@ -22,7 +22,7 @@ const expectedApproaches = [
 const expectedVariants: Record<string, string[]> = {
   retrosigmoid: ['retrosigmoid-linear', 'retrosigmoid-c', 'retrosigmoid-lazy-s'],
   pterional: ['pterional-standard', 'pterional-mini'],
-  'trauma-hemispheric-flap': ['trauma-rqm', 'trauma-kempe'],
+  'trauma-hemispheric-flap': ['trauma-rqm', 'trauma-extended-rqm'],
   subfrontal: ['subfrontal-unilateral', 'subfrontal-eyebrow', 'subfrontal-bicoronal'],
   'far-lateral': ['far-lateral-hockey', 'far-lateral-retroauricular', 'far-lateral-horseshoe'],
   subtemporal: ['subtemporal-horseshoe', 'subtemporal-linear', 'subtemporal-qmark'],
@@ -91,7 +91,7 @@ describe('clinical knowledge integrity', () => {
     }
   })
 
-  it('defines all incision variants, a compatible default, and a connected Kempe T-bar', () => {
+  it('defines all incision variants and a compatible default', () => {
     const allIds = new Set<string>()
     const overrideIds: string[] = []
     for (const { id, incision, incisionVariants } of SURGICAL_APPROACHES) {
@@ -109,18 +109,13 @@ describe('clinical knowledge integrity', () => {
         for (const items of [variant.indications, variant.advantages, variant.limitations, variant.protectivePearls]) {
           expect(items.length).toBeGreaterThan(0)
         }
-        if (variant.id === 'trauma-kempe') {
-          expect(variant.shape).toBe('kempe-t')
-          expect(variant.secondaryPointsRas!.length).toBeGreaterThan(2)
-          expect(variant.pointsRas.slice(1, -1)).toContainEqual(variant.secondaryPointsRas!.at(-1))
-        }
         if (id === 'endoscopic-endonasal') expect(variant.shape).toBe('endonasal')
       }
     }
     expect(allIds.size).toBe(37)
     expect(overrideIds).toEqual(expect.arrayContaining([
       'pterional-mini', 'mlso-eyebrow-lateral', 'subfrontal-eyebrow', 'subfrontal-bicoronal',
-      'insular-posterior-qmark', 'subtemporal-linear',
+      'insular-posterior-qmark', 'subtemporal-linear', 'trauma-extended-rqm',
     ]))
     const minipterional = SURGICAL_APPROACHES.find(({ id }) => id === 'pterional')!.incisionVariants[1]
     expect(minipterional.shape).toBe('curvilinear')
@@ -158,7 +153,7 @@ describe('clinical knowledge integrity', () => {
       'subtemporal-qmark', 'kawase-horseshoe', 'kawase-qmark', 'mod-subtemporal-ext-qmark',
       'mod-subtemporal-arch', 'insular-frontotemporal', 'insular-posterior-qmark',
       'retrosigmoid-linear', 'retrosigmoid-c', 'retrosigmoid-lazy-s',
-      'far-lateral-hockey', 'far-lateral-horseshoe', 'far-lateral-retroauricular', 'trauma-rqm', 'trauma-kempe',
+      'far-lateral-hockey', 'far-lateral-horseshoe', 'far-lateral-retroauricular', 'trauma-rqm', 'trauma-extended-rqm',
     ]
     const variantIds = SURGICAL_APPROACHES.flatMap(({ incisionVariants, craniotomy }) =>
       incisionVariants.filter(({ craniotomyOverride }) =>
@@ -206,30 +201,47 @@ describe('clinical knowledge integrity', () => {
   it('preserves the specified burr-hole counts and anterior interhemispheric midline crossing', () => {
     const pterional = SURGICAL_APPROACHES.find(({ id }) => id === 'pterional')!
     const retrosigmoid = SURGICAL_APPROACHES.find(({ id }) => id === 'retrosigmoid')!
-    const trauma = SURGICAL_APPROACHES.find(({ id }) => id === 'trauma-hemispheric-flap')!
     const interhemispheric = SURGICAL_APPROACHES.find(({ id }) => id === 'anterior-interhemispheric')!
 
     expect(pterional.craniotomy.burrHolesRas).toHaveLength(2)
     expect(retrosigmoid.craniotomy.burrHolesRas).toHaveLength(1)
-    expect(trauma.craniotomy.burrHolesRas).toHaveLength(5)
-    for (const variantId of ['trauma-rqm', 'trauma-kempe']) {
-      const variant = trauma.incisionVariants.find(({ id }) => id === variantId)!
-      const craniotomy = variant.craniotomyOverride ?? trauma.craniotomy
-      expect(craniotomy.burrHolesRas, variantId).toHaveLength(5)
-      expect(craniotomy.boneFlapRas, variantId).toEqual(trauma.craniotomy.boneFlapRas)
-      expect(craniotomy.burrHolesRas, variantId).toEqual(trauma.craniotomy.burrHolesRas)
-      expect(craniotomy.boneDrillingRas, variantId).toEqual(trauma.craniotomy.boneDrillingRas)
-      const flapYs = craniotomy.boneFlapRas.map(([, y]) => y)
-      expect(Math.max(...flapYs) - Math.min(...flapYs), variantId).toBeGreaterThanOrEqual(165)
-      for (const [x, y, z] of craniotomy.boneFlapRas) {
-        expect(x, variantId).toBeGreaterThanOrEqual(20)
-        expect(y, variantId).toBeLessThanOrEqual(92)
-        expect(y >= 45 && z <= -40, variantId).toBe(false)
-      }
-    }
     const flapXs = interhemispheric.craniotomy.boneFlapRas.map(([x]) => x)
     expect(Math.min(...flapXs)).toBeLessThanOrEqual(-8)
     expect(Math.max(...flapXs)).toBeGreaterThan(0)
+  })
+
+  it('defines dedicated standard and extended five-hole hemispheric flaps', () => {
+    const trauma = SURGICAL_APPROACHES.find(({ id }) => id === 'trauma-hemispheric-flap')!
+    const [standard, extended] = trauma.incisionVariants
+    expect(standard).toMatchObject({ id: 'trauma-rqm', shape: 'question-mark', isDefault: true })
+    expect(standard.craniotomyOverride).toBeUndefined()
+    expect(extended).toMatchObject({ id: 'trauma-extended-rqm', shape: 'question-mark' })
+    const override = extended.craniotomyOverride!
+    expect(override).toBeDefined()
+    expect(override.boneDrillingRas?.length).toBeGreaterThan(2)
+    expectBilingual(override.boneDrillingLabel!)
+    expect(override.sizeDescription).toBeTruthy()
+
+    const extents = [trauma.craniotomy, override].map(({ boneFlapRas, burrHolesRas }) => {
+      // The global rim-lock test also covers both of these sets of holes.
+      expect(burrHolesRas).toHaveLength(5)
+      for (const [x, y, z] of boneFlapRas) {
+        expect(x).toBeGreaterThanOrEqual(16)
+        expect(y >= 45 && z <= -40).toBe(false)
+      }
+      const ys = boneFlapRas.map(([, y]) => y)
+      const zs = boneFlapRas.map(([, , z]) => z)
+      return {
+        ap: Math.max(...ys) - Math.min(...ys),
+        vertical: Math.max(...zs) - Math.min(...zs),
+        medialGap: Math.min(...boneFlapRas.map(([x]) => x)),
+      }
+    })
+    const [baseSize, extendedSize] = extents
+    expect(baseSize.ap).toBeGreaterThanOrEqual(185)
+    expect(extendedSize.ap - baseSize.ap).toBeGreaterThanOrEqual(12)
+    expect(extendedSize.vertical - baseSize.vertical).toBeGreaterThanOrEqual(4)
+    expect(baseSize.medialGap - extendedSize.medialGap).toBeGreaterThanOrEqual(4)
   })
 
   it('defines finite positive RAS reach volumes and anatomical limits for every approach', () => {

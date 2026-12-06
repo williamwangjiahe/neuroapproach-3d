@@ -17,8 +17,8 @@ from skimage.measure import find_contours
 
 from project_surgical_overlays import (
     APPROACH, APPROACHES, ATLAS, ATLAS_CENTER, CATALOG, HAIRLINE, LANDMARK, ROOT, SEEDS, VARIANT,
-    ENCLOSING_TEMPORAL_VARIANTS, _arc_lengths, _auricles, _exterior_skull, _replace_approaches, _skin, _view_axes,
-    orthographic_normal, rqm_retraction_spans,
+    ENCLOSING_TEMPORAL_VARIANTS, RQM_VARIANTS, _arc_lengths, _auricles, _exterior_skull,
+    _replace_approaches, _skin, _view_axes, orthographic_normal, rqm_retraction_spans,
 )
 from geometry import load_ras_meshes
 
@@ -67,7 +67,7 @@ def mesh_silhouette(ax, triangles, axes, limits, fill, outline, outline_alpha=1.
             ax.plot(*path.T, color=outline, lw=.75, alpha=outline_alpha, zorder=2)
 
 
-def label_landmarks(ax, points, axes, limits, normal, burr_holes=()):
+def label_landmarks(ax, points, axes, limits, normal, burr_holes=(), preferred_offsets=None):
     low, high = limits
     span = high - low
     holes = np.asarray(burr_holes).reshape(-1, 3) @ axes.T
@@ -81,7 +81,10 @@ def label_landmarks(ax, points, axes, limits, normal, burr_holes=()):
         ax.scatter(*xy, s=14, color="#314957", edgecolors=PAPER, linewidth=.5, zorder=7)
         label_width = min(.42, .014 * len(label))
         fraction = (xy - low) / span
-        for dx, dy in [(9, 9), (9, -16), (-9, 9), (-9, -16), (13, 23), (-13, -28), (13, 38)]:
+        offsets = [(9, 9), (9, -16), (-9, 9), (-9, -16), (13, 23), (-13, -28), (13, 38)]
+        if preferred_offsets and label in preferred_offsets:
+            offsets.insert(0, preferred_offsets[label])
+        for dx, dy in offsets:
             anchor = fraction + np.array([dx / 410, dy / 385])
             left = anchor[0] if dx > 0 else anchor[0] - label_width
             box = (left, anchor[1], left + label_width, anchor[1] + .037)
@@ -99,7 +102,7 @@ def label_landmarks(ax, points, axes, limits, normal, burr_holes=()):
 def metric_text(metrics, keys):
     names = {"insideFraction": "inside", "minGap": "gap", "p75": "p75", "offset": "offset",
              "extStart": "start ext.", "extEnd": "end ext.", "halfWidth": "half-width",
-             "medialGap": "medial gap", "apPost": "post. ext.", "apAnt": "ant. ext.",
+             "medialGap": "medial gap",
              "anteriorGap": "ant./inf. gap", "height": "height", "symmetry": "asymmetry",
              "chartAP": "chart AP", "chartVertical": "chart vertical", "ear": "ear",
              "bodyGap": "incision body gap", "footGap": "zygomatic foot gap"}
@@ -139,7 +142,7 @@ def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
         normal[2] = 0.
         normal /= np.linalg.norm(normal)
     axes = _view_axes(normal)
-    all_points = np.asarray(chart.incision + chart.secondary + chart.pedicle + chart.flap
+    all_points = np.asarray(chart.incision + chart.pedicle + chart.flap
                             + chart.burr_holes + chart.drilling) @ axes.T
     padding = np.maximum(np.ptp(all_points, axis=0) * .17, 20)
     if not chart.flap:
@@ -170,11 +173,10 @@ def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
     if chart.pedicle:
         base = np.asarray(chart.pedicle) @ axes.T
         ax.plot(*base.T, color="#686c70", lw=1.15, linestyle=":", zorder=5, label="flap base (pedicle)")
-    for limb in (chart.incision, chart.secondary):
-        if limb:
-            path = np.asarray(limb) @ axes.T
-            ax.plot(*path.T, color=INCISION, lw=2.16, solid_capstyle="round", zorder=5)
-    if chart.variant_id == "trauma-rqm":
+    if chart.incision:
+        path = np.asarray(chart.incision) @ axes.T
+        ax.plot(*path.T, color=INCISION, lw=2.16, solid_capstyle="round", zorder=5)
+    if chart.variant_id in RQM_VARIANTS:
         incision = np.asarray(chart.incision)
         path = incision @ axes.T
         line = LineString(path)
@@ -195,8 +197,9 @@ def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
     elif not chart.flap:
         group = "nasal"
     named = [(landmarks[key][0], landmarks[key][1]) for key in LANDMARK_GROUPS[group]]
-    visible_holes = chart.burr_holes if chart.variant_id == "subfrontal-unilateral" else ()
-    label_landmarks(ax, named, axes, limits, normal, visible_holes)
+    visible_holes = chart.burr_holes if trauma or chart.variant_id == "subfrontal-unilateral" else ()
+    offsets = {LANDMARK_LABELS["zygomatic-root"]: (9, -22)} if trauma else None
+    label_landmarks(ax, named, axes, limits, normal, visible_holes, preferred_offsets=offsets)
 
     # The inset keeps the full skin, skull and auricle contours available
     # for close crop views, using the same orthographic direction.
@@ -238,10 +241,10 @@ def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
     if trauma:
         first += f"  ·  sinus clearance {m['sinusClearance']:.2f} mm"
         second = f"Flap {m['chartAP']:.2f} × {m['chartVertical']:.2f} mm (AP × vertical)"
-        second += "  ·  " + metric_text(m, ["medialGap", "apPost", "apAnt", "bodyGap", "footGap"])
+        second += "  ·  " + metric_text(m, ["medialGap", "bodyGap", "footGap"])
     else:
-        second = metric_text(m, ["offset", "extStart", "extEnd", "halfWidth", "height", "medialGap", "apPost",
-                                 "apAnt", "symmetry", "anteriorGap", "chartAP", "chartVertical",
+        second = metric_text(m, ["offset", "extStart", "extEnd", "halfWidth", "height", "medialGap",
+                                 "symmetry", "anteriorGap", "chartAP", "chartVertical",
                                  *(["bodyGap", "footGap"] if chart.pedicle else [])])
     type_label = m["category"].capitalize() + (" · Variant flap" if m["override"] else "")
     fig.text(.065, .852, f"{type_label}  |  {first}", fontsize=9.5, color="#3f5261")
@@ -291,13 +294,13 @@ def write_metrics(charts):
              "`burrRimMax` is the maximum 3D burr-hole distance to the closed flap rim. "
              "The 0.5 mm limit applies to every craniotomy. `sinusClearance` is the nearest "
              "surface distance for burr holes subject to the 1.5 mm posterior sinus gate. "
-             "For trauma variants the minimum distance across the sampled flap rim and burr holes must be 12–26 mm.", "",
+             "Across the sampled flap rim and burr holes, standard RQM must clear 12–22 mm and extended RQM at least 10 mm.", "",
              "RQM `insideFraction` is the fraction of projected flap area inside the incision and pedicle. "
              "Retraction is checked in the sagittal RAS plane, including the posteroinferior sweep from the back of the band. "
              "The protected foot and body gaps are measured against the rim in 3D, and `arcGap` covers the sweep "
              "above the posterior-inferior burr hole and across the crown.", "",
              "`keyholeAng` is the 3D endpoint angle, and `keyholeAngTangent` is its tangent-plane counterpart. "
-             "Both must exceed 150° for both OZ variants, 135° for pterional-standard and trauma-rqm, "
+             "Both must exceed 150° for both OZ variants, 135° for pterional-standard and trauma-rqm, 140° for trauma-extended-rqm, "
              "125° for insular-frontotemporal and 130° for insular-posterior-qmark. "
              "The OZ and RQM angles use the McCarty burr hole on the projected rim. "
              "The three LSO and modified LSO measurements are reported for reference.", "",
