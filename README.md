@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="public/icon.png" alt="NeuroApproach 3D Icon" width="120" height="120" />
-</p>
+![NeuroApproach 3D Banner](docs/banner.png)
 
 # NeuroApproach 3D
 
