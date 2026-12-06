@@ -46,7 +46,7 @@ LANDMARK_GROUPS = {
 }
 
 
-def mesh_silhouette(ax, triangles, axes, limits, fill, outline):
+def mesh_silhouette(ax, triangles, axes, limits, fill, outline, outline_alpha=1.):
     """Rasterize the visible projection of the triangles, including concavities."""
     low, high = limits
     span = high - low
@@ -64,7 +64,7 @@ def mesh_silhouette(ax, triangles, axes, limits, fill, outline):
     for contour in find_contours(raster, 128):
         path = (contour[:, ::-1] + .5) * span / resolution + low
         if len(path) > 6:
-            ax.plot(*path.T, color=outline, lw=.75, zorder=2)
+            ax.plot(*path.T, color=outline, lw=.75, alpha=outline_alpha, zorder=2)
 
 
 def label_landmarks(ax, points, axes, limits, normal, burr_holes=()):
@@ -129,8 +129,9 @@ def draw_hairline(ax, hairline, axes, normal, limits, label=None):
 
 def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
     temporal = chart.variant_id in ENCLOSING_TEMPORAL_VARIANTS
+    trauma = chart.approach_id == "trauma-hemispheric-flap"
     # A lateral RAS view preserves the transverse and sigmoid border axes.
-    lateral = temporal or chart.approach_id == "retrosigmoid"
+    lateral = temporal or trauma or chart.approach_id == "retrosigmoid"
     level_oblique = chart.approach_id == "far-lateral" or chart.variant_id == "suboccipital-paramedian-u"
     normal = np.array([1., 0., 0.]) if lateral else orthographic_normal(chart.flap)
     if level_oblique:
@@ -149,10 +150,11 @@ def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
     for name, fill, outline in SILHOUETTES:
         mesh_silhouette(ax, meshes[name], axes, limits, fill, outline)
     posterior = chart.approach_id in POSTERIOR
-    if posterior:
+    if posterior or trauma:
         sinus_meshes = [triangles for name, triangles in meshes["sinuses"].items()
                         if not (normal[0] > .35 and name.startswith("Left "))]
-        mesh_silhouette(ax, np.concatenate(sinus_meshes), axes, limits, None, "#416ca9")
+        mesh_silhouette(ax, np.concatenate(sinus_meshes), axes, limits, None, "#416ca9",
+                        outline_alpha=.75 if trauma else 1.)
     if chart.flap:
         flap = np.asarray(chart.flap) @ axes.T
         ax.fill(*flap.T, facecolor=BRASS, alpha=.49, zorder=3)
@@ -233,9 +235,14 @@ def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
         "insideFraction", "crossings", "minGap", "p75", "ear",
     ]
     first = metric_text(m, first_keys)
-    second = metric_text(m, ["offset", "extStart", "extEnd", "halfWidth", "height", "medialGap", "apPost",
-                             "apAnt", "symmetry", "anteriorGap", "chartAP", "chartVertical",
-                             *(["bodyGap", "footGap"] if chart.pedicle else [])])
+    if trauma:
+        first += f"  ·  sinus clearance {m['sinusClearance']:.2f} mm"
+        second = f"Flap {m['chartAP']:.2f} × {m['chartVertical']:.2f} mm (AP × vertical)"
+        second += "  ·  " + metric_text(m, ["medialGap", "apPost", "apAnt", "bodyGap", "footGap"])
+    else:
+        second = metric_text(m, ["offset", "extStart", "extEnd", "halfWidth", "height", "medialGap", "apPost",
+                                 "apAnt", "symmetry", "anteriorGap", "chartAP", "chartVertical",
+                                 *(["bodyGap", "footGap"] if chart.pedicle else [])])
     type_label = m["category"].capitalize() + (" · Variant flap" if m["override"] else "")
     fig.text(.065, .852, f"{type_label}  |  {first}", fontsize=9.5, color="#3f5261")
     if second:
@@ -250,7 +257,7 @@ def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
     legend = [("Incision" if chart.flap else "Nostril entry", INCISION)]
     if chart.flap:
         legend += [("Bone flap", "#806136"), ("Burr holes", "#715329")]
-    if posterior:
+    if posterior or trauma:
         legend.append(("Dural sinuses", "#416ca9"))
     for index, (label, color) in enumerate(reversed(legend)):
         fig.text(.935 - .115 * index, .057, label, fontsize=9, color=color, ha="right")
@@ -277,19 +284,20 @@ def write_metrics(charts):
     lines = ["# Overlay validation metrics", "",
              "Distances and extents are in millimeters. Turn and keyhole angles are in degrees. "
              "Containment metrics use the 88 mm azimuthal-equidistant projection for most variants. "
-             "Enclosing temporal variants are validated and drawn in the true lateral (+X) orthographic view (RAS Y–Z). "
+             "Enclosing temporal variants use the true lateral (+X) orthographic view (RAS Y–Z). "
              "Their lateral incision-to-flap gap must be at least 6 mm for arches and 8 mm for question marks. "
              "`rimGap3D` measures the complete temporal incision against its rim in 3D. "
-             "Chart extents use the orthographic plane.", "",
+             "Both trauma charts also use the true lateral view. Chart extents use the orthographic plane.", "",
              "`burrRimMax` is the maximum 3D burr-hole distance to the closed flap rim. "
              "The 0.5 mm limit applies to every craniotomy. `sinusClearance` is the nearest "
-             "surface distance for burr holes subject to the 1.5 mm posterior sinus gate.", "",
+             "surface distance for burr holes subject to the 1.5 mm posterior sinus gate. "
+             "For trauma variants it covers both the flap rim vertices and the burr holes, with an 8 mm minimum.", "",
              "RQM sub-pinna retraction is checked in the sagittal RAS plane. "
              "Its protected foot and body gaps are measured against the rim in 3D.", "",
              "`keyholeAng` is the 3D endpoint angle, and `keyholeAngTangent` is its tangent-plane counterpart. "
              "Both must exceed 150° for both OZ variants, 135° for pterional-standard and trauma-rqm, "
              "125° for insular-frontotemporal and 130° for insular-posterior-qmark. "
-             "The OZ angles use the actual McCarty burr hole on the projected rim. "
+             "The OZ and RQM angles use the McCarty burr hole on the projected rim. "
              "The three LSO and modified LSO measurements are reported for reference.", "",
              "| Approach | Variant | " + " | ".join(keys) + " |",
              "|" + " --- |" * (len(keys) + 2)]

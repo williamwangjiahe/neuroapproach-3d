@@ -211,11 +211,19 @@ describe('clinical knowledge integrity', () => {
 
     expect(pterional.craniotomy.burrHolesRas).toHaveLength(2)
     expect(retrosigmoid.craniotomy.burrHolesRas).toHaveLength(1)
-    expect(trauma.craniotomy.burrHolesRas).toHaveLength(4)
+    expect(trauma.craniotomy.burrHolesRas).toHaveLength(5)
     for (const variantId of ['trauma-rqm', 'trauma-kempe']) {
       const variant = trauma.incisionVariants.find(({ id }) => id === variantId)!
       const craniotomy = variant.craniotomyOverride ?? trauma.craniotomy
-      expect(craniotomy.burrHolesRas, variantId).toHaveLength(4)
+      expect(craniotomy.burrHolesRas, variantId).toHaveLength(5)
+      expect(craniotomy.boneFlapRas, variantId).toEqual(trauma.craniotomy.boneFlapRas)
+      expect(craniotomy.burrHolesRas, variantId).toEqual(trauma.craniotomy.burrHolesRas)
+      expect(craniotomy.boneDrillingRas, variantId).toEqual(trauma.craniotomy.boneDrillingRas)
+      for (const [x, y, z] of craniotomy.boneFlapRas) {
+        expect(x, variantId).toBeGreaterThanOrEqual(24)
+        expect(y, variantId).toBeLessThanOrEqual(82)
+        expect(y >= 45 && z <= -40, variantId).toBe(false)
+      }
     }
     const flapXs = interhemispheric.craniotomy.boneFlapRas.map(([x]) => x)
     expect(Math.min(...flapXs)).toBeLessThanOrEqual(-8)
