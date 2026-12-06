@@ -132,7 +132,7 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
       <TriPlanarMiniView center={lesion.centerRas} entry={entry} />
       <div className="viewport-toolbar">
         <DepthScrubberBar {...{ steps, depthMm, onCamera, recenterSurgeonView }} compareApproachId={compareApproach?.id ?? null} onRoll={rollView} />
-        <small className="atlas-attribution">左键 360° 旋转 · 右键拖动平移 · 滚轮缩放 · Q/E 滚转 · 解剖网格: fsaverage5 · Harvard-Oxford · BodyParts3D (CC-BY-SA 2.1 JP)</small>
+        <small className="atlas-attribution">左键 360° 旋转 · 中键拖动平移 · 滚轮缩放 · Q/E 滚转 · 解剖网格: fsaverage5 · Harvard-Oxford · BodyParts3D (CC-BY-SA 2.1 JP)</small>
       </div>
     </main>
   )

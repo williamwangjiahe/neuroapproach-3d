@@ -11,13 +11,13 @@ from matplotlib.ticker import NullLocator
 from mpl_toolkits.axes_grid1.anchored_artists import AnchoredSizeBar
 import numpy as np
 from PIL import Image, ImageDraw
-from shapely.geometry import LineString
+from shapely.geometry import LineString, box
 from shapely.ops import substring
 from skimage.measure import find_contours
 
 from project_surgical_overlays import (
-    APPROACH, APPROACHES, ATLAS, ATLAS_CENTER, CATALOG, LANDMARK, ROOT, SEEDS, VARIANT,
-    _arc_lengths, _auricles, _exterior_skull, _replace_approaches, _skin, _view_axes,
+    APPROACH, APPROACHES, ATLAS, ATLAS_CENTER, CATALOG, HAIRLINE, LANDMARK, ROOT, SEEDS, VARIANT,
+    TEMPORAL_VIEW, _arc_lengths, _auricles, _exterior_skull, _replace_approaches, _skin, _view_axes,
     orthographic_normal, rqm_retraction_spans,
 )
 from geometry import load_ras_meshes
@@ -113,8 +113,21 @@ def metric_text(metrics, keys):
     return "  ·  ".join(pieces)
 
 
-def render(chart, meshes, landmarks, approach_name, variant_name):
-    normal = orthographic_normal(chart.flap)
+def draw_hairline(ax, hairline, axes, normal, limits, label=None):
+    closed = np.r_[hairline, hairline[:1]]
+    facing = (closed - ATLAS_CENTER) @ normal > -5.
+    xy = closed @ axes.T
+    if label:
+        visible_edges = np.flatnonzero(facing[:-1] & facing[1:])
+        bounds = box(*limits[0], *limits[1])
+        if not any(bounds.intersects(LineString(xy[i:i + 2])) for i in visible_edges):
+            label = None
+    xy[~facing] = np.nan
+    ax.plot(*xy.T, color="#7B6B5A", lw=1.0, linestyle="--", alpha=.72, zorder=3, label=label)
+
+
+def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
+    normal = TEMPORAL_VIEW if "rimGap3D" in chart.metrics else orthographic_normal(chart.flap)
     axes = _view_axes(normal)
     all_points = np.asarray(chart.incision + chart.secondary + chart.pedicle + chart.flap
                             + chart.burr_holes + chart.drilling) @ axes.T
@@ -135,6 +148,7 @@ def render(chart, meshes, landmarks, approach_name, variant_name):
         flap = np.asarray(chart.flap) @ axes.T
         ax.fill(*flap.T, facecolor=BRASS, alpha=.49, zorder=3)
         ax.plot(*np.vstack((flap, flap[0])).T, color="#806136", lw=1.5, zorder=4)
+    draw_hairline(ax, hairline, axes, normal, limits, label="Hairline")
     if chart.drilling:
         drilling = np.asarray(chart.drilling) @ axes.T
         ax.fill(*drilling.T, facecolor="#C96D43", alpha=0.28, hatch="////", edgecolor="#9C431E",
@@ -158,7 +172,7 @@ def render(chart, meshes, landmarks, approach_name, variant_name):
             underline = np.asarray(substring(line, lo, hi).coords) - [0., 3.]
             ax.plot(*underline.T, color=INCISION, lw=1.35, linestyle="--", zorder=6,
                     label="temporal retraction zone" if index == 0 else None)
-    if chart.pedicle or chart.drilling or chart.variant_id == "trauma-rqm":
+    if ax.get_legend_handles_labels()[0]:
         ax.legend(loc="upper right", frameon=True, facecolor=PAPER, edgecolor="#d8d3c9", fontsize=8.5)
     group = "lateral"
     if posterior:
@@ -180,6 +194,7 @@ def render(chart, meshes, landmarks, approach_name, variant_name):
     inset = fig.add_axes((.735, .29, .20, .33), facecolor=PAPER)
     for name, fill, outline in SILHOUETTES:
         mesh_silhouette(inset, meshes[name], axes, (low, high), fill, outline)
+    draw_hairline(inset, hairline, axes, normal, (low, high))
     size = limits[1] - limits[0]
     inset.add_patch(Rectangle(limits[0], *size, facecolor="none", edgecolor=INCISION,
                               linewidth=1., linestyle="--", zorder=4))
@@ -242,15 +257,19 @@ def write_metrics(charts):
     keys = list(dict.fromkeys(key for chart in charts for key in chart.metrics))
     lines = ["# Overlay validation metrics", "",
              "Distances and extents are in millimeters. Turn and keyhole angles are in degrees. "
-             "Containment metrics use the 88 mm azimuthal-equidistant projection. "
+             "Containment metrics use the 88 mm azimuthal-equidistant projection for most variants. "
+             "Enclosing temporal incisions use the superolateral orthographic view, and "
+             "`rimGap3D` measures the complete temporal incision against its rim in 3D. "
              "Chart extents use the orthographic plane.", "",
+             "`burrRimMax` is the maximum 3D burr-hole distance to the closed flap rim. "
+             "The 0.5 mm limit applies to every craniotomy. `sinusClearance` is the nearest "
+             "surface distance for burr holes subject to the 1.5 mm posterior sinus gate.", "",
              "RQM sub-pinna retraction is checked in the sagittal RAS plane. "
              "Its protected foot and body gaps are measured against the rim in 3D.", "",
-             "For low temporal arcs with a preauricular release, enclosure and arc clearance "
-             "are measured from the release junction. Skin safety and turn limits cover the full incision.", "",
              "`keyholeAng` is the 3D endpoint angle, and `keyholeAngTangent` is its tangent-plane counterpart. "
              "Both must exceed 150° for both OZ variants, 135° for pterional-standard and trauma-rqm, "
-             "and 120° for both insular variants. "
+             "125° for insular-frontotemporal and 130° for insular-posterior-qmark. "
+             "The OZ angles use the actual McCarty burr hole on the projected rim. "
              "The three LSO and modified LSO measurements are reported for reference.", "",
              "| Approach | Variant | " + " | ".join(keys) + " |",
              "|" + " --- |" * (len(keys) + 2)]
@@ -275,8 +294,13 @@ def main():
     sinuses = {name: mesh.triangles for name, mesh in sinus_meshes.items()
                if name in {"Torcula", "Superior sagittal sinus"} or name.endswith(("Transverse sinus", "Sigmoid sinus"))}
     meshes = {"skin": skin.triangles, "auricles": auricles.triangles, "skull": skull.triangles, "sinuses": sinuses}
+    catalog = CATALOG.read_text(encoding="utf-8")
     landmarks = {key: (LANDMARK_LABELS[key], np.array(json.loads(point)))
-                 for _, key, point in LANDMARK.findall(CATALOG.read_text(encoding="utf-8"))}
+                 for _, key, point in LANDMARK.findall(catalog)}
+    hairline_export = HAIRLINE.search(catalog)
+    if hairline_export is None:
+        raise ValueError("Regenerate the projected hairline before rendering")
+    hairline = np.asarray(json.loads(re.sub(r",\s*\]$", "]", hairline_export[0].split(" = ", 1)[1])))
     landmarks.update(opisthion=("Opisthion", np.array([0., -76., -89.])),
                      c2=("C2 spinous process", np.array([0., -74., -141.])),
                      piriform=("Piriform aperture", np.array([0., 99., -88.])))
@@ -287,7 +311,7 @@ def main():
         for item_id, content in [(approach_id, variant_blocks[0]), *zip(variant_blocks[1::2], variant_blocks[2::2])]:
             names[item_id] = re.search(r"(?m)^ +name: \{ zh: '[^']+', en: '([^']+)' \},", content)[1]
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    paths = [render(chart, meshes, landmarks, names.get(chart.approach_id, chart.approach_id),
+    paths = [render(chart, meshes, landmarks, hairline, names.get(chart.approach_id, chart.approach_id),
                     names.get(chart.variant_id, chart.variant_id)) for chart in charts]
     contact_sheet(paths)
     write_metrics(charts)

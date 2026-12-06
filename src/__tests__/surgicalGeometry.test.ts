@@ -81,3 +81,22 @@ it('leaves drilling overlays absent for approaches without drilling data', () =>
     drillingZone: [], drillingLabel: null, drillingOpening: null,
   })
 })
+
+it.each([
+  ['subfrontal-unilateral', 'subfrontal'],
+  ['retrosigmoid-linear', 'retrosigmoid'],
+  ['retrosigmoid-c', 'retrosigmoid'],
+  ['retrosigmoid-lazy-s', 'retrosigmoid'],
+])('builds a reflected drilling overlay and cutaway for %s', (variantId, approachId) => {
+  const approach = SURGICAL_APPROACHES.find(({ id }) => id === approachId)!
+  const variant = approach.incisionVariants.find(({ id }) => id === variantId)!
+  const craniotomy = variant.craniotomyOverride ?? approach.craniotomy
+  const right = getSurgicalGeometry(approach, false, variantId)
+  const left = getSurgicalGeometry(approach, true, variantId)
+
+  expect(right.drillingZone).toEqual(craniotomy.boneDrillingRas!.map(world))
+  expect(right.drillingLabel).toEqual(craniotomy.boneDrillingLabel)
+  expect(left.drillingZone).toEqual(right.drillingZone.map((point) => point.clone().setX(-point.x)))
+  expect(right.drillingOpening?.vertices).toHaveLength(right.drillingZone.length)
+  expect(left.drillingOpening?.vertices).toHaveLength(left.drillingZone.length)
+})

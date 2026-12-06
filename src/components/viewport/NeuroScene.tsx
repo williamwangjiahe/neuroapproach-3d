@@ -61,7 +61,7 @@ function makeTrackball(camera: THREE.Camera, canvas: HTMLCanvasElement) {
   })
   controller.mouseButtons = {
     LEFT: THREE.MOUSE.ROTATE,
-    MIDDLE: THREE.MOUSE.DOLLY,
+    MIDDLE: -1 as unknown as THREE.MOUSE,
     RIGHT: -1 as unknown as THREE.MOUSE,
   }
   controller.handleResize()
@@ -137,7 +137,7 @@ function CameraRig({
 
     const onPointerDown = (event: PointerEvent) => {
       controls.current?.handleResize()
-      if (event.button !== 2) return
+      if (event.button !== 1) return
       if (from.current) return
       event.preventDefault()
       event.stopPropagation()
@@ -146,6 +146,14 @@ function CameraRig({
       lastY = event.clientY
       canvas.setPointerCapture?.(event.pointerId)
       canvas.classList.add('is-panning')
+    }
+
+    const onMouseDown = (event: MouseEvent) => {
+      if (event.button === 1) event.preventDefault()
+    }
+
+    const onAuxClick = (event: MouseEvent) => {
+      if (event.button === 1) event.preventDefault()
     }
 
     const onPointerMove = (event: PointerEvent) => {
@@ -178,23 +186,21 @@ function CameraRig({
       if (panPointerId === event.pointerId) stopPan()
     }
 
-    const onContextMenu = (event: MouseEvent) => {
-      event.preventDefault()
-    }
-
     canvas.addEventListener('pointerdown', onPointerDown, { capture: true })
+    canvas.addEventListener('mousedown', onMouseDown, { capture: true })
+    canvas.addEventListener('auxclick', onAuxClick)
     canvas.addEventListener('pointermove', onPointerMove)
     canvas.addEventListener('pointerup', onPointerUp)
     canvas.addEventListener('pointercancel', onPointerUp)
-    canvas.addEventListener('contextmenu', onContextMenu)
 
     return () => {
       stopPan()
       canvas.removeEventListener('pointerdown', onPointerDown, { capture: true })
+      canvas.removeEventListener('mousedown', onMouseDown, { capture: true })
+      canvas.removeEventListener('auxclick', onAuxClick)
       canvas.removeEventListener('pointermove', onPointerMove)
       canvas.removeEventListener('pointerup', onPointerUp)
       canvas.removeEventListener('pointercancel', onPointerUp)
-      canvas.removeEventListener('contextmenu', onContextMenu)
       controls.current?.dispose()
       controls.current = null
       initialized.current = false
@@ -337,7 +343,7 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
 }) {
   const {
     cameraPreset, activeRightTab, depthRatio, showLandmarks, showIncision, craniotomyOpen,
-    positioningMode, poseAdjust, showCorridor, showReachEnvelope,
+    positioningMode, poseAdjust, showCorridor, showReachEnvelope, layerVisibility,
   } = useAppStore()
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
   const preset = entry ? cameraPreset : cameraPreset === 'surgeon-eye' ? 'overview' : cameraPreset
@@ -397,7 +403,8 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
         {entry && (showReachEnvelope || compareApproach) && <ReachEnvelopeOverlay {...{ approach, compareApproach, reflected }} />}
         {entry && (
           <SurgicalOverlay {...{ approach, geometry, lesion, entry, reflected, depthRatio, showIncision, showCorridor }}
-            surgeon={ocular} open={craniotomyOpen} showLandmarks={showLandmarks || activeRightTab === 'craniotomy'} />
+            surgeon={ocular} open={craniotomyOpen} showLandmarks={showLandmarks || activeRightTab === 'craniotomy'}
+            showHairline={layerVisibility.skin && (showIncision || showLandmarks)} />
         )}
       </group>
     </>

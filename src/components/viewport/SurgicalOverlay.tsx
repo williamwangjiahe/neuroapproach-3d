@@ -1,7 +1,7 @@
 import { Html, Line } from '@react-three/drei'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { CRANIOMETRIC_LANDMARKS } from '../../data/anatomyCatalog'
+import { CRANIOMETRIC_LANDMARKS, HAIRLINE_CONTOUR_RAS } from '../../data/anatomyCatalog'
 import type { CustomLesion, RasPoint3D, ReachRegionPrimitive, SurgicalApproach } from '../../types/neuro'
 import { reflectRas } from '../labData'
 import { Term } from '../Term'
@@ -345,7 +345,7 @@ function Corridor({ start, target, ratio, lesionRadius, surgeon }: {
 }
 
 export function SurgicalOverlay({
-  approach, geometry, lesion, entry, reflected, depthRatio, showIncision, showCorridor, surgeon, open, showLandmarks,
+  approach, geometry, lesion, entry, reflected, depthRatio, showIncision, showCorridor, surgeon, open, showLandmarks, showHairline,
 }: {
   approach: SurgicalApproach
   geometry: ReturnType<typeof getSurgicalGeometry>
@@ -358,9 +358,20 @@ export function SurgicalOverlay({
   surgeon: boolean
   open: boolean
   showLandmarks: boolean
+  showHairline: boolean
 }) {
+  const hairlinePoints = useMemo(() => {
+    const points = HAIRLINE_CONTOUR_RAS.map((point) => world(reflectRas(point, reflected)))
+    if (points.length >= 2) points.push(points[0])
+    return points
+  }, [reflected])
+
   return (
     <group renderOrder={order}>
+      {showHairline && hairlinePoints.length > 0 && (
+        <Line points={hairlinePoints} color="#9E8B78" dashed dashSize={0.032} gapSize={0.022}
+          lineWidth={1.2} transparent opacity={0.72} depthWrite={false} renderOrder={9} />
+      )}
       <SurgicalSurface {...{ approach, geometry, reflected, showIncision, open, showLandmarks }} />
       {showCorridor && <Corridor start={entry} target={lesion.centerRas} ratio={depthRatio} lesionRadius={lesion.radiusMm} surgeon={surgeon} />}
     </group>

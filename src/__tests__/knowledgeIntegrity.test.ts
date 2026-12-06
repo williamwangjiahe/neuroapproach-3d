@@ -1,6 +1,7 @@
+import { Line3, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import manifest from '../../public/assets/atlas/manifest.json'
-import { ANATOMY_CATALOG, ANATOMY_LAYERS, CRANIOMETRIC_LANDMARKS } from '../data/anatomyCatalog'
+import { ANATOMY_CATALOG, ANATOMY_LAYERS, CRANIOMETRIC_LANDMARKS, HAIRLINE_CONTOUR_RAS } from '../data/anatomyCatalog'
 import { SURGICAL_APPROACHES } from '../data/approaches'
 import { LESION_SCENARIOS } from '../data/scenarios'
 import type { BilingualText, RasPoint3D } from '../types/neuro'
@@ -153,15 +154,72 @@ describe('clinical knowledge integrity', () => {
     const withDrilling = [
       'pterional-standard', 'pterional-mini', 'oz-frontotemporal', 'oz-hemicoronal',
       'lso-hernesniemi', 'lso-short-frontotemporal', 'mlso-extended-hairline',
-      'mlso-eyebrow-lateral', 'subfrontal-eyebrow', 'subtemporal-horseshoe', 'subtemporal-linear',
+      'mlso-eyebrow-lateral', 'subfrontal-unilateral', 'subfrontal-eyebrow', 'subtemporal-horseshoe', 'subtemporal-linear',
       'subtemporal-qmark', 'kawase-horseshoe', 'kawase-qmark', 'mod-subtemporal-ext-qmark',
       'mod-subtemporal-arch', 'insular-frontotemporal', 'insular-posterior-qmark',
+      'retrosigmoid-linear', 'retrosigmoid-c', 'retrosigmoid-lazy-s',
       'far-lateral-hockey', 'far-lateral-horseshoe', 'far-lateral-retroauricular', 'trauma-rqm', 'trauma-kempe',
     ]
     const variantIds = SURGICAL_APPROACHES.flatMap(({ incisionVariants, craniotomy }) =>
       incisionVariants.filter(({ craniotomyOverride }) =>
         (craniotomyOverride ?? craniotomy).boneDrillingRas?.length).map(({ id }) => id))
     expect(variantIds).toEqual(expect.arrayContaining(withDrilling))
+  })
+
+  it('defines a bilaterally symmetric hairline within the skin envelope', () => {
+    const skin = structures.get('skin_head_neck')!.boundsRas
+    expect(HAIRLINE_CONTOUR_RAS.length).toBeGreaterThanOrEqual(24)
+    for (const point of HAIRLINE_CONTOUR_RAS) {
+      expectWithinBounds(point, skin, 1.51)
+      const [x, y, z] = point
+      // A midline sample can match its own reflection within the tolerance.
+      const mirroredDistance = Math.min(...HAIRLINE_CONTOUR_RAS.map(([otherX, otherY, otherZ]) =>
+        Math.hypot(otherX + x, otherY - y, otherZ - z)))
+      expect(mirroredDistance, `hairline sample [${point.join(', ')}]`).toBeLessThanOrEqual(2.0)
+    }
+  })
+
+  it('keeps every burr hole within 0.6 mm of its closed bone flap rim', () => {
+    const approaches = SURGICAL_APPROACHES.filter(({ id }) => id !== 'endoscopic-endonasal')
+    expect(approaches).toHaveLength(16)
+    const closest = new Vector3()
+    for (const { id, craniotomy, incisionVariants } of approaches) {
+      const craniotomies = [
+        { label: 'default', ...craniotomy },
+        ...incisionVariants.flatMap(({ id: variantId, craniotomyOverride }) =>
+          craniotomyOverride ? [{ label: variantId, ...craniotomyOverride }] : []),
+      ]
+      for (const { label, boneFlapRas, burrHolesRas } of craniotomies) {
+        const rim = boneFlapRas.map((point) => new Vector3(...point))
+        const segments = rim.map((start, index) => new Line3(start, rim[(index + 1) % rim.length]))
+        burrHolesRas.forEach((point, index) => {
+          const hole = new Vector3(...point)
+          const distance = Math.min(...segments.map((segment) => hole.distanceTo(
+            segment.start.equals(segment.end) ? segment.start : segment.closestPointToPoint(hole, true, closest),
+          )))
+          expect(distance, `${id}/${label} burr hole ${index + 1}`).toBeLessThanOrEqual(0.6)
+        })
+      }
+    }
+  })
+
+  it('preserves the specified burr-hole counts and anterior interhemispheric midline crossing', () => {
+    const pterional = SURGICAL_APPROACHES.find(({ id }) => id === 'pterional')!
+    const retrosigmoid = SURGICAL_APPROACHES.find(({ id }) => id === 'retrosigmoid')!
+    const trauma = SURGICAL_APPROACHES.find(({ id }) => id === 'trauma-hemispheric-flap')!
+    const interhemispheric = SURGICAL_APPROACHES.find(({ id }) => id === 'anterior-interhemispheric')!
+
+    expect(pterional.craniotomy.burrHolesRas).toHaveLength(2)
+    expect(retrosigmoid.craniotomy.burrHolesRas).toHaveLength(1)
+    expect(trauma.craniotomy.burrHolesRas).toHaveLength(4)
+    for (const variantId of ['trauma-rqm', 'trauma-kempe']) {
+      const variant = trauma.incisionVariants.find(({ id }) => id === variantId)!
+      const craniotomy = variant.craniotomyOverride ?? trauma.craniotomy
+      expect(craniotomy.burrHolesRas, variantId).toHaveLength(4)
+    }
+    const flapXs = interhemispheric.craniotomy.boneFlapRas.map(([x]) => x)
+    expect(Math.min(...flapXs)).toBeLessThanOrEqual(-8)
+    expect(Math.max(...flapXs)).toBeGreaterThan(0)
   })
 
   it('defines finite positive RAS reach volumes and anatomical limits for every approach', () => {
