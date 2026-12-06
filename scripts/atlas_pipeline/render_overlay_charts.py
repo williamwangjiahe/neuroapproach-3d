@@ -17,7 +17,7 @@ from skimage.measure import find_contours
 
 from project_surgical_overlays import (
     APPROACH, APPROACHES, ATLAS, ATLAS_CENTER, CATALOG, HAIRLINE, LANDMARK, ROOT, SEEDS, VARIANT,
-    TEMPORAL_VIEW, _arc_lengths, _auricles, _exterior_skull, _replace_approaches, _skin, _view_axes,
+    ENCLOSING_TEMPORAL_VARIANTS, _arc_lengths, _auricles, _exterior_skull, _replace_approaches, _skin, _view_axes,
     orthographic_normal, rqm_retraction_spans,
 )
 from geometry import load_ras_meshes
@@ -67,10 +67,11 @@ def mesh_silhouette(ax, triangles, axes, limits, fill, outline):
             ax.plot(*path.T, color=outline, lw=.75, zorder=2)
 
 
-def label_landmarks(ax, points, axes, limits, normal):
+def label_landmarks(ax, points, axes, limits, normal, burr_holes=()):
     low, high = limits
     span = high - low
-    occupied = []
+    holes = np.asarray(burr_holes).reshape(-1, 3) @ axes.T
+    occupied = [(x - .015, y - .015, x + .015, y + .015) for x, y in (holes - low) / span]
     for label, ras in points:
         if (ras - ATLAS_CENTER) @ normal < 0:
             continue
@@ -127,7 +128,15 @@ def draw_hairline(ax, hairline, axes, normal, limits, label=None):
 
 
 def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
-    normal = TEMPORAL_VIEW if "rimGap3D" in chart.metrics else orthographic_normal(chart.flap)
+    temporal = chart.variant_id in ENCLOSING_TEMPORAL_VARIANTS
+    # A lateral RAS view preserves the transverse and sigmoid border axes.
+    lateral = temporal or chart.approach_id == "retrosigmoid"
+    level_oblique = chart.approach_id == "far-lateral" or chart.variant_id == "suboccipital-paramedian-u"
+    normal = np.array([1., 0., 0.]) if lateral else orthographic_normal(chart.flap)
+    if level_oblique:
+        # Keep RAS Z vertical so the below-sinus rim reads at its actual height.
+        normal[2] = 0.
+        normal /= np.linalg.norm(normal)
     axes = _view_axes(normal)
     all_points = np.asarray(chart.incision + chart.secondary + chart.pedicle + chart.flap
                             + chart.burr_holes + chart.drilling) @ axes.T
@@ -184,7 +193,8 @@ def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
     elif not chart.flap:
         group = "nasal"
     named = [(landmarks[key][0], landmarks[key][1]) for key in LANDMARK_GROUPS[group]]
-    label_landmarks(ax, named, axes, limits, normal)
+    visible_holes = chart.burr_holes if chart.variant_id == "subfrontal-unilateral" else ()
+    label_landmarks(ax, named, axes, limits, normal, visible_holes)
 
     # The inset keeps the full skin, skull and auricle contours available
     # for close crop views, using the same orthographic direction.
@@ -219,7 +229,10 @@ def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
     if "keyholeAng" in m:
         subtitle += f"  ·  keyhole ∠ {m['keyholeAng']:.1f}° / {m['keyholeAngTangent']:.1f}° (3D / tangent)"
     fig.text(.065, .898, subtitle, fontsize=15, color=INCISION, va="top")
-    first = metric_text(m, ["insideFraction", "crossings", "minGap", "p75", "ear"])
+    first_keys = ["insideFraction", "crossings", "minGap", "rimGap3D", "ear"] if temporal else [
+        "insideFraction", "crossings", "minGap", "p75", "ear",
+    ]
+    first = metric_text(m, first_keys)
     second = metric_text(m, ["offset", "extStart", "extEnd", "halfWidth", "height", "medialGap", "apPost",
                              "apAnt", "symmetry", "anteriorGap", "chartAP", "chartVertical",
                              *(["bodyGap", "footGap"] if chart.pedicle else [])])
@@ -227,7 +240,13 @@ def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
     fig.text(.065, .852, f"{type_label}  |  {first}", fontsize=9.5, color="#3f5261")
     if second:
         fig.text(.065, .827, second, fontsize=9.5, color="#3f5261")
-    fig.text(.065, .057, "MNI152 RAS+  ·  Orthographic atlas view", fontsize=9, color="#405766")
+    if lateral:
+        view_label = "Lateral orthographic"
+    elif level_oblique:
+        view_label = "Level oblique orthographic"
+    else:
+        view_label = "Orthographic atlas view"
+    fig.text(.065, .057, f"MNI152 RAS+  ·  {view_label}", fontsize=9, color="#405766")
     legend = [("Incision" if chart.flap else "Nostril entry", INCISION)]
     if chart.flap:
         legend += [("Bone flap", "#806136"), ("Burr holes", "#715329")]
@@ -258,7 +277,8 @@ def write_metrics(charts):
     lines = ["# Overlay validation metrics", "",
              "Distances and extents are in millimeters. Turn and keyhole angles are in degrees. "
              "Containment metrics use the 88 mm azimuthal-equidistant projection for most variants. "
-             "Enclosing temporal incisions use the superolateral orthographic view, and "
+             "Enclosing temporal variants are validated and drawn in the true lateral (+X) orthographic view (RAS Y–Z). "
+             "Their lateral incision-to-flap gap must be at least 6 mm for arches and 8 mm for question marks. "
              "`rimGap3D` measures the complete temporal incision against its rim in 3D. "
              "Chart extents use the orthographic plane.", "",
              "`burrRimMax` is the maximum 3D burr-hole distance to the closed flap rim. "

@@ -40,7 +40,13 @@ RQM_RETRACTION_AP = (-96., 12.)
 POSTERIOR_HELIX_Y = -36.4
 SINUS_CLEARANCE_APPROACHES = {"retrosigmoid", "midline-suboccipital", "far-lateral"}
 SINUS_NAMES = ("Right Transverse sinus", "Right Sigmoid sinus", "Torcula")
-ENCLOSING_MIN_GAPS = {"retrosigmoid-c": 12., "far-lateral-horseshoe": 11.}
+POSTERIOR_GAP_RANGES = {
+    "retrosigmoid-c": (12., 16.),
+    "suboccipital-paramedian-u": (11., 14.),
+    "far-lateral-horseshoe": (11., 15.),
+}
+POSTERIOR_CENTERED_INCISIONS = {"retrosigmoid-linear", "retrosigmoid-lazy-s", "far-lateral-retroauricular"}
+INCISION_SMOOTHING_PASSES = {"trauma-rqm": 7, "far-lateral-hockey": 5}
 
 # The geometric category is explicit because some named shapes share rules
 # (e.g. the retroauricular short arc uses the linear fit). Enclosing routes
@@ -93,23 +99,21 @@ PEDICLE_VARIANTS = {
 }
 PREAURICULAR_VARIANTS = {
     "pterional-standard", "oz-frontotemporal", "oz-hemicoronal", "insular-frontotemporal",
-    "insular-posterior-qmark", "subtemporal-horseshoe", "subtemporal-linear", "subtemporal-qmark",
-    "kawase-horseshoe", "kawase-qmark", "mod-subtemporal-ext-qmark", "mod-subtemporal-arch",
+    "insular-posterior-qmark", "subtemporal-horseshoe", "subtemporal-linear",
+    "kawase-horseshoe", "mod-subtemporal-arch",
     "trauma-rqm", "subfrontal-bicoronal", "trauma-kempe",
 }
 TEMPORAL_VARIANTS = {
     "subtemporal-horseshoe", "subtemporal-linear", "subtemporal-qmark", "mod-subtemporal-ext-qmark",
     "mod-subtemporal-arch", "kawase-horseshoe", "kawase-qmark",
 }
-# View the low temporal window along a superolateral axis above the
-# middle fossa floor. The same orthographic plane is used for skin and bone.
-TEMPORAL_VIEW = np.array([1., .1, 2.1])
-TEMPORAL_VIEW /= np.linalg.norm(TEMPORAL_VIEW)
+ENCLOSING_TEMPORAL_VARIANTS = TEMPORAL_VARIANTS - {"subtemporal-linear"}
+TEMPORAL_QMARK_VARIANTS = {"subtemporal-qmark", "kawase-qmark", "mod-subtemporal-ext-qmark"}
 OZ_VARIANTS = {"oz-frontotemporal", "oz-hemicoronal"}
 TURN_LIMITS = {
     "pterional-standard": 12., "oz-frontotemporal": 14., "oz-hemicoronal": 14.,
     "insular-frontotemporal": 14., "insular-posterior-qmark": 15., "trauma-rqm": 15.,
-    "far-lateral-hockey": 20., "endonasal-natural": 30.,
+    "far-lateral-hockey": 20., "far-lateral-retroauricular": 12., "endonasal-natural": 30.,
     **{variant: 15. for variant in TEMPORAL_VARIANTS},
 }
 KEYHOLE_REQUIRED = {
@@ -203,9 +207,10 @@ def _middle_fossa_floor(flap, anterior_band=(-20., 30.)):
     return min(heights), max(heights)
 
 
-def _at_zygomatic_foot(point):
+def _at_zygomatic_foot(point, temporal_arch=False):
     x, y, z = point
-    return abs(x) >= 78. and 10. <= y <= 18. and -63. <= z <= -50.
+    y_max, z_min = (22., -60.) if temporal_arch else (18., -63.)
+    return abs(x) >= 78. and 10. <= y <= y_max and z_min <= z <= -50.
 
 
 def _verify_pitanguy_and_preauricular(approach_id, variant_id, incision, secondary):
@@ -213,12 +218,20 @@ def _verify_pitanguy_and_preauricular(approach_id, variant_id, incision, seconda
     if category in {"eyebrow", "endonasal"}:
         return
     _, y, z = np.asarray([*incision, *secondary]).T
-    if np.any(((y > 24.) & (z < -35.)) | ((y > 0.) & (z < -64.))):
+    temporal = variant_id in ENCLOSING_TEMPORAL_VARIANTS
+    if temporal:
+        # Atlas landmarks below the tragus (Y=5, Z=-70) and above the lateral brow
+        # (Y=75, Z=-12), with a 3.5 mm posterior buffer in Y.
+        pitanguy_y = 5. + (z + 70.) * (70. / 58.) - 3.5
+        danger = (z < -30.) & (y > pitanguy_y)
+    else:
+        danger = (z < -35.) & (y > 24.)
+    if np.any(danger | ((y > 0.) & (z < -64.))):
         raise ValueError(f"{approach_id}/{variant_id}: incision enters the cheek or Pitanguy danger zone")
     if variant_id in PREAURICULAR_VARIANTS:
         feet = (secondary[:1] if variant_id == "trauma-kempe" else
                 [incision[0], incision[-1]] if category == "bicoronal" else [incision[0]])
-        if not len(feet) or not all(map(_at_zygomatic_foot, feet)):
+        if not len(feet) or not all(_at_zygomatic_foot(point, temporal_arch=temporal) for point in feet):
             raise ValueError(f"{approach_id}/{variant_id}: unsafe preauricular foot {feet}")
 
 
@@ -361,11 +374,9 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
     require(variant_id not in REQUIRED_OVERRIDES or metrics["override"], "dedicated bone flap required")
     flap = np.asarray(flap)
     incision = np.asarray(incision)
-    if category == "enclosing" and variant_id in TEMPORAL_VARIANTS:
-        axes = _view_axes(TEMPORAL_VIEW)
-
+    if variant_id in ENCLOSING_TEMPORAL_VARIANTS:
         def project(points):
-            return np.asarray(points) @ axes.T
+            return np.asarray(points)[:, 1:]  # True lateral (+X): RAS Y, Z.
     else:
         normal, axes = _azimuthal_frame(flap)
 
@@ -376,8 +387,8 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
     incision_xy = project(incision)
     window = Polygon(flap_xy)
     line = LineString(incision_xy)
-    require(window.is_valid and window.area > 0, "flap outline is invalid in azimuthal projection")
-    require(line.is_simple and line.length > 0, "incision outline is invalid in azimuthal projection")
+    require(window.is_valid and window.area > 0, "flap outline is invalid in the containment projection")
+    require(line.is_simple and line.length > 0, "incision outline is invalid in the containment projection")
     if variant_id in OZ_VARIANTS:
         require(incision[-1, 0] <= -24. and incision[-1, 2] >= 38.,
                 "incision must reach the contralateral mid-pupillary hairline")
@@ -396,15 +407,43 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
         posterior = -4. if approach_id == "subtemporal-kawase" else -10.
         require(flap[:, 1].min() <= posterior and flap[:, 1].max() >= 26.,
                 "temporal flap must span the EAC with anterior predominance")
-        floor_min, floor_max = _middle_fossa_floor(flap, anterior_band=(posterior, 26.))
+        floor_anterior = 18. if variant_id in ENCLOSING_TEMPORAL_VARIANTS else 26.
+        floor_min, floor_max = _middle_fossa_floor(flap, anterior_band=(posterior, floor_anterior))
         require(-50.5 <= floor_min <= floor_max <= -45.,
                 f"middle fossa floor Z {floor_min:.2f} to {floor_max:.2f} mm outside −50.5 to −45 mm")
         metrics.update(floorMin=floor_min, floorMax=floor_max)
+    if variant_id in ENCLOSING_TEMPORAL_VARIANTS:
+        require(len(extra["burr_holes"]) == 3, "temporal flap must have three rim burr holes")
+        ap_min, ap_max = incision[:, 1].min(), incision[:, 1].max()
+        crown = incision[:, 2].max()
+        if variant_id in TEMPORAL_QMARK_VARIANTS:
+            require(len(pedicle) >= 3, "temporal question mark requires an anatomical pedicle")
+            require(-52. <= ap_min <= -42. and 44. <= ap_max <= 52. and 22. <= crown <= 30.,
+                    "temporal question mark must stay within its compact lateral envelope")
+        else:
+            require(-50. <= ap_min <= -42. and ap_max <= 44. and 14. <= crown <= 20.,
+                    "temporal arch must stay behind the hairline and above the pinna")
+    if approach_id == "retrosigmoid":
+        # In lateral RAS view the top and anterior rim must clear the
+        # inferior transverse and posterior sigmoid silhouettes respectively.
+        require(-48. <= flap[:, 2].max() <= -47. and -69. <= flap[:, 1].max() <= -68.42,
+                "retrosigmoid rim must border both sinus silhouettes")
+        require(len(extra["burr_holes"]) == 1, "retrosigmoid requires one junction burr hole")
+        _, y, z = extra["burr_holes"][0]
+        require(-70. <= y <= -68.42 and -51. <= z <= -49.,
+                "retrosigmoid burr hole must sit at the anterior-superior rim corner")
+        if variant_id == "retrosigmoid-c":
+            require(incision[:, 1].min() >= -106., "retrosigmoid C incision extends too far posteriorly")
     if approach_id == "far-lateral":
+        require(flap[:, 2].max() <= -48., "far-lateral flap must stay below the transverse sinus")
         require(np.any((flap[:, 0] <= 14.) & (flap[:, 2] <= -86.)),
                 "inferomedial flap edge must reach the posterolateral foramen magnum rim")
+    if variant_id == "far-lateral-hockey":
+        require(-44. <= incision[:, 2].max() <= -40., "hockey-stick crown must track the superior nuchal line")
+    if variant_id == "far-lateral-horseshoe":
+        require(incision[:, 2].max() <= -40., "far-lateral horseshoe crown extends too high")
     if variant_id == "suboccipital-paramedian-u":
-        require(flap[:, 2].max() <= -44.5, "paramedian suboccipital flap must stay below the transverse sinus")
+        require(flap[:, 2].max() <= -47.5, "paramedian suboccipital flap must stay below the transverse sinus")
     if variant_id == "scit-paramedian-linear":
         require(flap[:, 0].min() >= 4., "paramedian SCIT flap must stay lateral to the midline")
     # Counting intersecting flap edges detects tangencies and overlaps too.
@@ -468,13 +507,15 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
             require(metrics["insideFraction"] == 1. and region.covers(window),
                     f"flap outside pedicle region (insideFraction={metrics['insideFraction']:.3f})")
             require(metrics["crossings"] == 0, f"{metrics['crossings']} flap edges intersect the incision")
-        # Split at 10% of the RAS incision length next to a zygomatic foot.
-        # Map the split onto the same projected polyline used for distances.
-        if variant_id in TEMPORAL_VARIANTS:
+        if variant_id in ENCLOSING_TEMPORAL_VARIANTS:
+            minimum = 8. if variant_id in TEMPORAL_QMARK_VARIANTS else 6.
+            require(metrics["minGap"] >= minimum,
+                    f"true lateral flap gap {metrics['minGap']:.2f} mm < {minimum:g} mm")
             rim_gap = _rim_clearance(incision, flap)
             require(rim_gap >= 10., f"full incision 3D rim gap {rim_gap:.2f} mm < 10 mm")
             metrics["rimGap3D"] = rim_gap
         elif not is_rqm and (has_start_foot or has_end_foot):
+            # Map the 10% zygomatic foot split from RAS onto the projected polyline.
             ras_arc = _arc_lengths(incision)
             planar_arc = _arc_lengths(incision_xy)
             fractions = np.array([.1 if has_start_foot else 0., .9 if has_end_foot else 1.])
@@ -486,8 +527,12 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
             foot_gap = min(foot_gaps)
             require(foot_gap >= 6., f"zygomatic foot gap {foot_gap:.2f} mm < 6 mm")
             metrics.update(bodyGap=body_gap, footGap=foot_gap)
+        elif variant_id in POSTERIOR_GAP_RANGES:
+            minimum, maximum = POSTERIOR_GAP_RANGES[variant_id]
+            require(minimum <= metrics["minGap"] <= maximum,
+                    f"flap gap {metrics['minGap']:.2f} mm outside {minimum:g}–{maximum:g} mm")
         elif not is_rqm:
-            minimum = ENCLOSING_MIN_GAPS.get(variant_id, 10.)
+            minimum = 10.
             if approach_id == "anterior-interhemispheric":
                 minimum = 12.
             elif variant_id == "pterional-mini":
@@ -500,6 +545,7 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
                 f"middle-70% clearance p75 {metrics['p75']:.2f} mm > {max_p75:g} mm")
         if is_rqm:
             ap, height = incision[:, 1:].T
+            require(ap.min() >= -98., "RQM posterior extent must stay anterior to Y = −98 mm")
             outer_arc = ((ap < -90.) & (height >= 0.)) | (height >= 50.)
             arc_gaps = shapely.distance(shapely.points(incision_xy[outer_arc]), window)
             require(len(arc_gaps) > 0, "RQM incision must have a superior and posterior arc")
@@ -513,6 +559,11 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
                     "RQM posterior arc must stay above the occipital neck")
             metrics.update(arcGapMin=arc_gaps.min(), arcGapMax=arc_gaps.max(),
                            posteriorArcZMin=posterior_limb.min(), posteriorArcZMax=posterior_limb.max())
+        elif variant_id == "insular-frontotemporal":
+            require(incision[:, 1].min() >= -14., "insular hairline arc extends too far posteriorly")
+        elif variant_id == "subfrontal-unilateral":
+            require(15. <= metrics["minGap"] <= 24. and 56. <= incision[:, 2].max() <= 60.,
+                    "unilateral subfrontal arc must stay within the compact clearance and height ranges")
     elif category == "linear":
         samples = shapely.get_coordinates(shapely.line_interpolate_point(line, np.linspace(0, 1, 101),
                                                                          normalized=True))
@@ -537,7 +588,8 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
             extensions[1] = flap[:, 2].min() - incision[-1, 2]
         width = np.abs(across_flap).max()
         metrics.update(offset=offset, extStart=extensions[0], extEnd=extensions[1], halfWidth=width)
-        require(offset <= 8., f"linear centroid offset {offset:.2f} mm > 8 mm")
+        max_offset = 3.5 if variant_id in POSTERIOR_CENTERED_INCISIONS else 8.
+        require(offset <= max_offset, f"linear centroid offset {offset:.2f} mm > {max_offset:g} mm")
         require(line.crosses(window), "linear incision does not cross the flap interior")
         for end, extension in enumerate(extensions):
             minimum = 5. if BLOCKED_LINEAR_ENDS.get(variant_id) == end else 10.
@@ -568,7 +620,7 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
         posterior, anterior = flap[:, 1].min(), flap[:, 1].max()
         ap_ext = [posterior - incision[:, 1].min(), incision[:, 1].max() - anterior]
         require(medial_gap >= 22. and metrics["crossings"] == 0, f"Kempe medial clearance {medial_gap:.2f} mm < 22 mm")
-        require(ap_ext[0] >= 15., f"Kempe sagittal posterior AP extension {ap_ext[0]:.2f} mm < 15 mm")
+        require(ap_ext[0] >= 25., f"Kempe sagittal posterior AP extension {ap_ext[0]:.2f} mm < 25 mm")
         middle = np.linspace(posterior, anterior, 4)[1:3]
         coronal = LineString(_azimuthal(secondary, normal, axes))
         # Intersect the middle-third band on the actual flap surface, using
@@ -606,8 +658,8 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
         floor_min, floor_max = _middle_fossa_floor(flap, anterior_band=(-22., 30.))
         require(-50.5 <= floor_min <= floor_max <= -45.5,
                 f"BTF inferior edge Z {floor_min:.2f} to {floor_max:.2f} mm must follow the middle fossa floor")
-        require(190. <= chart_ap <= 200. and 145. <= chart_vertical <= 155. and medial_gap >= 22.,
-                f"BTF extent {chart_ap:.2f} × {chart_vertical:.2f} mm or medial gap {medial_gap:.2f} mm is too small")
+        require(165. <= chart_ap <= 185. and 140. <= chart_vertical <= 148. and medial_gap >= 22.,
+                f"BTF extent {chart_ap:.2f} × {chart_vertical:.2f} mm or medial gap {medial_gap:.2f} mm outside range")
         metrics.update(chartAP=chart_ap, chartVertical=chart_vertical, medialGap=medial_gap,
                        floorMin=floor_min, floorMax=floor_max)
     return metrics
@@ -683,8 +735,12 @@ def _verify_ear_clearance(auricles, approach_id, variant_id, points):
     # The viewport also renders the RAS overlays reflected across the midline.
     _, distances, _ = closest_point(auricles, np.vstack((points, points * [-1, 1, 1])))
     clearance = distances.min()
-    temporal_qmark = variant_id in TEMPORAL_VARIANTS and "qmark" in variant_id
-    minimum = 5. if variant_id == "trauma-rqm" or temporal_qmark else 4.
+    if variant_id == "far-lateral-retroauricular" and not 25. <= clearance <= 36.:
+        raise ValueError(f"{approach_id}/{variant_id}: {clearance:.3f} mm auricle clearance, expected 25–36 mm")
+    if variant_id in ENCLOSING_TEMPORAL_VARIANTS:
+        minimum = 8. if variant_id in TEMPORAL_QMARK_VARIANTS else 6.
+    else:
+        minimum = 6. if variant_id == "trauma-rqm" else 4.
     if clearance < minimum:
         raise ValueError(f"{approach_id}/{variant_id}: {clearance:.3f} mm auricle clearance, requires {minimum:.1f} mm")
     return clearance
@@ -993,7 +1049,7 @@ def _replace_approaches(source, seeds, skin, skull, auricles, keyhole_seed):
                     if t_end not in internal_controls:
                         raise ValueError("The authored Kempe T-bar must meet an interior primary control")
                     junction_index = internal_controls.index(t_end) + 1
-                smoothing = 7 if variant == "trauma-rqm" else 1
+                smoothing = INCISION_SMOOTHING_PASSES.get(variant, 1)
                 primary, junction = _project_incision(skin, controls["pointsRas"], junction_index,
                                                         smoothing_passes=smoothing)
                 keyhole_angles = None

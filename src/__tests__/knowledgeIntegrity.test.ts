@@ -179,7 +179,7 @@ describe('clinical knowledge integrity', () => {
     }
   })
 
-  it('keeps every burr hole within 0.6 mm of its closed bone flap rim', () => {
+  it('keeps every burr hole within 0.5 mm of its closed bone flap rim', () => {
     const approaches = SURGICAL_APPROACHES.filter(({ id }) => id !== 'endoscopic-endonasal')
     expect(approaches).toHaveLength(16)
     const closest = new Vector3()
@@ -197,7 +197,7 @@ describe('clinical knowledge integrity', () => {
           const distance = Math.min(...segments.map((segment) => hole.distanceTo(
             segment.start.equals(segment.end) ? segment.start : segment.closestPointToPoint(hole, true, closest),
           )))
-          expect(distance, `${id}/${label} burr hole ${index + 1}`).toBeLessThanOrEqual(0.6)
+          expect(distance, `${id}/${label} burr hole ${index + 1}`).toBeLessThanOrEqual(0.5)
         })
       }
     }
