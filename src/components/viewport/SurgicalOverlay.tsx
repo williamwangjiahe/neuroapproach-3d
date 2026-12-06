@@ -8,6 +8,7 @@ import { Term } from '../Term'
 import { getReachRegionMatrix, type getSurgicalGeometry, world } from './surgicalGeometry'
 
 const brass = '#C9A46A'
+const terracotta = '#C96D43'
 const incisionColor = '#7B4BC9'
 const corridorColor = '#5FB3B3'
 const order = 10
@@ -46,6 +47,45 @@ function IncisionLimb({ points }: { points: THREE.Vector3[] }) {
   )
 }
 
+function DrillingZone({ geometry, open, showLandmarks }: {
+  geometry: ReturnType<typeof getSurgicalGeometry>
+  open: boolean
+  showLandmarks: boolean
+}) {
+  const { drillingZone, drillingOpening, drillingLabel } = geometry
+  const outline = useMemo(() => [...drillingZone, ...drillingZone.slice(0, 1)], [drillingZone])
+  const patch = useMemo(() => drillingOpening && {
+    positions: new Float32Array(drillingZone.flatMap((point) => point.toArray())),
+    indices: new Uint16Array(THREE.ShapeUtils.triangulateShape([...drillingOpening.vertices], []).flat()),
+  }, [drillingOpening, drillingZone])
+  if (!drillingOpening || !patch) return null
+  return (
+    <>
+      {open ? (
+        <>
+          <Tube points={drillingZone} radius={0.010} color={terracotta} closed />
+          <mesh renderOrder={order}>
+            <bufferGeometry>
+              <bufferAttribute attach="attributes-position" args={[patch.positions, 3]} />
+              <bufferAttribute attach="index" args={[patch.indices, 1]} />
+            </bufferGeometry>
+            <meshBasicMaterial color={terracotta} opacity={0.24} transparent depthWrite={false}
+              side={THREE.DoubleSide} toneMapped={false} />
+          </mesh>
+        </>
+      ) : (
+        <Line points={outline} color={terracotta} dashed dashSize={0.025} gapSize={0.018}
+          lineWidth={1.25} transparent opacity={0.75} depthWrite={false} renderOrder={order} />
+      )}
+      {showLandmarks && drillingLabel && (
+        <Html position={drillingOpening.origin} zIndexRange={[8, 7]} style={{ pointerEvents: 'none' }}>
+          <span className="landmark-label"><Term text={drillingLabel} /></span>
+        </Html>
+      )}
+    </>
+  )
+}
+
 function SurgicalSurface({ geometry, approach, reflected, showIncision, open, showLandmarks }: {
   geometry: ReturnType<typeof getSurgicalGeometry>
   approach: SurgicalApproach
@@ -71,6 +111,7 @@ function SurgicalSurface({ geometry, approach, reflected, showIncision, open, sh
       {flap.length > 2 && (open
         ? <Tube points={flap} radius={0.014} color="#B9A57E" closed />
         : <Line points={dashed} color={brass} dashed dashSize={0.025} gapSize={0.018} lineWidth={1.4} renderOrder={order} />)}
+      <DrillingZone {...{ geometry, open, showLandmarks }} />
       {open && burrHoles.map((point, index) => (
         <group position={point} quaternion={drillQuaternion} key={index}>
           <mesh renderOrder={order}>

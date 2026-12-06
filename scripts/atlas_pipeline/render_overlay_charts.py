@@ -116,7 +116,8 @@ def metric_text(metrics, keys):
 def render(chart, meshes, landmarks, approach_name, variant_name):
     normal = orthographic_normal(chart.flap)
     axes = _view_axes(normal)
-    all_points = np.asarray(chart.incision + chart.secondary + chart.pedicle + chart.flap + chart.burr_holes) @ axes.T
+    all_points = np.asarray(chart.incision + chart.secondary + chart.pedicle + chart.flap
+                            + chart.burr_holes + chart.drilling) @ axes.T
     padding = np.maximum(np.ptp(all_points, axis=0) * .17, 20)
     if not chart.flap:
         padding[1] = 43.
@@ -134,13 +135,16 @@ def render(chart, meshes, landmarks, approach_name, variant_name):
         flap = np.asarray(chart.flap) @ axes.T
         ax.fill(*flap.T, facecolor=BRASS, alpha=.49, zorder=3)
         ax.plot(*np.vstack((flap, flap[0])).T, color="#806136", lw=1.5, zorder=4)
+    if chart.drilling:
+        drilling = np.asarray(chart.drilling) @ axes.T
+        ax.fill(*drilling.T, facecolor="#C96D43", alpha=0.28, hatch="////", edgecolor="#9C431E",
+                linewidth=1., zorder=4, label="Rongeur / drilling")
     if chart.burr_holes:
         holes = np.asarray(chart.burr_holes) @ axes.T
         ax.scatter(*holes.T, s=28, facecolor=PAPER, edgecolor="#715329", linewidth=1.2, zorder=6)
     if chart.pedicle:
         base = np.asarray(chart.pedicle) @ axes.T
         ax.plot(*base.T, color="#686c70", lw=1.15, linestyle=":", zorder=5, label="flap base (pedicle)")
-        ax.legend(loc="upper right", frameon=True, facecolor=PAPER, edgecolor="#d8d3c9", fontsize=8.5)
     for limb in (chart.incision, chart.secondary):
         if limb:
             path = np.asarray(limb) @ axes.T
@@ -154,6 +158,7 @@ def render(chart, meshes, landmarks, approach_name, variant_name):
             underline = np.asarray(substring(line, lo, hi).coords) - [0., 3.]
             ax.plot(*underline.T, color=INCISION, lw=1.35, linestyle="--", zorder=6,
                     label="temporal retraction zone" if index == 0 else None)
+    if chart.pedicle or chart.drilling or chart.variant_id == "trauma-rqm":
         ax.legend(loc="upper right", frameon=True, facecolor=PAPER, edgecolor="#d8d3c9", fontsize=8.5)
     group = "lateral"
     if posterior:
@@ -239,8 +244,13 @@ def write_metrics(charts):
              "Distances and extents are in millimeters. Turn and keyhole angles are in degrees. "
              "Containment metrics use the 88 mm azimuthal-equidistant projection. "
              "Chart extents use the orthographic plane.", "",
+             "RQM sub-pinna retraction is checked in the sagittal RAS plane. "
+             "Its protected foot and body gaps are measured against the rim in 3D.", "",
+             "For low temporal arcs with a preauricular release, enclosure and arc clearance "
+             "are measured from the release junction. Skin safety and turn limits cover the full incision.", "",
              "`keyholeAng` is the 3D endpoint angle, and `keyholeAngTangent` is its tangent-plane counterpart. "
-             "Both must exceed 120° for pterional-standard, both OZ variants, both insular variants, and trauma-rqm. "
+             "Both must exceed 150° for both OZ variants, 135° for pterional-standard and trauma-rqm, "
+             "and 120° for both insular variants. "
              "The three LSO and modified LSO measurements are reported for reference.", "",
              "| Approach | Variant | " + " | ".join(keys) + " |",
              "|" + " --- |" * (len(keys) + 2)]

@@ -48,24 +48,66 @@ function style({ id, layer }: AnatomyStructureMeta): { params: THREE.MeshPhysica
 }
 
 const vertexLimit = 48
+const drillVertexLimit = 36
+
+function cutawayUniforms(limit: number) {
+  return {
+    count: { value: 0 },
+    origin: { value: new THREE.Vector3() },
+    u: { value: new THREE.Vector3() },
+    v: { value: new THREE.Vector3() },
+    normal: { value: new THREE.Vector3() },
+    vertices: { value: Array.from({ length: limit }, () => new THREE.Vector2()) },
+  }
+}
+
+function updateCutaway(uniforms: ReturnType<typeof cutawayUniforms>, opening: BoneOpening | null) {
+  uniforms.count.value = opening && opening.vertices.length <= uniforms.vertices.value.length ? opening.vertices.length : 0
+  if (!opening || !uniforms.count.value) return
+  uniforms.origin.value.copy(opening.origin)
+  uniforms.u.value.copy(opening.axisU)
+  uniforms.v.value.copy(opening.axisV)
+  uniforms.normal.value.copy(opening.normal)
+  opening.vertices.forEach((vertex, index) => uniforms.vertices.value[index].copy(vertex))
+}
+
+function discardInside(prefix: 'bone' | 'drill', limit: number, depth: string) {
+  return `
+    if (${prefix}Count >= 3) {
+      vec3 q = vBoneSpecimen - ${prefix}Origin;
+      vec2 p = vec2(dot(q, ${prefix}U), dot(q, ${prefix}V));
+      if (abs(dot(q, ${prefix}Normal)) < ${depth}) {
+        bool inside = false;
+        vec2 a = ${prefix}Vertices[0];
+        for (int j = 1; j <= ${limit}; j++) {
+          if (j > ${prefix}Count) break;
+          vec2 b = ${prefix}Vertices[j == ${prefix}Count ? 0 : j];
+          if ((a.y > p.y) != (b.y > p.y)) {
+            if (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+          }
+          a = b;
+        }
+        if (inside) discard;
+      }
+    }`
+}
 
 function useBoneCutaway(
-  materials: Map<boolean, THREE.MeshPhysicalMaterial>, skull: boolean, opening: BoneOpening | null, worldToSpecimen: THREE.Matrix4,
+  materials: Map<boolean, THREE.MeshPhysicalMaterial>, skull: boolean, opening: BoneOpening | null,
+  drillingOpening: BoneOpening | null, worldToSpecimen: THREE.Matrix4,
 ) {
-  const uniforms = useMemo(() => ({
-    boneCount: { value: 0 },
-    boneOrigin: { value: new THREE.Vector3() },
-    boneU: { value: new THREE.Vector3() },
-    boneV: { value: new THREE.Vector3() },
-    boneNormal: { value: new THREE.Vector3() },
-    boneVertices: { value: Array.from({ length: vertexLimit }, () => new THREE.Vector2()) },
-    boneWorldToSpecimen: { value: worldToSpecimen },
-  }), [worldToSpecimen])
+  const bone = useMemo(() => cutawayUniforms(vertexLimit), [])
+  const drill = useMemo(() => cutawayUniforms(drillVertexLimit), [])
 
   useEffect(() => {
     if (!skull) return
     const compileCutaway: THREE.MeshPhysicalMaterial['onBeforeCompile'] = (shader) => {
-      Object.assign(shader.uniforms, uniforms)
+      Object.assign(shader.uniforms, {
+        boneCount: bone.count, boneOrigin: bone.origin, boneU: bone.u, boneV: bone.v,
+        boneNormal: bone.normal, boneVertices: bone.vertices, boneWorldToSpecimen: { value: worldToSpecimen },
+        drillCount: drill.count, drillOrigin: drill.origin, drillU: drill.u, drillV: drill.v,
+        drillNormal: drill.normal, drillVertices: drill.vertices,
+      })
       shader.vertexShader = 'uniform mat4 boneWorldToSpecimen;\nvarying vec3 vBoneSpecimen;\n' + shader.vertexShader.replace(
         '#include <worldpos_vertex>',
         '#include <worldpos_vertex>\nvBoneSpecimen = (boneWorldToSpecimen * modelMatrix * vec4(transformed, 1.0)).xyz;',
@@ -75,25 +117,13 @@ function useBoneCutaway(
         'uniform int boneCount;',
         'uniform vec3 boneOrigin, boneU, boneV, boneNormal;',
         `uniform vec2 boneVertices[${vertexLimit}];`,
+        'uniform int drillCount;',
+        'uniform vec3 drillOrigin, drillU, drillV, drillNormal;',
+        `uniform vec2 drillVertices[${drillVertexLimit}];`,
         shader.fragmentShader.replace('#include <clipping_planes_fragment>', [
           '#include <clipping_planes_fragment>',
-          'if (boneCount >= 3) {',
-          '  vec3 q = vBoneSpecimen - boneOrigin;',
-          '  vec2 p = vec2(dot(q, boneU), dot(q, boneV));',
-          '  if (abs(dot(q, boneNormal)) < 0.38) {',
-          '    bool inside = false;',
-          '    vec2 a = boneVertices[0];',
-          `    for (int j = 1; j <= ${vertexLimit}; j++) {`,
-          '      if (j > boneCount) break;',
-          '      vec2 b = boneVertices[j == boneCount ? 0 : j];',
-          '      if ((a.y > p.y) != (b.y > p.y)) {',
-          '        if (p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside;',
-          '      }',
-          '      a = b;',
-          '    }',
-          '    if (inside) discard;',
-          '  }',
-          '}',
+          discardInside('bone', vertexLimit, '0.38'),
+          discardInside('drill', drillVertexLimit, '0.20'),
         ].join('\n')),
       ].join('\n')
     }
@@ -101,17 +131,14 @@ function useBoneCutaway(
       material.onBeforeCompile = compileCutaway
       material.needsUpdate = true
     }
-  }, [materials, skull, uniforms])
+  }, [materials, skull, bone, drill, worldToSpecimen])
 
   useEffect(() => {
-    uniforms.boneCount.value = opening && opening.vertices.length <= vertexLimit ? opening.vertices.length : 0
-    if (!opening || !uniforms.boneCount.value) return
-    uniforms.boneOrigin.value.copy(opening.origin)
-    uniforms.boneU.value.copy(opening.axisU)
-    uniforms.boneV.value.copy(opening.axisV)
-    uniforms.boneNormal.value.copy(opening.normal)
-    opening.vertices.forEach((vertex, index) => uniforms.boneVertices.value[index].copy(vertex))
-  }, [opening, uniforms])
+    if (skull) {
+      updateCutaway(bone, opening)
+      updateCutaway(drill, drillingOpening)
+    }
+  }, [bone, drill, opening, drillingOpening, skull])
 }
 
 function getOpacity(layerOpacity: number, layerDefault: number, structureDefault: number): number {
@@ -119,7 +146,7 @@ function getOpacity(layerOpacity: number, layerDefault: number, structureDefault
   return THREE.MathUtils.lerp(structureDefault, 1, (layerOpacity - layerDefault) / (1 - layerDefault))
 }
 
-function AtlasStructure({ meta, model, focused, risk, attenuated, surgeon, reducedMotion, opening, worldToSpecimen }: {
+function AtlasStructure({ meta, model, focused, risk, attenuated, surgeon, reducedMotion, opening, drillingOpening, worldToSpecimen }: {
   meta: AnatomyStructureMeta
   model: THREE.Object3D
   focused: boolean
@@ -128,6 +155,7 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, surgeon, reduc
   surgeon: boolean
   reducedMotion: boolean
   opening: BoneOpening | null
+  drillingOpening: BoneOpening | null
   worldToSpecimen: THREE.Matrix4
 }) {
   const { layer, id } = meta
@@ -159,7 +187,7 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, surgeon, reduc
   useEffect(() => () => {
     for (const material of materials.values()) material.dispose()
   }, [materials])
-  useBoneCutaway(materials, layer === 'skull', layer === 'skull' ? opening : null, worldToSpecimen)
+  useBoneCutaway(materials, layer === 'skull', opening, drillingOpening, worldToSpecimen)
 
   let ocularAttenuation = 1
   if (surgeon && layer === 'skin') ocularAttenuation = 0.15
@@ -222,11 +250,12 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, surgeon, reduc
   )
 }
 
-export function AtlasMeshes({ step, surgeon, reducedMotion, opening, worldToSpecimen }: {
+export function AtlasMeshes({ step, surgeon, reducedMotion, opening, drillingOpening, worldToSpecimen }: {
   step: CorridorStep | undefined
   surgeon: boolean
   reducedMotion: boolean
   opening: BoneOpening | null
+  drillingOpening: BoneOpening | null
   worldToSpecimen: THREE.Matrix4
 }) {
   const models = useGLTF(atlasUrls, false, false)
@@ -238,7 +267,7 @@ export function AtlasMeshes({ step, surgeon, reducedMotion, opening, worldToSpec
       {ANATOMY_CATALOG.map((meta, index) => (
         <AtlasStructure key={meta.id} meta={meta} model={models[index].scene} surgeon={surgeon}
           focused={focus.has(meta.id)} risk={risks.has(meta.id)} attenuated={hasFocus && !focus.has(meta.id) && !risks.has(meta.id)}
-          {...{ reducedMotion, opening, worldToSpecimen }} />
+          {...{ reducedMotion, opening, drillingOpening, worldToSpecimen }} />
       ))}
     </group>
   )

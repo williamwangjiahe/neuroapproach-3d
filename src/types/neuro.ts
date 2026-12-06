@@ -74,6 +74,8 @@ export interface IncisionVariant {
   craniotomyOverride?: {
     boneFlapRas: RasPoint3D[]
     burrHolesRas: RasPoint3D[]
+    boneDrillingRas?: RasPoint3D[]
+    boneDrillingLabel?: BilingualText
     sizeDescription: string
   }
   isDefault?: boolean
@@ -127,6 +129,8 @@ export interface SurgicalApproach {
   craniotomy: {
     burrHolesRas: RasPoint3D[]
     boneFlapRas: RasPoint3D[]
+    boneDrillingRas?: RasPoint3D[]
+    boneDrillingLabel?: BilingualText
     sizeDescription: string
     landmarkIds: string[]
     pearls: string[]

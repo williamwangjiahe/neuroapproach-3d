@@ -121,11 +121,13 @@ describe('clinical knowledge integrity', () => {
       'pterional-mini', 'mlso-eyebrow-lateral', 'subfrontal-eyebrow', 'subfrontal-bicoronal',
       'insular-posterior-qmark', 'subtemporal-linear',
     ]))
-    const mini = SURGICAL_APPROACHES.find(({ id }) => id === 'pterional')!.incisionVariants[1].pointsRas
+    const minipterional = SURGICAL_APPROACHES.find(({ id }) => id === 'pterional')!.incisionVariants[1]
+    expect(minipterional.shape).toBe('curvilinear')
+    const mini = minipterional.pointsRas
     const lengthMm = mini.slice(1).reduce((sum, point, index) =>
       sum + Math.hypot(...point.map((value, axis) => value - mini[index][axis])), 0)
-    expect(lengthMm).toBeGreaterThanOrEqual(50)
-    expect(lengthMm).toBeLessThanOrEqual(70)
+    expect(lengthMm).toBeGreaterThanOrEqual(60)
+    expect(lengthMm).toBeLessThanOrEqual(88)
   })
 
   it('defines the supraorbital burr holes, default incisions, and a high eyebrow overlay', () => {
@@ -135,12 +137,31 @@ describe('clinical knowledge integrity', () => {
     expect(modified.craniotomy.burrHolesRas).toHaveLength(2)
     expect(classic.incisionVariants[0]).toMatchObject({ id: 'lso-hernesniemi', isDefault: true })
     expect(modified.incisionVariants[0]).toMatchObject({ id: 'mlso-extended-hairline', isDefault: true })
-    const eyebrow = modified.incisionVariants[1]
-    expect(eyebrow.shape).toBe('eyebrow')
-    for (const [, , z] of eyebrow.pointsRas) {
-      expect(z).toBeGreaterThanOrEqual(-32)
-      expect(z).toBeLessThanOrEqual(-20)
+    const eyebrows = SURGICAL_APPROACHES.flatMap(({ incisionVariants }) =>
+      incisionVariants.filter(({ shape }) => shape === 'eyebrow'))
+    expect(eyebrows.map(({ id }) => id)).toEqual(['mlso-eyebrow-lateral', 'subfrontal-eyebrow'])
+    for (const { pointsRas } of eyebrows) {
+      expect(Math.min(...pointsRas.map(([x]) => x))).toBeGreaterThanOrEqual(30)
+      for (const [, , z] of pointsRas) {
+        expect(z).toBeGreaterThanOrEqual(-32)
+        expect(z).toBeLessThanOrEqual(-20)
+      }
     }
+  })
+
+  it('includes the basal drilling overlays on the designated approach and variant flaps', () => {
+    const withDrilling = [
+      'pterional-standard', 'pterional-mini', 'oz-frontotemporal', 'oz-hemicoronal',
+      'lso-hernesniemi', 'lso-short-frontotemporal', 'mlso-extended-hairline',
+      'mlso-eyebrow-lateral', 'subfrontal-eyebrow', 'subtemporal-horseshoe', 'subtemporal-linear',
+      'subtemporal-qmark', 'kawase-horseshoe', 'kawase-qmark', 'mod-subtemporal-ext-qmark',
+      'mod-subtemporal-arch', 'insular-frontotemporal', 'insular-posterior-qmark',
+      'far-lateral-hockey', 'far-lateral-horseshoe', 'far-lateral-retroauricular', 'trauma-rqm', 'trauma-kempe',
+    ]
+    const variantIds = SURGICAL_APPROACHES.flatMap(({ incisionVariants, craniotomy }) =>
+      incisionVariants.filter(({ craniotomyOverride }) =>
+        (craniotomyOverride ?? craniotomy).boneDrillingRas?.length).map(({ id }) => id))
+    expect(variantIds).toEqual(expect.arrayContaining(withDrilling))
   })
 
   it('defines finite positive RAS reach volumes and anatomical limits for every approach', () => {
@@ -244,6 +265,20 @@ describe('clinical knowledge integrity', () => {
     for (const { id, incisionVariants, craniotomy, defaultEntryRas } of SURGICAL_APPROACHES) {
       expect(craniotomy.landmarkIds.every((landmark) => expectedLandmarks.includes(landmark))).toBe(true)
       expectWithinBounds(defaultEntryRas, skull, 0.51)
+      const craniotomies = [craniotomy, ...incisionVariants.flatMap(({ craniotomyOverride }) =>
+        craniotomyOverride ? [craniotomyOverride] : [])]
+      for (const { boneDrillingRas, boneDrillingLabel } of craniotomies) {
+        expect(Boolean(boneDrillingRas)).toBe(Boolean(boneDrillingLabel))
+        if (boneDrillingRas && boneDrillingLabel) {
+          expectBilingual(boneDrillingLabel)
+          expect(boneDrillingRas.length).toBeGreaterThanOrEqual(16)
+          expect(boneDrillingRas.length).toBeLessThanOrEqual(32)
+          boneDrillingRas.forEach((point, index) => {
+            expectWithinBounds(point, skull, 0.56)
+            expect(point).not.toEqual(boneDrillingRas[(index + 1) % boneDrillingRas.length])
+          })
+        }
+      }
       for (const { pointsRas, secondaryPointsRas, craniotomyOverride } of incisionVariants) {
         expect(pointsRas.length).toBeGreaterThanOrEqual(3)
         for (const limb of [pointsRas, ...(secondaryPointsRas ? [secondaryPointsRas] : [])]) {

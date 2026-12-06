@@ -282,6 +282,9 @@ function Craniotomy({ approach }: { approach: SurgicalApproach }) {
       <section className="clinical-section">
         <h3>骨瓣与钻孔</h3><p>{selectedCraniotomy.sizeDescription}</p>
         {selectedCraniotomy.burrHolesRas.length > 0 && <p className="muted">图谱钻孔 {selectedCraniotomy.burrHolesRas.length} 处</p>}
+        {selectedCraniotomy.boneDrillingLabel && (
+          <p className="muted">磨除 / 咬平：<Term text={selectedCraniotomy.boneDrillingLabel} /></p>
+        )}
         <Bullets items={craniotomy.pearls} />
         <h3>硬膜开放</h3><p>{craniotomy.duralOpening}</p>
       </section>

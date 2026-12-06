@@ -58,4 +58,26 @@ it('uses the selected variant flap and burr holes for the reflected geometry and
   expect(selected.opening).not.toEqual(standard.opening)
   expect(reflected.flap).toEqual(selected.flap.map((point) => point.clone().setX(-point.x)))
   expect(reflected.burrHoles).toEqual(selected.burrHoles.map((point) => point.clone().setX(-point.x)))
+  expect(selected.drillingZone).toEqual(override.boneDrillingRas!.map(world))
+  expect(selected.drillingLabel).toEqual(override.boneDrillingLabel)
+  expect(selected.drillingZone).not.toEqual(standard.drillingZone)
+  expect(reflected.drillingZone).toEqual(selected.drillingZone.map((point) => point.clone().setX(-point.x)))
+  const rightDrill = selected.drillingOpening!
+  const leftDrill = reflected.drillingOpening!
+  expect(rightDrill.vertices).toHaveLength(selected.drillingZone.length)
+  expect(leftDrill.origin.x).toBeCloseTo(-rightDrill.origin.x)
+  expect(leftDrill.origin.y).toBeCloseTo(rightDrill.origin.y)
+  expect(leftDrill.origin.z).toBeCloseTo(rightDrill.origin.z)
+  expect(leftDrill.normal.dot(rightDrill.normal.clone().setX(-rightDrill.normal.x))).toBeCloseTo(1)
+  leftDrill.vertices.forEach(({ x, y }, index) => {
+    expect(x).toBeCloseTo(rightDrill.vertices[index].x)
+    expect(y).toBeCloseTo(-rightDrill.vertices[index].y)
+  })
+})
+
+it('leaves drilling overlays absent for approaches without drilling data', () => {
+  const approach = SURGICAL_APPROACHES.find(({ id }) => id === 'endoscopic-endonasal')!
+  expect(getSurgicalGeometry(approach, false)).toMatchObject({
+    drillingZone: [], drillingLabel: null, drillingOpening: null,
+  })
 })

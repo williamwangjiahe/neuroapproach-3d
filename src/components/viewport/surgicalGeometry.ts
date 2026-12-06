@@ -35,13 +35,18 @@ export function getBoneOpening(flap: Vector3[]): BoneOpening | null {
 export function getSurgicalGeometry(approach: SurgicalApproach, reflected: boolean, selectedIncisionVariantId: string | null = null) {
   const mirrored = (point: RasPoint3D) => world(reflectRas(point, reflected))
   const variant = getIncisionVariant(approach, selectedIncisionVariantId)
-  const flap = (variant?.craniotomyOverride?.boneFlapRas ?? approach.craniotomy.boneFlapRas).map(mirrored)
+  const craniotomy = variant?.craniotomyOverride ?? approach.craniotomy
+  const flap = craniotomy.boneFlapRas.map(mirrored)
+  const drillingZone = craniotomy.boneDrillingRas?.map(mirrored) ?? []
   return {
     incision: (variant?.pointsRas ?? approach.incision.pointsRas).map(mirrored),
     secondaryIncision: variant?.secondaryPointsRas?.map(mirrored) ?? [],
     flap,
-    burrHoles: (variant?.craniotomyOverride?.burrHolesRas ?? approach.craniotomy.burrHolesRas).map(mirrored),
+    burrHoles: craniotomy.burrHolesRas.map(mirrored),
     opening: getBoneOpening(flap),
+    drillingZone,
+    drillingLabel: craniotomy.boneDrillingLabel ?? null,
+    drillingOpening: getBoneOpening(drillingZone),
   }
 }
 

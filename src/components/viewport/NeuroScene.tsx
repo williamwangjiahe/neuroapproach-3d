@@ -390,7 +390,8 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
       <group ref={specimenGroupRef}>
         <Suspense fallback={null}>
           <AtlasMeshes step={step} surgeon={ocular} reducedMotion={reducedMotion} worldToSpecimen={worldToSpecimen}
-            opening={entry && craniotomyOpen ? geometry.opening : null} />
+            opening={entry && craniotomyOpen ? geometry.opening : null}
+            drillingOpening={entry && craniotomyOpen ? geometry.drillingOpening : null} />
         </Suspense>
         <LesionMesh lesion={lesion} />
         {entry && (showReachEnvelope || compareApproach) && <ReachEnvelopeOverlay {...{ approach, compareApproach, reflected }} />}
