@@ -1,0 +1,54 @@
+name: Build NeuroApproach 3D Windows EXE
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'docs/**', 'AGENTS.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeuroApproach3D-win-x64
+          path: release/NeuroApproach3D.exe
+          if-no-files-found: error
+      - name: Publish rolling Windows release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $title = 'NeuroApproach 3D — Windows 绿色单文件版'
+          $notes = '下载 NeuroApproach3D.exe 后双击运行。程序内置三维图谱和网页资源，支持离线使用。'
+          try {
+            $ErrorActionPreference = 'Continue'
+            $release = gh release view latest 2>&1
+            $viewExitCode = $LASTEXITCODE
+          } finally {
+            $ErrorActionPreference = 'Stop'
+          }
+          if ($viewExitCode -eq 0) {
+            gh release upload latest release/NeuroApproach3D.exe --clobber
+            if ($LASTEXITCODE -ne 0) { throw 'Failed to upload the Windows EXE.' }
+            gh release edit latest --title $title --notes $notes
+          } elseif (($release | Out-String) -match 'release not found|HTTP 404') {
+            gh release create latest release/NeuroApproach3D.exe --title $title --notes $notes --latest
+          } else {
+            throw "Failed to check the latest release: $release"
+          }
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to publish the Windows release.' }

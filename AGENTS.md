@@ -17,8 +17,9 @@
   - `npm.cmd run typecheck`
   - `npm.cmd run test`
   - `npm.cmd run build`（自动完成 Vite 分包构建 + 30 个 `.glb` Meshopt 压缩 + `dist/sw.js` 生成）
+  - 涉及桌面打包脚本改动时同步运行 `npm.cmd run build:exe`（输出并自检 `release/NeuroApproach3D.exe`，目录已忽略）
 
 ## 3. 文档与 GitHub 同步约定（强制）
 - **同步更新 `README.md`**：凡涉及新功能、交互变更、目录/脚本变化、模型体积或构建/启动方式调整，均须同步更新 `README.md`（及 `docs/` 中的对应说明或图谱总览）。
-- **验证后即提交推送**：禁止将已完成的改动长期停留在本地工作区；验收通过后须立即 `git add`（注意 `.cache/` 保持忽略，不提交临时产物）、`git commit` 并 `git push origin main`。
-- **线上部署复核**：推送后确认 GitHub Actions 工作流（`Deploy NeuroApproach 3D to GitHub Pages`）构建与部署通过。
+- **验证后即提交推送**：禁止将已完成的改动长期停留在本地工作区；验收通过后须立即 `git add`（注意 `.cache/` 与 `release/` 保持忽略，不提交临时/二进制大产物，Windows EXE 由 Actions 自动随 Release 发布）、`git commit` 并 `git push origin main`。
+- **线上部署复核**：推送后确认 GitHub Actions 工作流（`Deploy NeuroApproach 3D to GitHub Pages` 与 `Build NeuroApproach 3D Windows EXE`）构建与部署通过。

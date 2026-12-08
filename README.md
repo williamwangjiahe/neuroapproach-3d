@@ -6,11 +6,13 @@
 *Interactive 3D Neurosurgical Approach Selection & Rhoton-Style Anatomical Learning Lab*
 
 [![Live Demo](https://img.shields.io/badge/GitHub%20Pages-Live%20Demo-C9A46A?style=for-the-badge)](https://williamwangjiahe.github.io/neuroapproach-3d/)
+[![Windows EXE](https://img.shields.io/badge/Windows-NeuroApproach3D.exe-5FB3B3?style=for-the-badge&logo=windows)](https://github.com/williamwangjiahe/neuroapproach-3d/releases/latest/download/NeuroApproach3D.exe)
 ![React 19](https://img.shields.io/badge/React-19-20232A?style=for-the-badge&logo=react)
 ![Three.js](https://img.shields.io/badge/Three.js-R3F-000000?style=for-the-badge&logo=three.js)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript)
 
-> **在线体验 / Live Demo**：**[https://williamwangjiahe.github.io/neuroapproach-3d/](https://williamwangjiahe.github.io/neuroapproach-3d/)**
+> **在线体验 / Live Demo**：**[https://williamwangjiahe.github.io/neuroapproach-3d/](https://williamwangjiahe.github.io/neuroapproach-3d/)**  
+> **Windows 绿色单文件版下载**：**[NeuroApproach3D.exe（约 2.3 MB，免安装/离线可用）](https://github.com/williamwangjiahe/neuroapproach-3d/releases/latest/download/NeuroApproach3D.exe)**
 
 ![NeuroApproach 3D Preview](docs/preview_3d.png)
 
@@ -56,7 +58,15 @@
 
 ## 本地启动、离线使用与开发 / Quick Start & Offline
 
-### 1. 本地离线一键启动（无需联网 / 无需安装开发模式依赖服务）
+### 0. Windows 单文件绿色版 `NeuroApproach3D.exe`（最省心，免装 Node / Python）
+- **直接下载运行**：前往 Releases 下载最新的 **[NeuroApproach3D.exe](https://github.com/williamwangjiahe/neuroapproach-3d/releases/latest/download/NeuroApproach3D.exe)**（约 `2.32 MB`），内置完整前端与 30 个三维模型，双击即以独立应用窗口运行（依赖系统 Edge / Chrome WebView，无需任何环境与网络连接，关闭窗口自动退出）。
+- **本机自行打包**：
+```bash
+npm run build
+npm run build:exe   # 输出至 release/NeuroApproach3D.exe 并自动运行 HTTP + GLB 自检
+```
+
+### 1. 本地离线一键启动（源码目录运行）
 构建一次后即可完全断网运行：
 ```bash
 # 构建生产包（含代码分包、GLB Meshopt 压缩与离线 Service Worker 生成）
@@ -102,7 +112,7 @@ npm run build
 ## 目录结构 / Repository Structure
 
 ```text
-├── .github/workflows/        # GitHub Pages 自动构建与部署工作流
+├── .github/workflows/        # GitHub Pages 部署与 Windows EXE 自动发布工作流
 ├── AGENTS.md                 # 仓库研发规范与 GitHub/README 同步清单
 ├── docs/
 │   ├── overlay_charts/       # 37 张 2D 正射规划图、总览图与 metrics.md
@@ -113,6 +123,8 @@ npm run build
 │   └── manifest.webmanifest  # PWA 应用清单
 ├── scripts/
 │   ├── atlas_pipeline/       # 表面投影、钻孔贴缘、几何门禁与 2D 图表生成脚本
+│   ├── desktop/              # Windows 单文件桌面启动器源码 (.cs) 与多分辨率图标 (.ico)
+│   ├── build_exe.mjs         # 将 dist/ 与 C# 启动器编译为单文件 NeuroApproach3D.exe
 │   ├── optimize_dist_atlas.mjs # 构建期 GLB 量化 + Meshopt 压缩脚本
 │   ├── generate_sw.mjs       # 构建期 PWA 离线 Service Worker 生成脚本
 │   ├── serve_offline.mjs     # 零外部依赖本地离线静态服务器

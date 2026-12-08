@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && node scripts/optimize_dist_atlas.mjs && node scripts/generate_sw.mjs",
+    "build:exe": "node scripts/build_exe.mjs",
     "preview": "vite preview",
     "offline": "node scripts/serve_offline.mjs",
     "pack:offline": "node scripts/pack_offline.mjs",
