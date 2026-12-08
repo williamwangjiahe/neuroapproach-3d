@@ -286,9 +286,19 @@ ul, ol { list-style: none; padding: 0; }
   .mode-switch button { padding: 0 4px; font-size: 11px; }
   .top-tools { gap: 2px; }
 }
-@media (max-width: 520px) {
-  .top-bar { height: 72px; flex-wrap: wrap; align-content: center; column-gap: 4px; }
-  .mode-switch { order: 1; flex-basis: 100%; justify-content: center; }
+@media (max-width: 580px) {
+  .top-bar {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; height: auto; min-height: 72px;
+    padding-block: 4px; gap: 2px 4px;
+  }
+  .brand h1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .mode-switch { grid-column: 1 / -1; grid-row: 2; justify-content: center; }
+}
+@media (max-width: 380px) {
+  .top-bar { padding-inline: 6px; }
+  .brand h1 { font-size: 13px; }
+  .bilingual-switch { font-size: 11px; gap: 3px; padding-inline: 2px; }
+  .top-button { padding-inline: 2px; }
 }
 @container (max-width: 780px) {
   .depth-bar { flex-direction: column; align-items: stretch; gap: 6px; }

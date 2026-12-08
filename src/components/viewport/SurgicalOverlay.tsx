@@ -14,6 +14,10 @@ const corridorColor = '#5FB3B3'
 const order = 10
 const up = new THREE.Vector3(0, 1, 0)
 const forward = new THREE.Vector3(0, 0, 1)
+const burrHoleDisc = new THREE.CircleGeometry(0.04, 30)
+const burrHoleRim = new THREE.RingGeometry(0.033, 0.04, 30)
+const incisionEndpoint = new THREE.SphereGeometry(0.02, 16, 12)
+const landmarkMarker = new THREE.SphereGeometry(0.015, 12, 12)
 
 function Tube({ points, radius, color, closed = false, emissive = 0 }: {
   points: THREE.Vector3[]
@@ -27,7 +31,7 @@ function Tube({ points, radius, color, closed = false, emissive = 0 }: {
   return (
     <mesh renderOrder={order}>
       <tubeGeometry args={[curve, Math.max(24, points.length * 8), radius, 8, closed]} />
-      <meshPhysicalMaterial color={color} emissive={color} emissiveIntensity={emissive} roughness={0.58} />
+      <meshStandardMaterial color={color} emissive={color} emissiveIntensity={emissive} roughness={0.58} />
     </mesh>
   )
 }
@@ -38,9 +42,8 @@ function IncisionLimb({ points }: { points: THREE.Vector3[] }) {
     <>
       <Tube points={points} radius={0.012} color={incisionColor} emissive={0.35} />
       {[points[0], points[points.length - 1]].map((point, index) => (
-        <mesh position={point} renderOrder={order} key={index}>
-          <sphereGeometry args={[0.02, 16, 12]} />
-          <meshPhysicalMaterial color={incisionColor} emissive={incisionColor} emissiveIntensity={0.35} />
+        <mesh position={point} geometry={incisionEndpoint} renderOrder={order} key={index}>
+          <meshStandardMaterial color={incisionColor} emissive={incisionColor} emissiveIntensity={0.35} />
         </mesh>
       ))}
     </>
@@ -114,20 +117,17 @@ function SurgicalSurface({ geometry, approach, reflected, showIncision, open, sh
       <DrillingZone {...{ geometry, open, showLandmarks }} />
       {open && burrHoles.map((point, index) => (
         <group position={point} quaternion={drillQuaternion} key={index}>
-          <mesh renderOrder={order}>
-            <circleGeometry args={[0.04, 30]} />
+          <mesh geometry={burrHoleDisc} renderOrder={order}>
             <meshBasicMaterial color="#2A2420" side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} />
           </mesh>
-          <mesh renderOrder={order}>
-            <ringGeometry args={[0.033, 0.04, 30]} />
-            <meshPhysicalMaterial color="#E9E1CF" side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-3} />
+          <mesh geometry={burrHoleRim} renderOrder={order}>
+            <meshStandardMaterial color="#E9E1CF" side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-3} />
           </mesh>
         </group>
       ))}
       {showLandmarks && landmarks.map((landmark) => (
         <group key={landmark.id} position={world(reflectRas([...landmark.ras], reflected))}>
-          <mesh renderOrder={order}>
-            <sphereGeometry args={[0.015, 12, 12]} />
+          <mesh geometry={landmarkMarker} renderOrder={order}>
             <meshBasicMaterial color={brass} depthTest={false} depthWrite={false} transparent />
           </mesh>
           <Html position={[0, 0.026, 0]} zIndexRange={[8, 7]} style={{ pointerEvents: 'none' }}>
@@ -251,20 +251,20 @@ export function LesionMesh({ lesion }: { lesion: CustomLesion }) {
             ([x, y, z, scale], index) => (
               <mesh position={[x, y, z]} scale={scale} renderOrder={order} key={index}>
                 <sphereGeometry args={[1, 30, 24]} />
-                <meshPhysicalMaterial color="#B49AC7" roughness={0.45} transmission={0.15} />
+                <meshStandardMaterial color="#B49AC7" roughness={0.45} opacity={0.9} transparent depthWrite={false} />
               </mesh>
             ),
           )}
         </>
       )}
       {lesion.category === 'hemorrhage' && (
-        <mesh geometry={distorted} renderOrder={order}><meshPhysicalMaterial color="#4A1414" roughness={0.9} /></mesh>
+        <mesh geometry={distorted} renderOrder={order}><meshStandardMaterial color="#4A1414" roughness={0.9} /></mesh>
       )}
       {lesion.category === 'aneurysm' && (
         <>
           <mesh position={[0, 0, 0.17]} scale={[0.91, 0.84, 0.83]} renderOrder={order}>
             <sphereGeometry args={[1, 32, 24]} />
-            <meshPhysicalMaterial color="#C8302E" roughness={0.28} clearcoat={1} opacity={0.85} transparent depthWrite={false} />
+            <meshStandardMaterial color="#C8302E" roughness={0.28} opacity={0.85} transparent depthWrite={false} />
           </mesh>
           <mesh position={[0, 0, -0.58]} renderOrder={order}>
             <torusGeometry args={[0.37, 0.033, 10, 40]} />
@@ -280,7 +280,7 @@ export function LesionMesh({ lesion }: { lesion: CustomLesion }) {
       )}
       {lesion.category === 'trauma' && (
         <>
-          <mesh geometry={distorted} renderOrder={order}><meshPhysicalMaterial color="#5A1A16" roughness={0.8} /></mesh>
+          <mesh geometry={distorted} renderOrder={order}><meshStandardMaterial color="#5A1A16" roughness={0.8} /></mesh>
           <mesh scale={[1, 0.8, 1]} position={[0, 0, 0.06]} renderOrder={order}>
             <torusGeometry args={[0.99, 0.018, 8, 50]} />
             <meshBasicMaterial color="#98615A" />
@@ -290,7 +290,7 @@ export function LesionMesh({ lesion }: { lesion: CustomLesion }) {
       {lesion.category === 'functional' && (
         <mesh renderOrder={order}>
           <torusGeometry args={[0.77, 0.15, 14, 40]} />
-          <meshPhysicalMaterial color="#F08A3C" emissive="#F08A3C" emissiveIntensity={0.25} roughness={0.42} />
+          <meshStandardMaterial color="#F08A3C" emissive="#F08A3C" emissiveIntensity={0.25} roughness={0.42} />
         </mesh>
       )}
     </group>

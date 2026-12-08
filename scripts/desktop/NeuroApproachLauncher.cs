@@ -368,10 +368,20 @@ internal sealed class AssetServer : IDisposable
     private static readonly byte[] WorkerBytes = Encoding.UTF8.GetBytes(NoOpWorker);
     private const int RequestTimeoutMs = 5000;
     private const int MaxHeaderBytes = 16 * 1024;
+    private const int MaxRequestsPerConnection = 64;
+
+    private sealed class RequestHeaders
+    {
+        internal string Line;
+        internal bool KeepAlive;
+        internal bool Close;
+        internal bool HasBody;
+    }
 
     private readonly Dictionary<string, byte[]> assets;
     private readonly TcpListener listener;
     private readonly Thread acceptThread;
+    private readonly HashSet<TcpClient> clients = new HashSet<TcpClient>();
     private volatile bool stopping;
 
     internal AssetServer()
@@ -448,7 +458,12 @@ internal sealed class AssetServer : IDisposable
     {
         while (!stopping)
         {
-            try { ThreadPool.QueueUserWorkItem(HandleRequest, listener.AcceptTcpClient()); }
+            try
+            {
+                TcpClient client = listener.AcceptTcpClient();
+                lock (clients) clients.Add(client);
+                ThreadPool.QueueUserWorkItem(HandleRequest, client);
+            }
             catch (SocketException) { if (stopping) return; }
             catch (ObjectDisposedException) { return; }
         }
@@ -463,62 +478,122 @@ internal sealed class AssetServer : IDisposable
                 using (NetworkStream stream = client.GetStream())
                 {
                     stream.WriteTimeout = RequestTimeoutMs;
-                    string line = ReadRequestLine(stream);
-                    if (line == null) return;
-                    string[] parts = line.Split(' ');
-                    bool head = parts[0] == "HEAD";
-                    if (parts.Length != 3 || parts[2].Length != 8 || !parts[2].StartsWith("HTTP/1.", StringComparison.Ordinal) ||
-                        parts[2][7] < '0' || parts[2][7] > '9')
+                    var buffer = new byte[MaxHeaderBytes];
+                    int buffered = 0;
+                    for (int index = 0; index < MaxRequestsPerConnection && !stopping; index++)
                     {
-                        SendError(stream, "400 Bad Request", head);
-                        return;
-                    }
-                    if (!head && parts[0] != "GET")
-                    {
-                        SendError(stream, "405 Method Not Allowed", false);
-                        return;
-                    }
+                        RequestHeaders request = ReadRequestHeaders(stream, buffer, ref buffered);
+                        if (request == null) break;
+                        string[] parts = (request.Line ?? "").Split(' ');
+                        bool head = parts[0] == "HEAD";
+                        if (parts.Length != 3 || (parts[2] != "HTTP/1.0" && parts[2] != "HTTP/1.1"))
+                        {
+                            SendError(stream, "400 Bad Request", head, false);
+                            break;
+                        }
+                        if (!head && parts[0] != "GET")
+                        {
+                            SendError(stream, "405 Method Not Allowed", false, false);
+                            break;
+                        }
 
-                    string path = GetAssetPath(parts[1]);
-                    byte[] data;
-                    if (path == null) SendError(stream, "400 Bad Request", head);
-                    else if (string.Equals(path, "sw.js", StringComparison.OrdinalIgnoreCase))
-                        SendResponse(stream, "200 OK", "text/javascript; charset=utf-8", WorkerBytes, head);
-                    else if (assets.TryGetValue(path, out data)) SendResponse(stream, "200 OK", ContentType(path), data, head);
-                    else SendError(stream, "404 Not Found", head);
+                        string path = GetAssetPath(parts[1]);
+                        if (path == null || request.HasBody)
+                        {
+                            SendError(stream, "400 Bad Request", head, false);
+                            break;
+                        }
+
+                        bool keepAlive = !request.Close && (parts[2] == "HTTP/1.1" || request.KeepAlive) &&
+                            index < MaxRequestsPerConnection - 1;
+                        byte[] data;
+                        if (string.Equals(path, "sw.js", StringComparison.OrdinalIgnoreCase))
+                            SendResponse(stream, "200 OK", "text/javascript; charset=utf-8", WorkerBytes, head, keepAlive, "no-cache");
+                        else if (assets.TryGetValue(path, out data))
+                        {
+                            string cache = path.StartsWith("assets/", StringComparison.OrdinalIgnoreCase) ? "public, max-age=3600" : "no-cache";
+                            SendResponse(stream, "200 OK", ContentType(path), data, head, keepAlive, cache);
+                        }
+                        else SendError(stream, "404 Not Found", head, keepAlive);
+
+                        if (!keepAlive) break;
+                    }
                 }
             }
             catch (IOException) { }
             catch (SocketException) { }
+            catch (ObjectDisposedException) { }
+            finally { lock (clients) clients.Remove(client); }
         }
     }
 
-    private static string ReadRequestLine(NetworkStream stream)
+    private static RequestHeaders ReadRequestHeaders(NetworkStream stream, byte[] buffer, ref int buffered)
     {
         var timer = Stopwatch.StartNew();
-        var header = new byte[MaxHeaderBytes];
-        int length = 0;
-        while (length < header.Length)
+        int searchFrom = 3;
+        while (true)
         {
+            for (int index = searchFrom; index < buffered; index++)
+            {
+                if (buffer[index - 3] != '\r' || buffer[index - 2] != '\n' || buffer[index - 1] != '\r' || buffer[index] != '\n') continue;
+                RequestHeaders request = ParseRequestHeaders(buffer, index - 3);
+                buffered -= index + 1;
+                Buffer.BlockCopy(buffer, index + 1, buffer, 0, buffered);
+                return request;
+            }
+            if (buffered == buffer.Length) return new RequestHeaders();
+
             int remaining = RequestTimeoutMs - (int)timer.ElapsedMilliseconds;
             if (remaining <= 0) return null;
             stream.ReadTimeout = remaining;
-            int count = stream.Read(header, length, header.Length - length);
-            if (count == 0) return null;
-            for (int i = Math.Max(3, length); i < length + count; i++)
+            searchFrom = Math.Max(3, buffered);
+            int count;
+            try { count = stream.Read(buffer, buffered, buffer.Length - buffered); }
+            catch (IOException error)
             {
-                if (header[i - 3] != '\r' || header[i - 2] != '\n' || header[i - 1] != '\r' || header[i] != '\n') continue;
-                int end = Array.IndexOf(header, (byte)'\n', 0, i + 1);
-                if (end < 1 || header[end - 1] != '\r') return "";
-                for (int j = 0; j < end - 1; j++)
-                {
-                    if (header[j] < 32 || header[j] > 126) return "";
-                }
-                return Encoding.ASCII.GetString(header, 0, end - 1);
+                var socketError = error.InnerException as SocketException;
+                if (socketError != null && (socketError.SocketErrorCode == SocketError.TimedOut ||
+                    socketError.SocketErrorCode == SocketError.WouldBlock)) return null;
+                throw;
             }
-            length += count;
+            if (count == 0) return null;
+            buffered += count;
         }
-        return "";
+    }
+
+    private static RequestHeaders ParseRequestHeaders(byte[] buffer, int length)
+    {
+        string[] lines = Encoding.ASCII.GetString(buffer, 0, length).Split(new[] { "\r\n" }, StringSplitOptions.None);
+        for (int index = 0; index < lines[0].Length; index++)
+        {
+            if (buffer[index] < 32 || buffer[index] > 126) return new RequestHeaders();
+        }
+        var request = new RequestHeaders { Line = lines[0] };
+        for (int index = 1; index < lines.Length; index++)
+        {
+            string line = lines[index];
+            int colon = line.IndexOf(':');
+            if (colon <= 0 || char.IsWhiteSpace(line[0]) || char.IsWhiteSpace(line[colon - 1])) return new RequestHeaders();
+            string name = line.Substring(0, colon);
+            string value = line.Substring(colon + 1).Trim();
+            if (string.Equals(name, "Connection", StringComparison.OrdinalIgnoreCase))
+            {
+                foreach (string part in value.Split(','))
+                {
+                    string token = part.Trim();
+                    if (string.Equals(token, "close", StringComparison.OrdinalIgnoreCase)) request.Close = true;
+                    if (string.Equals(token, "keep-alive", StringComparison.OrdinalIgnoreCase)) request.KeepAlive = true;
+                }
+            }
+            else if (string.Equals(name, "Content-Length", StringComparison.OrdinalIgnoreCase))
+            {
+                ulong size;
+                if (!ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out size) || size != 0)
+                    request.HasBody = true;
+            }
+            else if (string.Equals(name, "Transfer-Encoding", StringComparison.OrdinalIgnoreCase)) request.HasBody = true;
+        }
+        return request;
     }
 
     private static string GetAssetPath(string target)
@@ -532,17 +607,18 @@ internal sealed class AssetServer : IDisposable
         return path == "/" ? "index.html" : path.Substring(1);
     }
 
-    private static void SendError(NetworkStream stream, string status, bool head)
+    private static void SendError(NetworkStream stream, string status, bool head, bool keepAlive)
     {
-        SendResponse(stream, status, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(status + "\n"), head);
+        SendResponse(stream, status, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(status + "\n"), head, keepAlive, "no-cache");
     }
 
-    private static void SendResponse(NetworkStream stream, string status, string contentType, byte[] body, bool head)
+    private static void SendResponse(NetworkStream stream, string status, string contentType, byte[] body, bool head, bool keepAlive, string cache)
     {
         string allow = status == "405 Method Not Allowed" ? "Allow: GET, HEAD\r\n" : "";
+        string connection = keepAlive ? "keep-alive\r\nKeep-Alive: timeout=5, max=64" : "close";
         string header = string.Format(CultureInfo.InvariantCulture,
-            "HTTP/1.1 {0}\r\nContent-Type: {1}\r\nContent-Length: {2}\r\nCache-Control: no-cache\r\nConnection: close\r\n{3}\r\n",
-            status, contentType, body.Length, allow);
+            "HTTP/1.1 {0}\r\nContent-Type: {1}\r\nContent-Length: {2}\r\nCache-Control: {3}\r\nConnection: {4}\r\n{5}\r\n",
+            status, contentType, body.Length, cache, connection, allow);
         byte[] bytes = Encoding.ASCII.GetBytes(header);
         stream.Write(bytes, 0, bytes.Length);
         if (!head) stream.Write(body, 0, body.Length);
@@ -572,5 +648,9 @@ internal sealed class AssetServer : IDisposable
         stopping = true;
         listener.Stop();
         acceptThread.Join();
+        lock (clients)
+        {
+            foreach (TcpClient client in clients) client.Close();
+        }
     }
 }

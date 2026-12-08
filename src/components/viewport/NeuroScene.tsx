@@ -69,7 +69,7 @@ function makeTrackball(camera: THREE.Camera, canvas: HTMLCanvasElement) {
 }
 
 function CameraRig({
-  preset, entry, lesion, upRas, reflected, ratio, cameraRevision, reducedMotion, specimenGroupRef, rollNonce, rollDeltaRef,
+  preset, entry, lesion, upRas, reflected, ratio, cameraRevision, reducedMotion, performanceMode, specimenGroupRef, rollNonce, rollDeltaRef,
 }: {
   preset: CameraPreset
   entry: RasPoint3D
@@ -79,6 +79,7 @@ function CameraRig({
   ratio: number
   cameraRevision: number
   reducedMotion: boolean
+  performanceMode: boolean
   specimenGroupRef: RefObject<THREE.Group | null>
   rollNonce: number
   rollDeltaRef: RefObject<number>
@@ -101,6 +102,7 @@ function CameraRig({
     forward: new THREE.Vector3(),
   }), [])
   const ocular = preset === 'surgeon-eye'
+  const lightScale = performanceMode ? (ocular ? 1.1 : 1.22) : 1
   const [x, y, z] = lesion.centerRas
   const [entryX, entryY, entryZ] = entry
   const [upX, upY, upZ] = upRas
@@ -292,10 +294,10 @@ function CameraRig({
 
   return (
     <>
-      <hemisphereLight args={['#F4F1EA', '#2A2420', ocular ? 0.15 : 0.42]} />
-      <directionalLight position={[2.5, 3, 2.5]} color="#FFF4E6" intensity={ocular ? 0.2 : 1.65} />
-      <directionalLight position={[-3, 1, 1]} color="#DCE6F2" intensity={ocular ? 0.2 : 0.48} />
-      <directionalLight position={[0, 2, -3]} color="#FFFFFF" intensity={ocular ? 0.12 : 0.95} />
+      <hemisphereLight args={['#F4F1EA', '#2A2420']} intensity={(ocular ? 0.15 : 0.42) * lightScale} />
+      <directionalLight position={[2.5, 3, 2.5]} color="#FFF4E6" intensity={(ocular ? 0.2 : 1.65) * lightScale} />
+      <directionalLight position={[-3, 1, 1]} color="#DCE6F2" intensity={(ocular ? 0.2 : 0.48) * lightScale} />
+      <directionalLight position={[0, 2, -3]} color="#FFFFFF" intensity={(ocular ? 0.12 : 0.95) * lightScale} />
       <primitive object={spotTarget} />
       <spotLight ref={spot} target={spotTarget} angle={0.32} penumbra={0.6}
         intensity={ocular ? 6 : 0} color="#FFF1DC" decay={1.5} />
@@ -343,7 +345,7 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
 }) {
   const {
     cameraPreset, depthRatio, showLandmarks, showIncision, craniotomyOpen,
-    positioningMode, poseAdjust, showCorridor, showReachEnvelope, layerVisibility,
+    positioningMode, poseAdjust, showCorridor, showReachEnvelope, layerVisibility, performanceMode,
   } = useAppStore()
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
   const preset = entry ? cameraPreset : cameraPreset === 'surgeon-eye' ? 'overview' : cameraPreset
@@ -386,15 +388,17 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
       <color attach="background" args={['#0E0F11']} />
       <CameraRig preset={preset} entry={entry ?? approach.defaultEntryRas} lesion={lesion}
         upRas={reflectRas(approach.defaultCameraUpRas, reflected)} reflected={reflected}
-        ratio={depthRatio} {...{ cameraRevision, reducedMotion, specimenGroupRef, rollNonce, rollDeltaRef }} />
-      <Environment resolution={128} frames={1} environmentIntensity={ocular ? 0.14 : 0.32}>
-        <Lightformer form="rect" intensity={2} color="#FFF4E6" position={[0, 4, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[5, 3, 1]} />
-        <Lightformer form="rect" intensity={0.6} color="#DCE6F2" position={[-4, 0, 2]} rotation={[0, -Math.PI / 2, 0]} scale={[3, 5, 1]} />
-        <Lightformer form="ring" intensity={0.9} color="#FFFFFF" position={[1, 1, -4]} rotation={[0, Math.PI, 0]} scale={3} />
-      </Environment>
+        ratio={depthRatio} {...{ cameraRevision, reducedMotion, performanceMode, specimenGroupRef, rollNonce, rollDeltaRef }} />
+      {!performanceMode && (
+        <Environment resolution={64} frames={1} environmentIntensity={ocular ? 0.14 : 0.32}>
+          <Lightformer form="rect" intensity={2} color="#FFF4E6" position={[0, 4, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[5, 3, 1]} />
+          <Lightformer form="rect" intensity={0.6} color="#DCE6F2" position={[-4, 0, 2]} rotation={[0, -Math.PI / 2, 0]} scale={[3, 5, 1]} />
+          <Lightformer form="ring" intensity={0.9} color="#FFFFFF" position={[1, 1, -4]} rotation={[0, Math.PI, 0]} scale={3} />
+        </Environment>
+      )}
       {surgical && <OperatingTable />}
       <group ref={specimenGroupRef}>
-        <AtlasMeshes step={step} surgeon={ocular} reducedMotion={reducedMotion} worldToSpecimen={worldToSpecimen}
+        <AtlasMeshes step={step} surgeon={ocular} reducedMotion={reducedMotion} performanceMode={performanceMode} worldToSpecimen={worldToSpecimen}
           opening={entry && craniotomyOpen ? geometry.opening : null}
           drillingOpening={entry && craniotomyOpen ? geometry.drillingOpening : null} />
         <LesionMesh lesion={lesion} />

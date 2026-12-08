@@ -24,6 +24,8 @@ interface VerificationState {
 interface AppState extends VerificationState {
   mode: AppMode
   showBilingual: boolean
+  performanceMode: boolean
+  performanceModeManual: boolean
   selectedScenarioId: string
   selectedApproachId: string
   selectedIncisionVariantId: string
@@ -47,6 +49,7 @@ interface AppState extends VerificationState {
   selfTest: SelfTestState
   setMode: (mode: AppMode) => void
   setShowBilingual: (enabled: boolean) => void
+  setPerformanceMode: (enabled: boolean, manual?: boolean) => void
   selectScenario: (id: string) => void
   selectApproach: (id: string) => void
   setSelectedIncisionVariantId: (id: string, freeApproachId?: string) => void
@@ -88,6 +91,16 @@ const defaultVariantIds = new Map(SURGICAL_APPROACHES.map(({ id, incisionVariant
 const initialQuestion = { pickedApproachId: null, pickedRiskIds: [], submitted: false }
 const initialDepth = { depthStepIndex: 0, depthRatio: CORRIDOR_DEPTH_RATIOS[0] } as const
 const initialPoseAdjust: PoseAdjust = { turnDeg: 0, extensionDeg: 0, tiltDeg: 0 }
+const performanceModeKey = 'neuroapproach-performance-mode'
+
+function readPerformanceMode() {
+  try {
+    const preference = typeof window === 'undefined' ? null : window.localStorage.getItem(performanceModeKey)
+    return { performanceMode: preference === 'on', performanceModeManual: preference === 'on' || preference === 'off' }
+  } catch {
+    return { performanceMode: false, performanceModeManual: false }
+  }
+}
 
 export function selectIncisionVariantId(state: AppState) {
   return state.mode === 'free' ? state.freeIncisionVariantId : state.selectedIncisionVariantId
@@ -145,6 +158,7 @@ export const useAppStore = create<AppState>()(persist(
   (set, get) => ({
     mode: 'study',
     showBilingual: true,
+    ...readPerformanceMode(),
     selectedScenarioId: defaultScenario.id,
     selectedApproachId: defaultApproachId,
     selectedIncisionVariantId: defaultVariantIds.get(defaultApproachId)!,
@@ -173,6 +187,17 @@ export const useAppStore = create<AppState>()(persist(
 
     setMode: (mode) => set({ mode }),
     setShowBilingual: (showBilingual) => set({ showBilingual }),
+    setPerformanceMode: (performanceMode, manual = false) => {
+      if (!manual && get().performanceModeManual) return
+      if (manual) {
+        try {
+          if (typeof window !== 'undefined') window.localStorage.setItem(performanceModeKey, performanceMode ? 'on' : 'off')
+        } catch {
+          // The setting still applies when storage is unavailable.
+        }
+      }
+      set({ performanceMode, performanceModeManual: manual })
+    },
     selectScenario: (id) => {
       const scenario = scenarioById.get(id)
       if (!scenario || get().selectedScenarioId === id) return

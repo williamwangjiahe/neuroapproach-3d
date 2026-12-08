@@ -19,9 +19,9 @@ const drawerMedia = '(max-width: 1279px)'
 
 export default function App() {
   const {
-    mode, showBilingual, selectedScenarioId, selectedApproachId, customLesion, selfTest,
+    mode, showBilingual, performanceMode, selectedScenarioId, selectedApproachId, customLesion, selfTest,
     setMode, setShowBilingual, setCameraPreset, setHoveredStructureId, selectApproach, setDepthStepIndex,
-    resetPoseAdjust, compareApproachId, setCompareApproachId,
+    resetPoseAdjust, compareApproachId, setCompareApproachId, setPerformanceMode,
   } = useAppStore()
   const [leftCollapsed, setLeftCollapsed] = useState(() => window.matchMedia?.('(max-width: 760px)').matches ?? false)
   const [rightOpen, setRightOpen] = useState(() => !(window.matchMedia?.(drawerMedia).matches ?? false))
@@ -108,6 +108,10 @@ export default function App() {
         <div className="top-tools">
           <label className="bilingual-switch"><input type="checkbox" checked={showBilingual}
             onChange={(event) => setShowBilingual(event.target.checked)} />双语术语</label>
+          <label className="bilingual-switch" title="适合核显或老旧电脑，降低画质以加快加载与旋转">
+            <input type="checkbox" checked={performanceMode}
+              onChange={(event) => setPerformanceMode(event.target.checked, true)} />流畅模式
+          </label>
           <button className="top-button" aria-label="重置视角" onClick={() => changeCamera('overview')}>
             <RotateCcw size={15} /><span>重置视角</span>
           </button>

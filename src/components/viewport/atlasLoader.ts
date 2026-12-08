@@ -3,9 +3,9 @@ import type { Group } from 'three'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import manifest from '../../../public/assets/atlas/manifest.json'
 
+const tierOneIds = ['skin_head_neck', 'skull_vault', 'skull_base', 'cortex_right', 'cortex_left']
 const priorityIds = [
-  // Outer anatomy and cortex.
-  'skin_head_neck', 'skull_vault', 'skull_base', 'cortex_right', 'cortex_left',
+  ...tierOneIds,
   // Dura, vessels, cranial nerves and glands.
   'dura_falx_tentorium', 'veins_dural_sinuses', 'arteries_willis_anterior', 'arteries_mca_right', 'arteries_mca_left',
   'arteries_posterior', 'veins_deep_galen', 'cn2_optic', 'cn3_4_6_ocular', 'cn5_trigeminal', 'cn7_8_cpa', 'cn9_12_lower',
@@ -23,13 +23,16 @@ export function orderAtlasEntries<T extends AtlasEntry>(entries: readonly T[]): 
 }
 
 const orderedEntries = orderAtlasEntries(manifest.structures)
-const concurrency = 6
+const concurrency = 4
+const publishDelayMs = 120
 const models = new Map<string, Group>()
 const failedIds = new Set<string>()
 const listeners = new Set<() => void>()
 const pending: AtlasEntry[] = []
 let active = 0
 let started = false
+let tierOneReady = false
+let publishTimer: ReturnType<typeof setTimeout> | undefined
 let loader: Promise<GLTFLoader> | undefined
 
 type AtlasLoadState = {
@@ -49,6 +52,8 @@ function subscribe(listener: () => void) {
 }
 
 function publish() {
+  clearTimeout(publishTimer)
+  publishTimer = undefined
   snapshot = { ...snapshot, models: models.size === snapshot.loaded ? snapshot.models : new Map(models), loaded: models.size, failed: failedIds.size }
   listeners.forEach((listener) => listener())
 }
@@ -71,7 +76,13 @@ async function loadEntry({ id, file }: AtlasEntry) {
     failedIds.add(id)
   }
   active--
-  publish()
+  if (failedIds.has(id)) publish()
+  else {
+    const completedTierOne = !tierOneReady && tierOneIds.every((tierOneId) => models.has(tierOneId))
+    if (completedTierOne) tierOneReady = true
+    if (models.size === 1 || completedTierOne || models.size === orderedEntries.length) publish()
+    else publishTimer ??= setTimeout(publish, publishDelayMs)
+  }
   drainQueue()
 }
 
