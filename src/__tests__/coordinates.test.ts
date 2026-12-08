@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { SURGICAL_APPROACHES } from '../data/approaches'
 import type { PoseAdjust, RasPoint3D, SurgicalPose } from '../types/neuro'
+import { computeSpecimenQuaternion, computeSurgeonCameraPose, MIN_CAMERA_STAND_OFF_MM, rotatePointByQuaternion } from '../utils/cameraCoordinates'
 import {
-  computeSpecimenQuaternion, computeSurgeonCameraPose, distanceRasMm, MIN_CAMERA_STAND_OFF_MM,
-  projectRasToAxial, projectRasToCoronal, projectRasToSagittal, rasToThree, rotatePointByQuaternion, threeToRas,
+  distanceRasMm, projectRasToAxial, projectRasToCoronal, projectRasToSagittal, rasToThree, threeToRas,
 } from '../utils/coordinates'
 
 const zeroAdjust: PoseAdjust = { turnDeg: 0, extensionDeg: 0, tiltDeg: 0 }

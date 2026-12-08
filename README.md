@@ -18,7 +18,11 @@
 
 ## 核心特性 / Key Features
 
-- **MNI152 RAS+ 标准化三维神经解剖图谱**：30 个经几何与封闭性校验的 `.glb` 解剖网格（共 `10.23 MB`），涵盖头皮、发际线、颅骨穹窿与颅底、硬脑膜/大脑镰/小脑幕、脑室、深部核团、Willis 环及前后循环动脉、硬膜静脉窦/深静脉以及视神经至后组脑神经，支持三平面（轴位/冠位/矢状位）实时定位。
+- **MNI152 RAS+ 标准化三维神经解剖图谱**：30 个经几何与封闭性校验的 `.glb` 解剖网格（原始标准模型 `10.23 MB`，生产构建经 Meshopt + 量化压缩至 `2.15 MB`，体积减少 `79.0%`），涵盖头皮、发际线、颅骨穹窿与颅底、硬脑膜/大脑镰/小脑幕、脑室、深部核团、Willis 环及前后循环动脉、硬膜静脉窦/深静脉以及视神经至后组脑神经，支持三平面（轴位/冠位/矢状位）实时定位。
+- **首屏分片与分级渐进加载**：主入口按功能拆包并懒加载 Three.js/R3F 三维引擎；30 个解剖模型按“外层颅骨皮层 → 血管硬膜脑神经 → 幕下与深部核团”分 3 级优先队列并发加载，实时呈现加载进度且每完成一个结构即刻渲染，无需等待全量下载。
+- **双模式离线可用（PWA + 本地离线一键启动）**：
+  - 在线站点内置 Web App Manifest 与构建期生成的 Service Worker（`sw.js`），首次加载后自动后台缓存全部应用外壳与 30 个解剖模型，断网刷新亦可离线使用或安装为桌面 PWA 应用；
+  - 支持完全脱离网络的本地静态服务与零依赖便携离线包（`2.20 MB` ZIP）。
 - **18 类经典神经外科病例 × 17 条黄金手术入路 × 37 种切口变体 × 27 套开颅骨窗**：
   - 覆盖额颞–眶上族（经典翼点、迷你翼点、LSO、mLSO、眶颧、单/双额下、眉弓锁孔）、颞下–岩前–外侧裂族（经典颞下、改良颞下、Kawase、经外侧裂岛叶）、后颅窝与颅颈交界族（乙状窦后、枕下正中/旁正中、远外侧、幕下小脑上）、纵裂/凸面/经鼻（前纵裂、经皮质凸面、内镜经鼻）及创伤/恶性脑梗死半球去大骨瓣（标准 vs 扩大）。
   - **严格表面投影与贴缘钻孔约束**：全量 37 个切口投影至头皮外表面、27 套骨窗投影至颅骨外板并自动进行实时 3D 骨窗开窗与颅底咬除/磨平区（蝶骨嵴、中颅窝底、眶顶内板、岩尖、枕髁）着色；全库 36 个开颅变体的钻孔均严格锁定在闭合骨窗边缘（`burrRimMax ≤ 0.003 mm`）。
@@ -50,30 +54,38 @@
 
 ---
 
-## 本地启动与开发 / Quick Start
+## 本地启动、离线使用与开发 / Quick Start & Offline
 
-### 环境要求
-- Node.js 20+（推荐 LTS）
-- Python 3.11+（仅运行图谱投影与校验流水线时需要）
+### 1. 本地离线一键启动（无需联网 / 无需安装开发模式依赖服务）
+构建一次后即可完全断网运行：
+```bash
+# 构建生产包（含代码分包、GLB Meshopt 压缩与离线 Service Worker 生成）
+npm run build
 
-### 启动前端应用
+# 启动本地离线静态服务并自动打开浏览器（http://127.0.0.1:4173）
+npm run offline
+```
+- **Windows 双击启动**：直接双击根目录 [`一键启动.bat`](一键启动.bat)，会自动检测 `dist/` 构建产物并用本地静态服务器（优先 Node.js，其次 Python `http.server`）离线运行。
+- **生成便携离线压缩包**：运行 `npm run pack:offline`，将在 `.cache/NeuroApproach3D-Offline.zip`（约 `2.20 MB`）生成包含 `dist/`、独立 `离线启动.bat` 与使用说明的自包含离线包，拷贝至其他装有 Node.js 或 Python 的电脑解压即可离线使用（无需 `node_modules`）。
+
+### 2. 开发调试模式
+- 环境要求：Node.js 20+（推荐 LTS）；Python 3.11+（仅运行图谱投影与校验流水线时需要）。
 ```bash
 # 1. 安装依赖
 npm install
 
-# 2. 启动开发服务器（http://localhost:5173）
+# 2. 启动 Vite 热更新开发服务器（http://localhost:5173）
 npm run dev
 ```
-Windows 用户也可直接双击根目录的 `一键启动.bat`。
 
-### 类型检查、测试与构建
+### 3. 类型检查、测试与构建
 ```bash
 npm run typecheck
 npm run test
 npm run build
 ```
 
-### 图谱与手术切口校验流水线
+### 4. 图谱与手术切口校验流水线
 ```bash
 # 校验 30 个解剖 GLB 网格完整性、皮质包绕与椎动脉/延髓通道
 .venv/Scripts/python.exe scripts/atlas_pipeline/validate_atlas.py
@@ -91,13 +103,22 @@ npm run build
 
 ```text
 ├── .github/workflows/        # GitHub Pages 自动构建与部署工作流
+├── AGENTS.md                 # 仓库研发规范与 GitHub/README 同步清单
 ├── docs/
 │   ├── overlay_charts/       # 37 张 2D 正射规划图、总览图与 metrics.md
 │   └── preview_3d.png        # 3D 视口预览图
-├── public/assets/atlas/      # 30 个 MNI152 RAS+ 解剖结构 .glb 模型及 manifest.json
-├── scripts/atlas_pipeline/   # 表面投影、钻孔贴缘、几何门禁与 2D 图表生成脚本
+├── public/
+│   ├── assets/atlas/         # 30 个 MNI152 RAS+ 未压缩基准 .glb 模型及 manifest.json
+│   ├── icon.png              # 512×512 应用图标
+│   └── manifest.webmanifest  # PWA 应用清单
+├── scripts/
+│   ├── atlas_pipeline/       # 表面投影、钻孔贴缘、几何门禁与 2D 图表生成脚本
+│   ├── optimize_dist_atlas.mjs # 构建期 GLB 量化 + Meshopt 压缩脚本
+│   ├── generate_sw.mjs       # 构建期 PWA 离线 Service Worker 生成脚本
+│   ├── serve_offline.mjs     # 零外部依赖本地离线静态服务器
+│   └── pack_offline.mjs      # 便携离线 ZIP 打包脚本
 └── src/
-    ├── components/           # 3D 场景 (Three.js/R3F)、左右临床/图谱面板、三平面定位器
+    ├── components/           # 3D 场景 (Three.js/R3F 分片懒加载与分级加载器)、临床面板与三平面定位器
     ├── data/                 # 18 病例、17 入路、解剖目录与参考文献库
     ├── engine/               # 可达性包络评估与空间推荐引擎
     ├── store/                # Zustand 全局状态管理

@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node scripts/optimize_dist_atlas.mjs && node scripts/generate_sw.mjs",
     "preview": "vite preview",
+    "offline": "node scripts/serve_offline.mjs",
+    "pack:offline": "node scripts/pack_offline.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
@@ -21,14 +23,18 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@tailwindcss/vite": "^4.0.0",
-    "@testing-library/react": "^16.0.0",
     "@testing-library/dom": "^10.0.0",
+    "@testing-library/react": "^16.0.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
     "jsdom": "^28.0.0",
+    "meshoptimizer": "^1.3.0",
     "tailwindcss": "^4.0.0",
     "typescript": "~5.9.0",
     "vite": "^7.0.0",

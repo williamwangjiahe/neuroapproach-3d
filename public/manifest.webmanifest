@@ -1,0 +1,10 @@
+{
+  "name": "NeuroApproach 3D — 神经外科手术入路与解剖学习平台",
+  "short_name": "NeuroApproach 3D",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0E0F11",
+  "theme_color": "#0E0F11",
+  "icons": [{ "src": "./icon.png", "sizes": "512x512", "type": "image/png" }]
+}

@@ -213,6 +213,12 @@ ul, ol { list-style: none; padding: 0; }
 }
 .viewport-meta { display: grid; justify-items: start; gap: 3px; }
 .viewport-meta > span, .ocular-readout { font: 11px/1.3 var(--font-mono); color: var(--text-2); }
+.atlas-loading-pill { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; padding: 6px 9px; color: var(--text-2); font: 11px/1.3 var(--font-mono); }
+.atlas-loading-pill progress { display: block; width: 100%; height: 3px; border: 0; border-radius: 2px; overflow: hidden; background: var(--bg-2); accent-color: var(--accent); }
+.atlas-loading-pill progress::-webkit-progress-bar { background: var(--bg-2); }
+.atlas-loading-pill progress::-webkit-progress-value { background: var(--accent); }
+.atlas-loading-pill progress::-moz-progress-bar { background: var(--accent); }
+.atlas-loading-pill button { color: var(--accent); pointer-events: auto; }
 .viewport-meta strong { font-weight: 600; color: var(--accent); font-size: 12px; }
 .pose-badge {
   color: var(--text-2); background: var(--bg-1); border: 1px solid var(--line);

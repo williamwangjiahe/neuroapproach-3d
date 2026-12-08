@@ -9,3 +9,14 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 )
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  const registerSw = () => {
+    navigator.serviceWorker.register(new URL('sw.js', document.baseURI).href)
+      .then(() => navigator.serviceWorker.ready)
+      .then(({ active }) => active?.postMessage('warm-atlas'))
+      .catch((error: unknown) => console.warn('Service worker registration failed', error))
+  }
+  if (document.readyState === 'complete') registerSw()
+  else window.addEventListener('load', registerSw, { once: true })
+}

@@ -1,12 +1,12 @@
 import { Environment, Html, Lightformer } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useLayoutEffect, useMemo, useRef } from 'react'
+import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { RefObject } from 'react'
 import * as THREE from 'three'
 import { TrackballControls } from 'three/examples/jsm/controls/TrackballControls.js'
 import { selectIncisionVariantId, useAppStore } from '../../store/useAppStore'
 import type { CameraPreset, CorridorStep, CustomLesion, RasPoint3D, SurgicalApproach } from '../../types/neuro'
-import { computeSpecimenQuaternion, computeSurgeonCameraPose } from '../../utils/coordinates'
+import { computeSpecimenQuaternion, computeSurgeonCameraPose } from '../../utils/cameraCoordinates'
 import { reflectRas } from '../labData'
 import { AtlasMeshes } from './AtlasMeshes'
 import { LesionMesh, ReachEnvelopeOverlay, SurgicalOverlay } from './SurgicalOverlay'
@@ -387,18 +387,16 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
       <CameraRig preset={preset} entry={entry ?? approach.defaultEntryRas} lesion={lesion}
         upRas={reflectRas(approach.defaultCameraUpRas, reflected)} reflected={reflected}
         ratio={depthRatio} {...{ cameraRevision, reducedMotion, specimenGroupRef, rollNonce, rollDeltaRef }} />
-      <Environment resolution={256} frames={1} environmentIntensity={ocular ? 0.14 : 0.32}>
+      <Environment resolution={128} frames={1} environmentIntensity={ocular ? 0.14 : 0.32}>
         <Lightformer form="rect" intensity={2} color="#FFF4E6" position={[0, 4, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[5, 3, 1]} />
         <Lightformer form="rect" intensity={0.6} color="#DCE6F2" position={[-4, 0, 2]} rotation={[0, -Math.PI / 2, 0]} scale={[3, 5, 1]} />
         <Lightformer form="ring" intensity={0.9} color="#FFFFFF" position={[1, 1, -4]} rotation={[0, Math.PI, 0]} scale={3} />
       </Environment>
       {surgical && <OperatingTable />}
       <group ref={specimenGroupRef}>
-        <Suspense fallback={null}>
-          <AtlasMeshes step={step} surgeon={ocular} reducedMotion={reducedMotion} worldToSpecimen={worldToSpecimen}
-            opening={entry && craniotomyOpen ? geometry.opening : null}
-            drillingOpening={entry && craniotomyOpen ? geometry.drillingOpening : null} />
-        </Suspense>
+        <AtlasMeshes step={step} surgeon={ocular} reducedMotion={reducedMotion} worldToSpecimen={worldToSpecimen}
+          opening={entry && craniotomyOpen ? geometry.opening : null}
+          drillingOpening={entry && craniotomyOpen ? geometry.drillingOpening : null} />
         <LesionMesh lesion={lesion} />
         {entry && (showReachEnvelope || compareApproach) && <ReachEnvelopeOverlay {...{ approach, compareApproach, reflected }} />}
         {entry && (

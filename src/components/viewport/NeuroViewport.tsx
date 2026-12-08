@@ -1,29 +1,16 @@
-import { Canvas, events } from '@react-three/fiber'
-import type { ComponentProps } from 'react'
 import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { MonitorOff } from 'lucide-react'
-import { ACESFilmicToneMapping } from 'three'
 import { useAppStore } from '../../store/useAppStore'
 import type { CameraPreset, CorridorStep, CustomLesion, RasPoint3D, SurgicalApproach } from '../../types/neuro'
 import { distanceRasMm } from '../../utils/coordinates'
 import { structuresById } from '../labData'
 import { Term } from '../Term'
+import { useAtlasLoadState } from './atlasLoader'
 import { DepthScrubberBar } from './DepthScrubberBar'
 import { TriPlanarMiniView } from './TriPlanarMiniView'
 
-const NeuroScene = lazy(async () => {
-  const { NeuroScene } = await import('./NeuroScene')
-  return { default: NeuroScene }
-})
-
-const atlasEvents: NonNullable<ComponentProps<typeof Canvas>['events']> = (store) => ({
-  ...events(store),
-  filter: (hits) => hits.sort((a, b) => (
-    a.distance + (a.object.userData.pickThrough ? 0.68 : 0)
-    - (b.distance + (b.object.userData.pickThrough ? 0.68 : 0))
-  )),
-})
+const NeuroCanvas = lazy(() => import('./NeuroCanvas'))
 
 function ViewportMessage({ children }: { children: ReactNode }) {
   return <div className="viewport-message" role="status">{children}</div>
@@ -56,6 +43,7 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
   const { cameraPreset, depthStepIndex, depthRatio, hoveredStructureId, setHoveredStructureId, positioningMode } = useAppStore()
   const [reducedMotion, setReducedMotion] = useState(false)
   const [webgl, setWebgl] = useState<boolean | null>(null)
+  const { loaded, total, failed, retryFailed } = useAtlasLoadState(webgl === true)
   const [rollNonce, setRollNonce] = useState(0)
   const rollDeltaRef = useRef(0)
 
@@ -105,15 +93,11 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     <main className="neuro-viewport" aria-label="三维解剖视窗" onPointerLeave={() => setHoveredStructureId(null)}>
       {webgl === true && (
         <ViewportBoundary>
-          <Canvas dpr={[1, 2]} events={atlasEvents} camera={{ fov: 39, near: 0.025, far: 28, position: [-2.65, 1.88, 3] }}
-            gl={{ antialias: true, toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
-            fallback={<ViewportMessage><MonitorOff size={20} />浏览器无法显示三维图谱。</ViewportMessage>}
-            onPointerMissed={() => setHoveredStructureId(null)}>
-            <Suspense fallback={null}>
-              <NeuroScene {...{ approach, compareApproach, lesion, entry, reflected, reducedMotion, cameraRevision, rollNonce, rollDeltaRef }}
-                step={steps[depthStepIndex]} />
-            </Suspense>
-          </Canvas>
+          <Suspense fallback={null}>
+            <NeuroCanvas {...{ approach, compareApproach, lesion, entry, reflected, reducedMotion, cameraRevision, rollNonce, rollDeltaRef }}
+              step={steps[depthStepIndex]}
+              fallback={<ViewportMessage><MonitorOff size={20} />浏览器无法显示三维图谱。</ViewportMessage>} />
+          </Suspense>
         </ViewportBoundary>
       )}
       {webgl === false && <ViewportMessage><MonitorOff size={20} />当前浏览环境需要 WebGL 2 才能显示三维图谱。</ViewportMessage>}
@@ -124,6 +108,15 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
           {entry && <strong><Term text={approach.shortName} /></strong>}
           {entry && positioningMode === 'surgical' && <small className="pose-badge">{approach.surgicalPose.summary}</small>}
         </div>
+        {webgl === true && (loaded < total || failed > 0) && (
+          <div className="viewport-glass atlas-loading-pill">
+            {failed > 0 ? (
+              <><span role="status">{failed} 个结构加载失败</span><button type="button" onClick={retryFailed}>重试加载</button></>
+            ) : (
+              <><span>正在加载三维图谱 {loaded}/{total}</span><progress aria-label="三维图谱加载进度" value={loaded} max={total} /></>
+            )}
+          </div>
+        )}
         {surgeon && <div className="ocular-readout"><span>×6</span><span>D {Math.round(depthMm)} mm</span></div>}
         {hovered && <div role="tooltip" className="structure-tooltip viewport-glass">
           <strong><Term text={hovered.name} /></strong><p>{hovered.clinicalNote}</p>

@@ -1,4 +1,3 @@
-import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -6,9 +5,8 @@ import { ANATOMY_CATALOG, ANATOMY_LAYERS } from '../../data/anatomyCatalog'
 import { useAppStore } from '../../store/useAppStore'
 import type { AnatomyStructureMeta, CorridorStep } from '../../types/neuro'
 import type { BoneOpening } from './surgicalGeometry'
-import manifest from '../../../public/assets/atlas/manifest.json'
+import { useAtlasLoadState } from './atlasLoader'
 
-const atlasUrls = manifest.structures.map(({ file }) => import.meta.env.BASE_URL + 'assets/atlas/' + file)
 const layerDefaults = new Map(ANATOMY_LAYERS.map(({ id, defaultOpacity }) => [id, defaultOpacity]))
 const focusColor = new THREE.Color('#F5F1E8')
 const riskColor = new THREE.Color('#F08A3C')
@@ -258,17 +256,18 @@ export function AtlasMeshes({ step, surgeon, reducedMotion, opening, drillingOpe
   drillingOpening: BoneOpening | null
   worldToSpecimen: THREE.Matrix4
 }) {
-  const models = useGLTF(atlasUrls, false, false)
+  const { models } = useAtlasLoadState(true)
   const focus = new Set(step?.visibleStructures)
   const risks = new Set(step?.structuresAtRisk)
   const hasFocus = focus.size > 0 || risks.size > 0
   return (
     <group>
-      {ANATOMY_CATALOG.map((meta, index) => (
-        <AtlasStructure key={meta.id} meta={meta} model={models[index].scene} surgeon={surgeon}
+      {ANATOMY_CATALOG.map((meta) => {
+        const model = models.get(meta.id)
+        return model && <AtlasStructure key={meta.id} meta={meta} model={model} surgeon={surgeon}
           focused={focus.has(meta.id)} risk={risks.has(meta.id)} attenuated={hasFocus && !focus.has(meta.id) && !risks.has(meta.id)}
           {...{ reducedMotion, opening, drillingOpening, worldToSpecimen }} />
-      ))}
+      })}
     </group>
   )
 }
