@@ -306,7 +306,8 @@ ul, ol { list-style: none; padding: 0; }
 .camera-preset:hover, .camera-preset[aria-pressed="true"] { color: var(--text-1); background: var(--bg-2); border-color: var(--line); }
 .reach-preset[aria-pressed="true"] { color: var(--corridor); border-color: var(--corridor); }
 .roll-button { font-size: 15px; }
-.surgeon-preset, .surgeon-preset[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.surgeon-preset:hover { color: var(--accent); border-color: rgba(201, 164, 106, 0.45); }
+.surgeon-preset[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: rgba(201, 164, 106, 0.14); }
 .depth-controls { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 220px; max-width: 390px; padding-left: 8px; border-left: 1px solid var(--line); }
 .depth-stages { flex: 1; min-width: 0; }
 .depth-caption { display: flex; align-items: center; gap: 6px; justify-content: space-between; font-size: 10px; }

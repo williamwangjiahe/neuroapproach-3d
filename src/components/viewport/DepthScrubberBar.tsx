@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { ChevronLeft, ChevronRight, Microscope } from 'lucide-react'
 import { useAppStore } from '../../store/useAppStore'
 import type { CameraPreset, CorridorStep } from '../../types/neuro'
@@ -28,13 +29,19 @@ export function DepthScrubberBar({ steps, depthMm, compareApproachId, showMirror
   } = useAppStore()
   const active = steps[depthStepIndex]
   const surgical = positioningMode === 'surgical'
+  const lastNormalPreset = useRef<Exclude<CameraPreset, 'surgeon-eye'>>('overview')
+
+  useEffect(() => {
+    if (cameraPreset !== 'surgeon-eye') lastNormalPreset.current = cameraPreset
+  }, [cameraPreset])
 
   return (
     <div className="depth-bar viewport-glass">
       <div className="view-presets" role="group" aria-label="视角预设与操作">
         {cameras.filter(({ id }) => active || id !== 'surgeon-eye').map(({ id, label }) => (
           <button className={id === 'surgeon-eye' ? 'camera-preset surgeon-preset' : 'camera-preset'}
-            key={id} aria-pressed={cameraPreset === id} onClick={() => onCamera(id)}>
+            key={id} aria-pressed={cameraPreset === id}
+            onClick={() => onCamera(id === 'surgeon-eye' && cameraPreset === 'surgeon-eye' ? lastNormalPreset.current : id)}>
             {id === 'surgeon-eye' && <Microscope size={14} />}{label}
           </button>
         ))}

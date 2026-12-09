@@ -76,8 +76,16 @@ it('synchronizes head positioning, live adjustments and the viewport corridor co
   expect(corridor.getAttribute('aria-pressed')).toBe('false')
   expect(useAppStore.getState().showCorridor).toBe(false)
   expect(viewport.queryByRole('button', { name: '回正轴线' })).toBeNull()
-  fireEvent.click(viewport.getByRole('button', { name: '术者视角' }))
+  const surgeonButton = viewport.getByRole('button', { name: '术者视角' })
+  expect(surgeonButton.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(viewport.getByRole('button', { name: '侧位' }))
+  fireEvent.click(surgeonButton)
+  expect(surgeonButton.getAttribute('aria-pressed')).toBe('true')
   expect(viewport.getByRole('button', { name: '回正轴线' })).toBeDefined()
+  fireEvent.click(surgeonButton)
+  expect(surgeonButton.getAttribute('aria-pressed')).toBe('false')
+  expect(viewport.queryByRole('button', { name: '回正轴线' })).toBeNull()
+  expect(useAppStore.getState().cameraPreset).toBe('lateral')
 })
 
 it('applies the surface incision layer preset', () => {
