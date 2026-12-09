@@ -27,6 +27,13 @@ export function reflectRas([x, y, z]: RasPoint3D, reflected: boolean): RasPoint3
   return [reflected ? -x : x, y, z]
 }
 
+export function mirrorStructureId(id: string, reflected: boolean): string {
+  if (!reflected) return id
+  if (id.endsWith('_right')) return id.slice(0, -6) + '_left'
+  if (id.endsWith('_left')) return id.slice(0, -5) + '_right'
+  return id
+}
+
 const schematicPhases = [
   [{ zh: '骨窗与硬膜', en: 'Bone window and dura' }, '查看所选入路的图谱入口与表面标志。'],
   [{ zh: '浅层通道', en: 'Superficial corridor' }, '沿示意轴线观察浅层的图谱结构。'],

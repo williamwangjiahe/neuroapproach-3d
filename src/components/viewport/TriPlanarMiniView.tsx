@@ -20,9 +20,9 @@ export interface VolumeSliceProvider {
 }
 
 const planes = [
-  { id: 'axial', label: { zh: '轴位', en: 'Axial' }, axes: [0, 1], project: projectRasToAxial, markers: ['R', 'A'] },
-  { id: 'coronal', label: { zh: '冠位', en: 'Coronal' }, axes: [0, 2], project: projectRasToCoronal, markers: ['R', 'S'] },
-  { id: 'sagittal', label: { zh: '矢状位', en: 'Sagittal' }, axes: [1, 2], project: projectRasToSagittal, markers: ['A', 'S'] },
+  { id: 'axial', label: { zh: '轴位', en: 'Axial' }, axes: [0, 1], project: projectRasToAxial, edges: { left: 'R', right: 'L', top: 'A', bottom: 'P' } },
+  { id: 'coronal', label: { zh: '冠位', en: 'Coronal' }, axes: [0, 2], project: projectRasToCoronal, edges: { left: 'R', right: 'L', top: 'S', bottom: 'I' } },
+  { id: 'sagittal', label: { zh: '矢状位', en: 'Sagittal' }, axes: [1, 2], project: projectRasToSagittal, edges: { left: 'A', right: 'P', top: 'S', bottom: 'I' } },
 ] as const
 
 const width = 112
@@ -136,8 +136,10 @@ function MiniSlice({ config, center, entry, provider }: {
     context.fillRect(x - 1, y - 1, 2, 2)
     context.font = '8px Consolas, monospace'
     context.fillStyle = '#a3a09a'
-    context.fillText(config.markers[0], 3, 12)
-    context.fillText(config.markers[1], width - 9, 12)
+    context.fillText(config.edges.left, 3, height / 2 + 3)
+    context.fillText(config.edges.right, width - 8, height / 2 + 3)
+    context.fillText(config.edges.top, width / 2 - 3, 9)
+    context.fillText(config.edges.bottom, width / 2 - 3, height - 3)
   }, [center, config, entry, horizontal, provider, vertical])
 
   function place(event: PointerEvent<HTMLCanvasElement>) {

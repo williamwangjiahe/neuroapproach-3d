@@ -78,6 +78,8 @@ export interface IncisionVariant {
     boneDrillingLabel?: BilingualText
     sizeDescription: string
   }
+  variantCraniotomyPearls?: string[]
+  variantDuralOpening?: string
   isDefault?: boolean
 }
 
@@ -153,6 +155,16 @@ export interface CorridorStep {
   pitfalls: string[]
 }
 
+export interface SulcalKeypoint {
+  id: string
+  code: string
+  name: BilingualText
+  ras: RasPoint3D
+  skullReference: string
+  sulcalRelation: string
+  clinicalSignificance: string
+}
+
 export interface ApproachRecommendation {
   approachId: string
   rank: 'primary' | 'alternative' | 'conditional'
@@ -161,6 +173,10 @@ export interface ApproachRecommendation {
   prosForScenario: string[]
   consForScenario: string[]
   corridorSteps: CorridorStep[]
+  targetOverrideRas?: RasPoint3D
+  targetOverrideRadiusMm?: number
+  targetOverrideLabel?: BilingualText
+  domeDirectionRas?: RasPoint3D
 }
 
 export interface LesionScenario {
@@ -170,6 +186,7 @@ export interface LesionScenario {
   region: BilingualText
   lesionCenterRas: RasPoint3D
   lesionRadiusMm: number
+  domeDirectionRas?: RasPoint3D
   clinicalVignette: string
   imagingSummary: string
   keyAnatomicalRelations: string[]
@@ -182,6 +199,7 @@ export interface CustomLesion {
   centerRas: RasPoint3D
   radiusMm: number
   category: LesionCategory
+  domeDirectionRas?: RasPoint3D
 }
 
 export interface SpatialStructureDistance {
@@ -207,6 +225,7 @@ export interface SpatialApproachScore {
 export interface SpatialEvaluationResult {
   regionId: string
   region: BilingualText
+  isOutsideCranium?: boolean
   nearestStructures: SpatialStructureDistance[]
   recommendations: SpatialApproachScore[]
   interpretation: string

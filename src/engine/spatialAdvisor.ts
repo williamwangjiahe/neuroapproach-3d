@@ -62,37 +62,50 @@ const regions: Region[] = [
     affinity: { 'transcortical-convexity': 27, 'anterior-interhemispheric': 25, 'transsylvian-insular': 12 } },
 ]
 
+type Polyline = RasPoint3D[]
+
 function bilateral(...points: RasPoint3D[]): RasPoint3D[] {
   return [...points, ...points.map(([x, y, z]): RasPoint3D => [-x, y, z])]
 }
 
-// Local anchors for long or bilateral models follow representative Phase 1 anatomy
-// in routes.py. Compact structures use their manifest surface centroid.
-const sinusAnchors: RasPoint3D[] = [
-  [0, 71, 25], [0, 62, 54], [0, 34, 66], [0, -8, 76], [0, -33, 78], [0, -58, 70],
-  [0, -88, 52], [0, -105, 36], [0, -118, 19], [0, -123, 2], [0, -123, -19], [0, -117, -37],
-  [0, -41, 5], [0, -51, 6], [0, -61, 5], [0, -70, -3], [0, -76, -6], [0, -84, -16],
-  ...bilateral([28, -118, -39], [42, -103, -40], [52, -88, -40], [66, -67, -43],
-    [63, -58, -47], [62, -52, -51], [48, -43, -58], [25, -33, -62], [16, 7, -24], [16, -4, -25]),
+function bilateralLines(...lines: Polyline[]): Polyline[] {
+  return [...lines, ...lines.map((line) => line.map(([x, y, z]): RasPoint3D => [-x, y, z]))]
+}
+
+const sssPolyline: Polyline = [
+  [0, 71, 25], [0, 62, 54], [0, 48, 60], [0, 34, 66], [0, -8, 76], [0, -33, 78],
+  [0, -58, 70], [0, -88, 52], [0, -105, 36], [0, -118, 19], [0, -123, 2], [0, -123, -19], [0, -117, -37],
 ]
+const straightSinusPolyline: Polyline = [
+  [0, -41, 5], [0, -51, 6], [0, -61, 5], [0, -70, -3], [0, -76, -6], [0, -84, -16], [0, -117, -37],
+]
+const transverseSigmoidPolylines: Polyline[] = bilateralLines(
+  [[0, -117, -37], [28, -118, -39], [42, -103, -40], [52, -88, -40], [66, -67, -43],
+    [63, -58, -47], [62, -52, -51], [48, -43, -58], [25, -33, -62]],
+  // Vein of Labbé + cavernous sinus drainage reference lines.
+  [[66, -67, -43], [69, -52, -27], [72, -39, -10], [67, -26, -2]],
+  [[16, 16, -23], [16, 7, -24], [16, -4, -25], [16, -15, -27]],
+)
+const sinusPolylines: Polyline[] = [sssPolyline, straightSinusPolyline, ...transverseSigmoidPolylines]
+const sinusAnchors: RasPoint3D[] = sinusPolylines.flat()
 const opticChiasm: RasPoint3D = [0, 10, -13]
-const brainstemAnchors: RasPoint3D[] = [[0, -24, -13], [0, -30, -30], [0, -39, -51], [0, -42, -64]]
-const structureAnchors: Partial<Record<string, RasPoint3D[]>> = {
-  brainstem: brainstemAnchors,
-  ventricles: [[0, -11, 1], [0, -42, -30], ...bilateral([8, 16, 14], [22, -45, 13], [26, -21, -17])],
-  cerebellum: [[0, -60, -35], ...bilateral([29, -59, -34], [45, -55, -35])],
-  veins_dural_sinuses: sinusAnchors,
-  veins_deep_galen: [[0, -41, 5], ...bilateral([4, 0, 12], [5, -18, 14], [20, -11, -8], [21, -29, -4])],
-  cn2_optic: [opticChiasm, ...bilateral([4, 10, -13], [15, 19, -16], [22, 32, -20], [16, -6, -13])],
-  cn3_4_6_ocular: bilateral([3, -19, -17], [4, -40, -10], [4, -27, -41], [16, 3, -22], [27, 31, -22]),
-  cn5_trigeminal: bilateral([14, -31, -29], [19, -23, -29], [26, -9, -28], [29, 13, -35]),
-  cn7_8_cpa: bilateral([11, -35, -40], [21, -35, -40], [33, -34, -38], [43, -33, -38]),
-  cn9_12_lower: bilateral([9, -40, -44], [21, -35, -58], [6, -47, -80], [14, -32, -61]),
-  arteries_willis_anterior: [[0, 19, -3], ...bilateral([13, 6, -9], [14, 1, -15], [13, -7, -14], [4, 34, 11])],
-  arteries_mca_right: [[13, 6, -9], [22, 3, -9], [33, 0, -7], [47, -9, 9], [55, -23, 1], [60, -39, 18]],
-  arteries_mca_left: [[-13, 6, -9], [-22, 3, -9], [-33, 0, -7], [-47, -9, 9], [-55, -23, 1], [-60, -39, 18]],
-  arteries_posterior: [[0, -24, -35], [0, -16, -16], ...bilateral([11, -47, -70], [7, -34, -53], [17, -63, -51],
-    [27, -31, -40], [21, -31, -22], [23, -37, -9])],
+const brainstemPolyline: Polyline = [[0, -24, -13], [0, -30, -30], [0, -39, -51], [0, -42, -64], [0, -43, -92]]
+const brainstemAnchors: RasPoint3D[] = brainstemPolyline
+const structurePolylines: Partial<Record<string, Polyline[]>> = {
+  brainstem: [brainstemPolyline],
+  ventricles: [[[0, -11, 1], [0, -27, -14], [0, -42, -30]], ...bilateralLines([[8, 16, 14], [14, -15, 16], [22, -45, 13]], [[22, -45, 13], [28, -32, -8], [26, -21, -17]])],
+  cerebellum: [[[0, -60, -35]], ...bilateralLines([[12, -58, -34], [29, -59, -34], [45, -55, -35]])],
+  veins_dural_sinuses: sinusPolylines,
+  veins_deep_galen: [[[0, -41, 5], [0, -34, 8]], ...bilateralLines([[4, 0, 12], [5, -18, 14], [2, -34, 8]], [[20, -11, -8], [21, -29, -4], [4, -34, 8]])],
+  cn2_optic: [bilateral([0, 10, -13], [4, 10, -13], [15, 19, -16], [22, 32, -20]), ...bilateralLines([[0, 10, -13], [16, -6, -13]])],
+  cn3_4_6_ocular: bilateralLines([[3, -19, -17], [16, 3, -22], [27, 31, -22]], [[4, -40, -10], [16, 3, -22]], [[4, -27, -41], [16, -4, -25], [27, 31, -22]]),
+  cn5_trigeminal: bilateralLines([[14, -31, -29], [19, -23, -29], [26, -9, -28], [29, 13, -35]]),
+  cn7_8_cpa: bilateralLines([[11, -35, -40], [21, -35, -40], [33, -34, -38], [43, -33, -38]]),
+  cn9_12_lower: bilateralLines([[9, -40, -44], [21, -35, -58]], [[6, -47, -80], [14, -32, -61]]),
+  arteries_willis_anterior: [[[0, 19, -3], [13, 6, -9]], [[0, 19, -3], [-13, 6, -9]], ...bilateralLines([[13, 1, -15], [13, 6, -9], [4, 34, 11]], [[13, 6, -9], [13, -7, -14]])],
+  arteries_mca_right: [[[13, 6, -9], [22, 3, -9], [33, 0, -7], [47, -9, 9], [55, -23, 1], [60, -39, 18]]],
+  arteries_mca_left: [[[-13, 6, -9], [-22, 3, -9], [-33, 0, -7], [-47, -9, 9], [-55, -23, 1], [-60, -39, 18]]],
+  arteries_posterior: [[[0, -16, -16], [0, -24, -35], [0, -40, -60]], ...bilateralLines([[11, -47, -70], [7, -34, -53], [0, -24, -35]], [[0, -16, -16], [21, -31, -22], [23, -37, -9]])],
 }
 
 const criticalLayers = new Set(['deep', 'posterior_fossa', 'arteries', 'veins', 'cranial_nerves'])
@@ -166,6 +179,61 @@ function closestDistance(point: RasPoint3D, anchors: RasPoint3D[]): number {
   return Math.min(...anchors.map((anchor) => distanceRasMm(point, anchor)))
 }
 
+function closestPolylineDistance(point: RasPoint3D, polylines: Polyline[]): number {
+  let best = Infinity
+  for (const line of polylines) {
+    if (line.length === 1) {
+      best = Math.min(best, distanceRasMm(point, line[0]))
+      continue
+    }
+    for (let i = 0; i < line.length - 1; i++) {
+      best = Math.min(best, segmentDistance(point, line[i], line[i + 1]))
+    }
+  }
+  return best
+}
+
+function segmentToSegmentDistance(a0: RasPoint3D, a1: RasPoint3D, b0: RasPoint3D, b1: RasPoint3D): number {
+  let minD = Math.min(
+    segmentDistance(a0, b0, b1),
+    segmentDistance(a1, b0, b1),
+    segmentDistance(b0, a0, a1),
+    segmentDistance(b1, a0, a1),
+  )
+  // Sample intermediate points along both segments so skewed near-crossings are caught accurately.
+  for (const t of [0.2, 0.4, 0.6, 0.8]) {
+    const pt: RasPoint3D = [a0[0] + (a1[0] - a0[0]) * t, a0[1] + (a1[1] - a0[1]) * t, a0[2] + (a1[2] - a0[2]) * t]
+    minD = Math.min(minD, segmentDistance(pt, b0, b1))
+  }
+  return minD
+}
+
+function polylineClearance(start: RasPoint3D, end: RasPoint3D, polylines: Polyline[], bufferMm: number): number {
+  let minD = Infinity
+  for (const line of polylines) {
+    if (line.length === 1) {
+      minD = Math.min(minD, segmentDistance(line[0], start, end))
+      continue
+    }
+    for (let i = 0; i < line.length - 1; i++) {
+      minD = Math.min(minD, segmentToSegmentDistance(start, end, line[i], line[i + 1]))
+    }
+  }
+  return Math.max(0, minD - bufferMm)
+}
+
+function isPointOutsideCranium([x, y, z]: RasPoint3D): boolean {
+  // Ellipsoid envelope enclosing the intracranial cavity + posterior fossa + skull base in MNI152 RAS+.
+  const rx = 74
+  const ry = 94
+  const rz = 78
+  const cy = -16
+  const cz = 8
+  const norm = (x / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2
+  const inPosteriorCaudal = Math.abs(x) <= 45 && y >= -95 && y <= -15 && z >= -78 && z <= 0
+  return norm > 1.05 && !inPosteriorCaudal
+}
+
 function closestRegion(centerRas: RasPoint3D): Region {
   const point: RasPoint3D = [Math.abs(centerRas[0]), centerRas[1], centerRas[2]]
   return regions.reduce((nearest, candidate) => (
@@ -215,8 +283,8 @@ function scoreApproach(
   const end = corridorEdge(entryRas, center, corridorLengthMm, radiusMm)
   const clearanceMm = {
     midline: entryRas[0] * end[0] <= 0 ? 0 : Math.min(Math.abs(entryRas[0]), Math.abs(end[0])),
-    brainstem: obstacleClearance(entryRas, end, brainstemAnchors, 8),
-    duralSinuses: obstacleClearance(entryRas, end, sinusAnchors, 2.5),
+    brainstem: polylineClearance(entryRas, end, [brainstemPolyline], 8),
+    duralSinuses: polylineClearance(entryRas, end, sinusPolylines, 2.5),
     opticChiasm: obstacleClearance(entryRas, end, [opticChiasm], 3),
   }
   const anatomicalFit = region.affinity[approach.id] ?? -15
@@ -254,8 +322,12 @@ export function evaluateFreeLesion(centerRas: RasPoint3D, radiusMm: number, cate
   }
 
   const region = closestRegion(centerRas)
+  const isOutsideCranium = isPointOutsideCranium(centerRas)
   const nearestStructures: SpatialStructureDistance[] = criticalStructures.map((structure) => {
-    const distanceMm = closestDistance(centerRas, structureAnchors[structure.id] ?? [structure.centroidRas])
+    const lines = structurePolylines[structure.id]
+    const distanceMm = lines
+      ? closestPolylineDistance(centerRas, lines)
+      : closestDistance(centerRas, [structure.centroidRas])
     return {
       structureId: structure.id,
       name: structure.name,
@@ -277,8 +349,11 @@ export function evaluateFreeLesion(centerRas: RasPoint3D, radiusMm: number, cate
   return {
     regionId: region.id,
     region: region.name,
+    isOutsideCranium,
     nearestStructures,
     recommendations,
-    interpretation: '教学排序依据图谱代表点、直线走廊、可达范围和病变类别。净距与覆盖率为图谱示意估计，具体解剖、血管走行和可行入路需结合个体影像确认。',
+    interpretation: isOutsideCranium
+      ? '提示：当前坐标位于标准图谱颅腔外，下列排序、净距与覆盖率仅作示意参考，无法用于常规颅内入路评估。'
+      : '教学排序依据图谱连续结构中心线、直线走廊、可达范围和病变类别。净距与覆盖率为图谱示意估计，具体解剖、血管走行和可行入路需结合个体影像确认。',
   }
 }

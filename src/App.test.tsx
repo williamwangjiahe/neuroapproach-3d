@@ -159,3 +159,29 @@ it('toggles the reach envelope and compares the active and selected approaches s
   expect(screen.queryByRole('table', { name: '入路范围对比' })).toBeNull()
   expect(reach.getAttribute('aria-pressed')).toBe('false')
 })
+
+it('supports side mirroring, structure isolation focus, MVD subtypes, and comparative target switching', () => {
+  render(<App />)
+  const viewport = within(screen.getByRole('main', { name: '三维解剖视窗' }))
+  fireEvent.click(viewport.getByRole('button', { name: '左侧镜像' }))
+  expect(useAppStore.getState().mirrorSide).toBe(true)
+  expect(viewport.getByText(/MNI152 RAS\+ · 左侧镜像/)).toBeDefined()
+
+  const finder = screen.getByRole('combobox', { name: '定位解剖结构' })
+  fireEvent.change(finder, { target: { value: 'hippocampus_left' } })
+  expect(useAppStore.getState().focusedStructureId).toBe('hippocampus_left')
+  const slider = viewport.getByRole('slider', { name: '结构孤立度' })
+  fireEvent.change(slider, { target: { value: '0.85' } })
+  expect(useAppStore.getState().isolationLevel).toBe(0.85)
+  fireEvent.click(viewport.getByRole('button', { name: '退出结构聚焦' }))
+  expect(useAppStore.getState().focusedStructureId).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: /^三叉神经痛与面肌痉挛微血管减压/ }))
+  expect(screen.getByRole('button', { name: '面神经 VII 根' })).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: '面神经 VII 根' }))
+  expect(useAppStore.getState().mvdSubtype).toBe('hfs')
+
+  fireEvent.click(screen.getByRole('button', { name: /^侧脑室三角区病变与第三脑室胶样囊肿/ }))
+  fireEvent.click(screen.getByRole('button', { name: /前半球间入路/ }))
+  expect(screen.getByText(/室间孔胶样囊肿对照靶点/)).toBeDefined()
+})

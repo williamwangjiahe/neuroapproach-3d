@@ -1,4 +1,4 @@
-import { Environment, Html, Lightformer } from '@react-three/drei'
+import { Environment, Lightformer } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import type { RefObject } from 'react'
@@ -11,6 +11,7 @@ import { reflectRas } from '../labData'
 import { AtlasMeshes } from './AtlasMeshes'
 import { LesionMesh, ReachEnvelopeOverlay, SurgicalOverlay } from './SurgicalOverlay'
 import { getSurgicalGeometry, world } from './surgicalGeometry'
+import { LabelRegistry, LabelRegistryContext, ProjectedLabel, ViewportLabelProjector } from './ViewportLabels'
 
 const normalViews: Record<Exclude<CameraPreset, 'surgeon-eye'>, { camera: RasPoint3D; target: RasPoint3D; up: RasPoint3D }> = {
   overview: { camera: [265, 300, 188], target: [0, -19, 3], up: [0, 0, 1] },
@@ -22,8 +23,9 @@ const normalViews: Record<Exclude<CameraPreset, 'surgeon-eye'>, { camera: RasPoi
 
 function normalPose(preset: Exclude<CameraPreset, 'surgeon-eye'>, reflected: boolean) {
   const view = normalViews[preset]
+  const mirrorCam = reflected && (preset === 'lateral' || preset === 'overview' || preset === 'posterior')
   return {
-    positionThree: world(reflectRas(view.camera, preset === 'lateral' && reflected)).toArray(),
+    positionThree: world(reflectRas(view.camera, mirrorCam)).toArray(),
     targetThree: world(view.target).toArray(),
     upThree: world(view.up).normalize().toArray(),
   }
@@ -69,7 +71,7 @@ function makeTrackball(camera: THREE.Camera, canvas: HTMLCanvasElement) {
 }
 
 function CameraRig({
-  preset, entry, lesion, upRas, reflected, ratio, cameraRevision, reducedMotion, performanceMode, specimenGroupRef, rollNonce, rollDeltaRef,
+  preset, entry, lesion, upRas, reflected, ratio, cameraRevision, reducedMotion, performanceMode, specimenGroupRef, rollNonce, rollDeltaRef, captureRef,
 }: {
   preset: CameraPreset
   entry: RasPoint3D
@@ -83,10 +85,14 @@ function CameraRig({
   specimenGroupRef: RefObject<THREE.Group | null>
   rollNonce: number
   rollDeltaRef: RefObject<number>
+  captureRef?: RefObject<(() => string | null) | null>
 }) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
-  const canvas = useThree((state) => state.gl.domElement)
+  const gl = useThree((state) => state.gl)
+  const scene = useThree((state) => state.scene)
+  const canvas = gl.domElement
   const size = useThree((state) => state.size)
+  const cameraFocusTarget = useAppStore((state) => state.cameraFocusTarget)
   const controls = useRef<TrackballControls | null>(null)
   const spot = useRef<THREE.SpotLight>(null)
   const spotTarget = useMemo(() => new THREE.Object3D(), [])
@@ -95,6 +101,8 @@ function CameraRig({
   const initialized = useRef(false)
   const previousRotation = useRef(new THREE.Quaternion())
   const appliedRoll = useRef(0)
+  const lastFocusNonce = useRef(0)
+  const focusGoal = useRef<CameraFrame | null>(null)
   const scratch = useMemo(() => ({
     rotation: new THREE.Quaternion(),
     orientation: new THREE.Quaternion(),
@@ -106,15 +114,23 @@ function CameraRig({
   const [x, y, z] = lesion.centerRas
   const [entryX, entryY, entryZ] = entry
   const [upX, upY, upZ] = upRas
-  const lateralReflected = preset === 'lateral' && reflected
   const ocularPose = useMemo(() => ocular
     ? computeSurgeonCameraPose([entryX, entryY, entryZ], [x, y, z], [upX, upY, upZ], ratio, lesion.radiusMm)
     : null, [ocular, entryX, entryY, entryZ, x, y, z, upX, upY, upZ, ratio, lesion.radiusMm])
   const destination = useMemo(() => {
-    const pose = ocularPose ?? normalPose(preset === 'surgeon-eye' ? 'overview' : preset, lateralReflected)
+    const pose = ocularPose ?? normalPose(preset === 'surgeon-eye' ? 'overview' : preset, reflected)
     return cameraFrame(new THREE.Vector3(...pose.positionThree), new THREE.Vector3(...pose.targetThree),
       new THREE.Vector3(...pose.upThree), ocular ? 33 : 39)
-  }, [preset, ocular, ocularPose, lateralReflected])
+  }, [preset, ocular, ocularPose, reflected])
+
+  useLayoutEffect(() => {
+    if (!captureRef) return
+    captureRef.current = () => {
+      gl.render(scene, camera)
+      return gl.domElement.toDataURL('image/png')
+    }
+    return () => { captureRef.current = null }
+  }, [captureRef, gl, scene, camera])
 
   useLayoutEffect(() => {
     controls.current = makeTrackball(camera, canvas)
@@ -242,30 +258,69 @@ function CameraRig({
     const inverse = scratch.deltaRotation.copy(rotation).invert()
     from.current = cameraFrame(camera.position.clone().applyQuaternion(inverse),
       controller.target.clone().applyQuaternion(inverse), camera.up.clone().applyQuaternion(inverse), camera.fov)
+    focusGoal.current = null
     elapsed.current = 0
     controller.enabled = false
   }, [camera, canvas, cameraRevision, destination, ocular, reducedMotion, scratch, specimenGroupRef])
+
+  useLayoutEffect(() => {
+    const controller = controls.current
+    if (!controller || !cameraFocusTarget || cameraFocusTarget.nonce === lastFocusNonce.current) return
+    lastFocusNonce.current = cameraFocusTarget.nonce
+    const targetLocal = world(cameraFocusTarget.ras)
+    const dir = targetLocal.clone().sub(new THREE.Vector3(0, 0, -0.18))
+    if (dir.lengthSq() < 1e-4) dir.set(0.3, 0.25, 1)
+    dir.normalize()
+    const standOff = (cameraFocusTarget.distanceMm ?? 195) * 0.01
+    const posLocal = targetLocal.clone().addScaledVector(dir, standOff)
+    const upLocal = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0)
+    const goal = cameraFrame(posLocal, targetLocal, upLocal, 37)
+    const rotation = scratch.rotation.identity()
+    if (specimenGroupRef.current) rotation.copy(specimenGroupRef.current.quaternion)
+
+    if (reducedMotion) {
+      const orientation = scratch.orientation.copy(goal.orientation).premultiply(rotation)
+      controller.target.copy(goal.target).applyQuaternion(rotation)
+      camera.position.copy(cameraBack).applyQuaternion(orientation).multiplyScalar(goal.distance).add(controller.target)
+      camera.up.copy(cameraUp).applyQuaternion(orientation)
+      camera.fov = goal.fov
+      camera.updateProjectionMatrix()
+      camera.lookAt(controller.target)
+      focusGoal.current = null
+      from.current = null
+      controller.enabled = true
+      return
+    }
+    const inverse = scratch.deltaRotation.copy(rotation).invert()
+    from.current = cameraFrame(camera.position.clone().applyQuaternion(inverse),
+      controller.target.clone().applyQuaternion(inverse), camera.up.clone().applyQuaternion(inverse), camera.fov)
+    focusGoal.current = goal
+    elapsed.current = 0
+    controller.enabled = false
+  }, [cameraFocusTarget, camera, reducedMotion, scratch, specimenGroupRef])
 
   useFrame((_, delta) => {
     const controller = controls.current
     if (!controller) return
     const rotation = scratch.rotation.identity()
-    if (ocular && specimenGroupRef.current) rotation.copy(specimenGroupRef.current.quaternion)
+    if ((ocular || focusGoal.current) && specimenGroupRef.current) rotation.copy(specimenGroupRef.current.quaternion)
     const start = from.current
+    const targetGoal = focusGoal.current ?? destination
     if (start) {
       elapsed.current += delta
       const fraction = Math.min(1, elapsed.current / 0.75)
       const t = easeInOutCubic(fraction)
-      const orientation = scratch.orientation.slerpQuaternions(start.orientation, destination.orientation, t).premultiply(rotation)
-      const distance = THREE.MathUtils.lerp(start.distance, destination.distance, t)
-      controller.target.lerpVectors(start.target, destination.target, t).applyQuaternion(rotation)
+      const orientation = scratch.orientation.slerpQuaternions(start.orientation, targetGoal.orientation, t).premultiply(rotation)
+      const distance = THREE.MathUtils.lerp(start.distance, targetGoal.distance, t)
+      controller.target.lerpVectors(start.target, targetGoal.target, t).applyQuaternion(rotation)
       camera.position.copy(cameraBack).applyQuaternion(orientation).multiplyScalar(distance).add(controller.target)
       camera.up.copy(cameraUp).applyQuaternion(orientation)
-      camera.fov = THREE.MathUtils.lerp(start.fov, destination.fov, t)
+      camera.fov = THREE.MathUtils.lerp(start.fov, targetGoal.fov, t)
       camera.updateProjectionMatrix()
       camera.lookAt(controller.target)
       if (fraction === 1) {
         from.current = null
+        focusGoal.current = null
         controller.enabled = true
       }
     } else if (ocular && !rotation.equals(previousRotation.current)) {
@@ -323,15 +378,15 @@ function OperatingTable() {
           <coneGeometry args={[0.028, 0.09, 12]} />
           <meshBasicMaterial color="#71767D" />
         </mesh>
-        <Html zIndexRange={[7, 6]} style={{ pointerEvents: 'none' }}>
+        <ProjectedLabel position={[0, 0, 0]} zIndex={6}>
           <span className="gravity-label">↓ 重力</span>
-        </Html>
+        </ProjectedLabel>
       </group>
     </>
   )
 }
 
-export function NeuroScene({ approach, compareApproach, lesion, entry, step, reflected, reducedMotion, cameraRevision, rollNonce, rollDeltaRef }: {
+export function NeuroScene({ approach, compareApproach, lesion, entry, step, reflected, reducedMotion, cameraRevision, rollNonce, rollDeltaRef, captureRef, labelRegistry }: {
   approach: SurgicalApproach
   compareApproach: SurgicalApproach | null
   lesion: CustomLesion
@@ -342,9 +397,11 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
   cameraRevision: number
   rollNonce: number
   rollDeltaRef: RefObject<number>
+  captureRef?: RefObject<(() => string | null) | null>
+  labelRegistry: LabelRegistry
 }) {
   const {
-    cameraPreset, depthRatio, showLandmarks, showIncision, craniotomyOpen,
+    cameraPreset, depthRatio, showLandmarks, showSulcalKeypoints, showIncision, craniotomyOpen,
     positioningMode, poseAdjust, showCorridor, showReachEnvelope, layerVisibility, performanceMode,
   } = useAppStore()
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
@@ -384,11 +441,12 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
   }, -2)
 
   return (
-    <>
+    <LabelRegistryContext.Provider value={labelRegistry}>
       <color attach="background" args={['#0E0F11']} />
+      <ViewportLabelProjector registry={labelRegistry} />
       <CameraRig preset={preset} entry={entry ?? approach.defaultEntryRas} lesion={lesion}
         upRas={reflectRas(approach.defaultCameraUpRas, reflected)} reflected={reflected}
-        ratio={depthRatio} {...{ cameraRevision, reducedMotion, performanceMode, specimenGroupRef, rollNonce, rollDeltaRef }} />
+        ratio={depthRatio} {...{ cameraRevision, reducedMotion, performanceMode, specimenGroupRef, rollNonce, rollDeltaRef, captureRef }} />
       {!performanceMode && (
         <Environment resolution={64} frames={1} environmentIntensity={ocular ? 0.14 : 0.32}>
           <Lightformer form="rect" intensity={2} color="#FFF4E6" position={[0, 4, 2]} rotation={[Math.PI / 2, 0, 0]} scale={[5, 3, 1]} />
@@ -398,17 +456,17 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
       )}
       {surgical && <OperatingTable />}
       <group ref={specimenGroupRef}>
-        <AtlasMeshes step={step} surgeon={ocular} reducedMotion={reducedMotion} performanceMode={performanceMode} worldToSpecimen={worldToSpecimen}
+        <AtlasMeshes step={step} reflected={reflected} surgeon={ocular} reducedMotion={reducedMotion} performanceMode={performanceMode} worldToSpecimen={worldToSpecimen}
           opening={entry && craniotomyOpen ? geometry.opening : null}
           drillingOpening={entry && craniotomyOpen ? geometry.drillingOpening : null} />
-        <LesionMesh lesion={lesion} />
+        <LesionMesh lesion={lesion} reflected={reflected} />
         {entry && (showReachEnvelope || compareApproach) && <ReachEnvelopeOverlay {...{ approach, compareApproach, reflected }} />}
         {entry && (
           <SurgicalOverlay {...{ approach, geometry, lesion, entry, reflected, depthRatio, showIncision, showCorridor }}
-            surgeon={ocular} open={craniotomyOpen} showLandmarks={showLandmarks}
-            showHairline={layerVisibility.skin && (showIncision || showLandmarks)} />
+            surgeon={ocular} open={craniotomyOpen} showLandmarks={showLandmarks} showSulcalKeypoints={showSulcalKeypoints}
+            showHairline={layerVisibility.skin && (showIncision || showLandmarks || showSulcalKeypoints)} />
         )}
       </group>
-    </>
+    </LabelRegistryContext.Provider>
   )
 }

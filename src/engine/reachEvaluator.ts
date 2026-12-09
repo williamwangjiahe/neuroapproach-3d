@@ -13,6 +13,19 @@ const sphereSamples = Array.from({ length: sampleCount }, (_, index): RasPoint3D
   return [radius * transverse * Math.cos(azimuth), radius * transverse * Math.sin(azimuth), radius * z]
 })
 
+const boundaryProbes: RasPoint3D[] = (() => {
+  const probes: RasPoint3D[] = []
+  for (const x of [-1, 0, 1]) {
+    for (const y of [-1, 0, 1]) {
+      for (const z of [-1, 0, 1]) {
+        const len = Math.hypot(x, y, z)
+        if (len > 0) probes.push([x / len, y / len, z / len])
+      }
+    }
+  }
+  return probes
+})()
+
 function ellipsoidTest({ centerRas, radiiRasMm, rotationDeg = [0, 0, 0] }: ReachRegionPrimitive) {
   const angles = rotationDeg.map((degrees) => degrees * Math.PI / 180)
   const [cx, cy, cz] = angles.map(Math.cos)
@@ -66,11 +79,32 @@ export function evaluateApproachCoverage(approach: SurgicalApproach, lesion: Les
     }
   }
 
+  const boundaryCoreMisses = directionLabels.map(() => 0)
+  const boundaryTotalMisses = directionLabels.map(() => 0)
+  if (radius > 0) {
+    for (const [r, a, s] of boundaryProbes) {
+      const point: RasPoint3D = [side * center[0] + r * radius, center[1] + a * radius, center[2] + s * radius]
+      const inCore = core.some((contains) => contains(point))
+      const inTotal = inCore || extended.some((contains) => contains(point))
+      if (!inCore) {
+        const offsets = [side * r, a, s]
+        const axis = offsets.reduce((best, value, index) => Math.abs(value) > Math.abs(offsets[best]) ? index : best, 0)
+        boundaryCoreMisses[2 * axis + Number(offsets[axis] > 0)]++
+        if (!inTotal) {
+          boundaryTotalMisses[2 * axis + Number(offsets[axis] > 0)]++
+          misses[2 * axis + Number(offsets[axis] > 0)]++
+        }
+      }
+    }
+  }
+
+  const hasBoundaryCoreMiss = boundaryCoreMisses.some((count) => count > 0)
+  const hasBoundaryTotalMiss = boundaryTotalMisses.some((count) => count > 0)
   const toPercent = (count: number) => Math.round(count * 1000 / samples.length) / 10
-  const coreCoveragePct = toPercent(coreCount)
-  const totalCoveragePct = toPercent(totalCount)
-  const status = coreCount === samples.length ? 'full'
-    : totalCount === samples.length ? 'extended'
+  const coreCoveragePct = coreCount === samples.length && hasBoundaryCoreMiss ? 99.6 : toPercent(coreCount)
+  const totalCoveragePct = totalCount === samples.length && hasBoundaryTotalMiss ? 99.6 : toPercent(totalCount)
+  const status = coreCount === samples.length && !hasBoundaryCoreMiss ? 'full'
+    : totalCount === samples.length && !hasBoundaryTotalMiss ? 'extended'
       : totalCount > 0 ? 'partial' : 'uncovered'
   const uncoveredDirections = directionLabels.filter((_, index) => misses[index] > 0)
   const directions = uncoveredDirections.length ? `。未覆盖方向：${uncoveredDirections.join('、')}` : ''

@@ -6,9 +6,11 @@ import { useAppStore } from '../../store/useAppStore'
 import type { AnatomyStructureMeta, CorridorStep } from '../../types/neuro'
 import type { BoneOpening } from './surgicalGeometry'
 import { useAtlasLoadState } from './atlasLoader'
+import { applyOrganicSulcalShading } from './meshShading'
 
 const layerDefaults = new Map(ANATOMY_LAYERS.map(({ id, defaultOpacity }) => [id, defaultOpacity]))
 const focusColor = new THREE.Color('#F5F1E8')
+const selectedFocusColor = new THREE.Color('#C9A46A')
 const riskColor = new THREE.Color('#F08A3C')
 const hoverColor = new THREE.Color('#C9A46A')
 
@@ -141,12 +143,15 @@ function RiskPulse({ materials }: { materials: ReadonlyMap<boolean, AtlasMateria
   return null
 }
 
-function AtlasStructure({ meta, model, focused, risk, attenuated, surgeon, reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen }: {
+function AtlasStructure({ meta, model, focused, risk, attenuated, isolatedTarget, anyIsolated, isolationLevel, surgeon, reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen }: {
   meta: AnatomyStructureMeta
   model: THREE.Object3D
   focused: boolean
   risk: boolean
   attenuated: boolean
+  isolatedTarget: boolean
+  anyIsolated: boolean
+  isolationLevel: number
   surgeon: boolean
   reducedMotion: boolean
   performanceMode: boolean
@@ -159,38 +164,48 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, surgeon, reduc
   const opacity = useAppStore((state) => state.layerOpacity[layer])
   const hovered = useAppStore((state) => state.hoveredStructureId === id)
   const setHovered = useAppStore((state) => state.setHoveredStructureId)
+  const setFocused = useAppStore((state) => state.setFocusedStructureId)
   const { params, order } = useMemo(() => style(meta), [meta])
 
   const parts = useMemo(() => {
     const meshes: THREE.Mesh[] = []
     model.updateMatrixWorld(true)
     model.traverse((node) => {
-      if (node instanceof THREE.Mesh) meshes.push(node)
+      if (node instanceof THREE.Mesh) {
+        if (!performanceMode) {
+          applyOrganicSulcalShading(node.geometry, id, meta.defaultColor)
+        }
+        meshes.push(node)
+      }
     })
     return meshes
-  }, [model])
+  }, [model, id, meta.defaultColor, performanceMode])
 
   let ocularAttenuation = 1
   if (surgeon && layer === 'skin') ocularAttenuation = 0.15
-  else if (surgeon && !focused && !risk) {
+  else if (surgeon && !focused && !risk && !isolatedTarget) {
     ocularAttenuation = layer === 'skull' || layer === 'dura' || layer === 'cortex' ? 0.36 : 0.82
   }
-  const alpha = getOpacity(opacity, layerDefaults.get(layer)!, meta.defaultOpacity)
-    * (attenuated && !hovered ? 0.83 : 1) * ocularAttenuation
+  const baseAlpha = getOpacity(opacity, layerDefaults.get(layer)!, meta.defaultOpacity)
+    * (attenuated && !hovered && !anyIsolated ? 0.83 : 1) * ocularAttenuation
+  const ghostAttenuation = anyIsolated
+    ? (isolatedTarget ? 1 : THREE.MathUtils.lerp(0.26, 0.04, isolationLevel))
+    : 1
+  const alpha = isolatedTarget ? 1 : baseAlpha * ghostAttenuation
   const transparent = alpha < 1
-  const depthWrite = params.depthWrite !== false && (alpha >= 0.88 || id === 'ventricles')
-  const drawn = visible && alpha > 0
+  const depthWrite = params.depthWrite !== false && (alpha >= 0.88 || id === 'ventricles' || isolatedTarget)
+  const drawn = visible && alpha > 0.015
   const structuralOuter = layer === 'skull' || layer === 'skin' || layer === 'dura' || layer === 'cervical_spine'
-  const pulsing = risk && !hovered && !reducedMotion && !performanceMode
+  const pulsing = risk && !hovered && !reducedMotion && !performanceMode && !anyIsolated
   const compileCutaway = useBoneCutaway(layer === 'skull', opening, drillingOpening, worldToSpecimen)
 
   const materials = useMemo(() => {
     const byVertexColors = new Map<boolean, AtlasMaterial>()
     const { roughness, metalness, ...styleParams } = params
     for (const part of parts) {
-      const vertexColors = part.geometry.hasAttribute('color')
+      const vertexColors = !performanceMode && part.geometry.hasAttribute('color')
       if (byVertexColors.has(vertexColors)) continue
-      const common = { color: meta.defaultColor, ...styleParams, vertexColors, opacity: alpha, transparent, depthWrite }
+      const common = { color: vertexColors ? '#FFFFFF' : meta.defaultColor, ...styleParams, vertexColors, opacity: alpha, transparent, depthWrite }
       const material = performanceMode
         ? new THREE.MeshLambertMaterial(common)
         : new THREE.MeshStandardMaterial({ ...common, roughness, metalness })
@@ -206,14 +221,16 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, surgeon, reduc
   }, [materials])
 
   useEffect(() => {
-    const color = hovered ? hoverColor : risk ? riskColor : (focused && !structuralOuter) ? focusColor : null
-    const intensity = hovered ? 0.14 : risk ? 0.7 : 0.18
+    const color = isolatedTarget
+      ? selectedFocusColor
+      : hovered ? hoverColor : risk ? riskColor : (focused && !structuralOuter) ? focusColor : null
+    const intensity = isolatedTarget ? 0.24 : hovered ? 0.14 : risk ? 0.7 : 0.18
     for (const material of materials.values()) {
       if (color) material.emissive.copy(color)
       else material.emissive.set(0)
       material.emissiveIntensity = intensity
     }
-  }, [materials, hovered, risk, focused, structuralOuter, pulsing])
+  }, [materials, hovered, risk, focused, isolatedTarget, structuralOuter, pulsing])
 
   useLayoutEffect(() => {
     for (const material of materials.values()) {
@@ -237,19 +254,36 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, surgeon, reduc
       onPointerOut={() => {
         if (useAppStore.getState().hoveredStructureId === id) setHovered(null)
       }}
+      onClick={(event) => {
+        event.stopPropagation()
+        if (event.delta > 4) return
+        const current = useAppStore.getState().focusedStructureId
+        setFocused(current === id ? null : id)
+      }}
     >
       {pulsing && <RiskPulse materials={materials} />}
-      {parts.map((part) => (
-        <mesh key={part.uuid} name={id} geometry={part.geometry} material={materials.get(part.geometry.hasAttribute('color'))}
-          userData={{ pickThrough: order > 0 && alpha < 0.7 }}
-          matrix={part.matrixWorld} matrixAutoUpdate={false} dispose={null} renderOrder={order} />
-      ))}
+      {parts.map((part) => {
+        const useVertex = !performanceMode && part.geometry.hasAttribute('color')
+        return (
+          <mesh key={part.uuid} name={id} geometry={part.geometry} material={materials.get(useVertex)}
+            userData={{ pickThrough: order > 0 && alpha < 0.7 }}
+            matrix={part.matrixWorld} matrixAutoUpdate={false} dispose={null} renderOrder={isolatedTarget ? 0 : order} />
+        )
+      })}
     </group>
   )
 }
 
-export function AtlasMeshes({ step, surgeon, reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen }: {
+function mirrorCatalogId(id: string, reflected: boolean) {
+  if (!reflected) return id
+  if (id.endsWith('_right')) return id.slice(0, -6) + '_left'
+  if (id.endsWith('_left')) return id.slice(0, -5) + '_right'
+  return id
+}
+
+export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen }: {
   step: CorridorStep | undefined
+  reflected: boolean
   surgeon: boolean
   reducedMotion: boolean
   performanceMode: boolean
@@ -258,15 +292,19 @@ export function AtlasMeshes({ step, surgeon, reducedMotion, performanceMode, ope
   worldToSpecimen: THREE.Matrix4
 }) {
   const { models } = useAtlasLoadState(true)
-  const focus = useMemo(() => new Set(step?.visibleStructures), [step])
-  const risks = useMemo(() => new Set(step?.structuresAtRisk), [step])
+  const focusedStructureId = useAppStore((state) => state.focusedStructureId)
+  const isolationLevel = useAppStore((state) => state.isolationLevel)
+  const focus = useMemo(() => new Set((step?.visibleStructures ?? []).map((id) => mirrorCatalogId(id, reflected))), [step, reflected])
+  const risks = useMemo(() => new Set((step?.structuresAtRisk ?? []).map((id) => mirrorCatalogId(id, reflected))), [step, reflected])
   const hasFocus = focus.size > 0 || risks.size > 0
+  const anyIsolated = focusedStructureId !== null && models.has(focusedStructureId)
   return (
     <group>
       {ANATOMY_CATALOG.map((meta) => {
         const model = models.get(meta.id)
         return model && <AtlasStructure key={meta.id} meta={meta} model={model} surgeon={surgeon}
           focused={focus.has(meta.id)} risk={risks.has(meta.id)} attenuated={hasFocus && !focus.has(meta.id) && !risks.has(meta.id)}
+          isolatedTarget={focusedStructureId === meta.id} anyIsolated={anyIsolated} isolationLevel={isolationLevel}
           {...{ reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen }} />
       })}
     </group>

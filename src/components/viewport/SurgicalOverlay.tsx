@@ -1,11 +1,14 @@
-import { Html, Line } from '@react-three/drei'
-import { useEffect, useMemo } from 'react'
+import { Line } from '@react-three/drei'
+import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import { CRANIOMETRIC_LANDMARKS, HAIRLINE_CONTOUR_RAS } from '../../data/anatomyCatalog'
+import { RIBAS_SULCAL_KEYPOINTS } from '../../data/sulcalKeypoints'
+import { useAppStore } from '../../store/useAppStore'
 import type { CustomLesion, RasPoint3D, ReachRegionPrimitive, SurgicalApproach } from '../../types/neuro'
 import { reflectRas } from '../labData'
 import { Term } from '../Term'
-import { getReachRegionMatrix, type getSurgicalGeometry, world } from './surgicalGeometry'
+import { getCorridorWaypointsRas, getReachRegionMatrix, type getSurgicalGeometry, world } from './surgicalGeometry'
+import { ProjectedLabel } from './ViewportLabels'
 
 const brass = '#C9A46A'
 const terracotta = '#C96D43'
@@ -81,30 +84,78 @@ function DrillingZone({ geometry, open, showLandmarks }: {
           lineWidth={1.25} transparent opacity={0.75} depthWrite={false} renderOrder={order} />
       )}
       {showLandmarks && drillingLabel && (
-        <Html position={drillingOpening.origin} zIndexRange={[8, 7]} style={{ pointerEvents: 'none' }}>
+        <ProjectedLabel position={drillingOpening.origin} zIndex={7}>
           <span className="landmark-label"><Term text={drillingLabel} /></span>
-        </Html>
+        </ProjectedLabel>
       )}
     </>
   )
 }
 
-function SurgicalSurface({ geometry, approach, reflected, showIncision, open, showLandmarks }: {
+function KawaseTriangleZone({ open, reflected, showLandmarks }: {
+  open: boolean
+  reflected: boolean
+  showLandmarks: boolean
+}) {
+  // Deep middle-fossa anterior petrosectomy triangle (GSPN/V3 anterolaterally, arcuate eminence/cochlea posterolaterally, petrous ridge/SPS medially)
+  const pts = useMemo(() => ([
+    [37, -15, -34],
+    [23, -18, -32],
+    [27, -27, -36],
+    [39, -24, -36],
+  ] as RasPoint3D[]).map((p) => world(reflectRas(p, reflected))), [reflected])
+  const outline = useMemo(() => [...pts, pts[0]], [pts])
+  const positions = useMemo(() => new Float32Array([
+    ...pts[0].toArray(), ...pts[1].toArray(), ...pts[2].toArray(),
+    ...pts[0].toArray(), ...pts[2].toArray(), ...pts[3].toArray(),
+  ]), [pts])
+  const center = useMemo(() => pts.reduce((acc, p) => acc.add(p), new THREE.Vector3()).divideScalar(pts.length), [pts])
+
+  return (
+    <>
+      {open ? (
+        <>
+          <Tube points={outline} radius={0.007} color={terracotta} closed />
+          <mesh renderOrder={order}>
+            <bufferGeometry>
+              <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+            </bufferGeometry>
+            <meshBasicMaterial color={terracotta} opacity={0.34} transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
+          </mesh>
+        </>
+      ) : (
+        <Line points={outline} color={terracotta} dashed dashSize={0.018} gapSize={0.012} lineWidth={1.2} transparent opacity={0.8} depthWrite={false} renderOrder={order} />
+      )}
+      {showLandmarks && (
+        <ProjectedLabel position={center.clone().add(new THREE.Vector3(0, 0.025, 0))} zIndex={7}>
+          <span className="landmark-label">Kawase 前岩骨磨除三角</span>
+        </ProjectedLabel>
+      )}
+    </>
+  )
+}
+
+function SurgicalSurface({ geometry, approach, reflected, showIncision, open, showLandmarks, showSulcalKeypoints }: {
   geometry: ReturnType<typeof getSurgicalGeometry>
   approach: SurgicalApproach
   reflected: boolean
   showIncision: boolean
   open: boolean
   showLandmarks: boolean
+  showSulcalKeypoints: boolean
 }) {
   const { flap, incision, secondaryIncision, burrHoles, opening } = geometry
   const dashed = useMemo(() => flap.length > 2 ? [...flap, flap[0]] : [], [flap])
   const landmarkIds = approach.craniotomy.landmarkIds
   const landmarks = CRANIOMETRIC_LANDMARKS.filter(({ id }) => landmarkIds.includes(id))
   const drillQuaternion = opening ? new THREE.Quaternion().setFromUnitVectors(forward, opening.normal) : undefined
+  const selectedLandmarkId = useAppStore((state) => state.selectedLandmarkId)
+  const setSelectedLandmarkId = useAppStore((state) => state.setSelectedLandmarkId)
+  const focusCameraOn = useAppStore((state) => state.focusCameraOn)
+  const [hoveredPinId, setHoveredPinId] = useState<string | null>(null)
 
   return (
-    <group>
+    <group key={approach.id}>
       {showIncision && (
         <>
           <IncisionLimb points={incision} />
@@ -115,6 +166,7 @@ function SurgicalSurface({ geometry, approach, reflected, showIncision, open, sh
         ? <Tube points={flap} radius={0.014} color="#B9A57E" closed />
         : <Line points={dashed} color={brass} dashed dashSize={0.025} gapSize={0.018} lineWidth={1.4} renderOrder={order} />)}
       <DrillingZone {...{ geometry, open, showLandmarks }} />
+      {approach.id === 'subtemporal-kawase' && <KawaseTriangleZone {...{ open, reflected, showLandmarks }} />}
       {open && burrHoles.map((point, index) => (
         <group position={point} quaternion={drillQuaternion} key={index}>
           <mesh geometry={burrHoleDisc} renderOrder={order}>
@@ -125,16 +177,68 @@ function SurgicalSurface({ geometry, approach, reflected, showIncision, open, sh
           </mesh>
         </group>
       ))}
-      {showLandmarks && landmarks.map((landmark) => (
-        <group key={landmark.id} position={world(reflectRas([...landmark.ras], reflected))}>
-          <mesh geometry={landmarkMarker} renderOrder={order}>
-            <meshBasicMaterial color={brass} depthTest={false} depthWrite={false} transparent />
-          </mesh>
-          <Html position={[0, 0.026, 0]} zIndexRange={[8, 7]} style={{ pointerEvents: 'none' }}>
-            <span className="landmark-label"><Term text={landmark.name} /></span>
-          </Html>
-        </group>
-      ))}
+      {showLandmarks && landmarks.map((landmark, index) => {
+        const ras = reflectRas([...landmark.ras], reflected)
+        const active = selectedLandmarkId === landmark.id || hoveredPinId === landmark.id
+        return (
+          <group key={approach.id + '-' + landmark.id} position={world(ras)}>
+            <mesh geometry={landmarkMarker} renderOrder={order}>
+              <meshBasicMaterial color={active ? '#F5F1E8' : brass} depthTest={false} depthWrite={false} transparent />
+            </mesh>
+            <ProjectedLabel position={[0, 0.018, 0]} pointerEvents zIndex={8}>
+              <div className="pin-anchor">
+                <button
+                  type="button"
+                  className={'pin-badge' + (active ? ' is-active' : '')}
+                  aria-label={landmark.name.zh}
+                  onMouseEnter={() => setHoveredPinId(landmark.id)}
+                  onMouseLeave={() => setHoveredPinId(null)}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    const next = selectedLandmarkId === landmark.id ? null : landmark.id
+                    setSelectedLandmarkId(next)
+                    if (next) focusCameraOn(ras, 155)
+                  }}
+                >
+                  {index + 1}
+                </button>
+                <span className="landmark-label pin-popover" hidden={!active}><Term text={landmark.name} /></span>
+              </div>
+            </ProjectedLabel>
+          </group>
+        )
+      })}
+      {showSulcalKeypoints && RIBAS_SULCAL_KEYPOINTS.map((kp) => {
+        const ras = reflectRas([...kp.ras], reflected)
+        const active = selectedLandmarkId === kp.id || hoveredPinId === kp.id
+        return (
+          <group key={'sulcal-' + kp.id} position={world(ras)}>
+            <mesh geometry={landmarkMarker} renderOrder={order}>
+              <meshBasicMaterial color={corridorColor} depthTest={false} depthWrite={false} transparent />
+            </mesh>
+            <ProjectedLabel position={[0, 0.018, 0]} pointerEvents zIndex={8}>
+              <div className="pin-anchor">
+                <button
+                  type="button"
+                  className={'pin-badge sulcal-pin' + (active ? ' is-active' : '')}
+                  aria-label={kp.name.zh}
+                  onMouseEnter={() => setHoveredPinId(kp.id)}
+                  onMouseLeave={() => setHoveredPinId(null)}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    const next = selectedLandmarkId === kp.id ? null : kp.id
+                    setSelectedLandmarkId(next)
+                    if (next) focusCameraOn(ras, 150)
+                  }}
+                >
+                  {kp.code}
+                </button>
+                <span className="landmark-label pin-popover" hidden={!active}><Term text={kp.name} /></span>
+              </div>
+            </ProjectedLabel>
+          </group>
+        )
+      })}
     </group>
   )
 }
@@ -205,11 +309,19 @@ export function ReachEnvelopeOverlay({ approach, compareApproach, reflected }: {
   )
 }
 
-export function LesionMesh({ lesion }: { lesion: CustomLesion }) {
+export function LesionMesh({ lesion, reflected = false }: { lesion: CustomLesion; reflected?: boolean }) {
   const position = world(lesion.centerRas)
   const radius = lesion.radiusMm * 0.01
-  const outward = position.clone().sub(new THREE.Vector3(0, 0, -0.18)).normalize()
-  const orientation = new THREE.Quaternion().setFromUnitVectors(forward, outward.lengthSq() ? outward : forward)
+  const domeAxis = useMemo(() => {
+    if (lesion.domeDirectionRas) {
+      const mirrored = reflectRas(lesion.domeDirectionRas, reflected)
+      const vec = world(mirrored)
+      if (vec.lengthSq() > 1e-6) return vec.normalize()
+    }
+    const outward = position.clone().sub(new THREE.Vector3(0, 0, -0.18))
+    return outward.lengthSq() ? outward.normalize() : forward.clone()
+  }, [lesion.domeDirectionRas, position, reflected])
+  const orientation = new THREE.Quaternion().setFromUnitVectors(forward, domeAxis)
   const distorted = useMemo(() => {
     if (lesion.category !== 'trauma' && lesion.category !== 'hemorrhage') return undefined
     const geometry = new THREE.SphereGeometry(1, 36, 24)
@@ -297,35 +409,63 @@ export function LesionMesh({ lesion }: { lesion: CustomLesion }) {
   )
 }
 
-function Corridor({ start, target, ratio, lesionRadius, surgeon }: {
+function Corridor({ approach, start, target, ratio, lesionRadius, surgeon, reflected }: {
+  approach: SurgicalApproach
   start: RasPoint3D
   target: RasPoint3D
   ratio: number
   lesionRadius: number
   surgeon: boolean
+  reflected: boolean
 }) {
-  const from = world(start)
-  const to = world(target)
-  const axis = to.clone().sub(from)
-  const length = axis.length()
-  if (length < 0.001) return null
-  const direction = axis.normalize()
-  const midpoint = from.clone().lerp(to, 0.5)
-  const depthPosition = from.clone().lerp(to, ratio)
+  const waypointsRas = useMemo(
+    () => getCorridorWaypointsRas(approach, start, target, reflected),
+    [approach, start, target, reflected],
+  )
+  const waypoints = useMemo(() => waypointsRas.map((pt) => world(pt)), [waypointsRas])
+  const isCurved = waypoints.length > 2
+  const curve = useMemo(
+    () => isCurved ? new THREE.CatmullRomCurve3(waypoints, false, 'centripetal') : null,
+    [isCurved, waypoints],
+  )
+  const from = waypoints[0]
+  const to = waypoints[waypoints.length - 1]
+  const totalLength = useMemo(() => {
+    if (curve) return curve.getLength()
+    return to.distanceTo(from)
+  }, [curve, from, to])
+  if (totalLength < 0.001) return null
+
   const endRadius = THREE.MathUtils.clamp(lesionRadius * 0.008, 0.055, 0.14)
   const startRadius = endRadius + 0.105
   const depthRadius = THREE.MathUtils.lerp(startRadius, endRadius, ratio)
-  const cylinderRotation = new THREE.Quaternion().setFromUnitVectors(up, direction)
-  const ringRotation = new THREE.Quaternion().setFromUnitVectors(forward, direction)
+
+  const depthPosition = curve ? curve.getPointAt(ratio) : from.clone().lerp(to, ratio)
+  const depthTangent = curve ? curve.getTangentAt(ratio).normalize() : to.clone().sub(from).normalize()
+  const startTangent = curve ? curve.getTangentAt(0).normalize() : depthTangent
+  const endTangent = curve ? curve.getTangentAt(1).normalize() : depthTangent
+
+  const midpoint = from.clone().lerp(to, 0.5)
+  const cylinderRotation = new THREE.Quaternion().setFromUnitVectors(up, depthTangent)
+  const ringRotation = new THREE.Quaternion().setFromUnitVectors(forward, depthTangent)
+  const startRingRotation = new THREE.Quaternion().setFromUnitVectors(forward, startTangent)
+  const endRingRotation = new THREE.Quaternion().setFromUnitVectors(forward, endTangent)
 
   return (
-    <>
-      <mesh position={midpoint} quaternion={cylinderRotation} renderOrder={order}>
-        <cylinderGeometry args={[endRadius, startRadius, length, 48, 1, true]} />
-        <meshBasicMaterial color={corridorColor} transparent opacity={0.12} depthWrite={false} side={THREE.DoubleSide} />
-      </mesh>
-      {[{ point: from, radius: startRadius }, { point: to, radius: endRadius }].map(({ point, radius }, index) => (
-        <mesh position={point} quaternion={ringRotation} renderOrder={order} key={index}>
+    <group key={approach.id + (isCurved ? '-curved' : '-straight')}>
+      {isCurved && curve ? (
+        <mesh renderOrder={order}>
+          <tubeGeometry args={[curve, 48, 0.055, 14, false]} />
+          <meshBasicMaterial color={corridorColor} transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} />
+        </mesh>
+      ) : (
+        <mesh position={midpoint} quaternion={cylinderRotation} renderOrder={order}>
+          <cylinderGeometry args={[endRadius, startRadius, totalLength, 48, 1, true]} />
+          <meshBasicMaterial color={corridorColor} transparent opacity={0.12} depthWrite={false} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+      {[{ point: from, radius: startRadius, rot: startRingRotation }, { point: to, radius: endRadius, rot: endRingRotation }].map(({ point, radius, rot }, index) => (
+        <mesh position={point} quaternion={rot} renderOrder={order} key={index}>
           <torusGeometry args={[radius, 0.004, 8, 48]} />
           <meshBasicMaterial color={corridorColor} transparent opacity={0.5} depthWrite={false} />
         </mesh>
@@ -335,17 +475,16 @@ function Corridor({ start, target, ratio, lesionRadius, surgeon }: {
         <meshBasicMaterial color={corridorColor} transparent opacity={surgeon ? 0.32 : 0.92} depthWrite={false} />
       </mesh>
       {!surgeon && (
-        <Html position={depthPosition.clone().add(new THREE.Vector3(0, depthRadius + 0.025, 0))}
-          zIndexRange={[9, 8]} style={{ pointerEvents: 'none' }}>
-          <span className="landmark-label depth-label">D {Math.round(length * ratio * 100)} mm</span>
-        </Html>
+        <ProjectedLabel position={depthPosition.clone().add(new THREE.Vector3(0, depthRadius + 0.025, 0))} zIndex={9}>
+          <span className="landmark-label depth-label">D {Math.round(totalLength * ratio * 100)} mm</span>
+        </ProjectedLabel>
       )}
-    </>
+    </group>
   )
 }
 
 export function SurgicalOverlay({
-  approach, geometry, lesion, entry, reflected, depthRatio, showIncision, showCorridor, surgeon, open, showLandmarks, showHairline,
+  approach, geometry, lesion, entry, reflected, depthRatio, showIncision, showCorridor, surgeon, open, showLandmarks, showSulcalKeypoints, showHairline,
 }: {
   approach: SurgicalApproach
   geometry: ReturnType<typeof getSurgicalGeometry>
@@ -358,6 +497,7 @@ export function SurgicalOverlay({
   surgeon: boolean
   open: boolean
   showLandmarks: boolean
+  showSulcalKeypoints: boolean
   showHairline: boolean
 }) {
   const hairlinePoints = useMemo(() => {
@@ -372,8 +512,8 @@ export function SurgicalOverlay({
         <Line points={hairlinePoints} color="#9E8B78" dashed dashSize={0.032} gapSize={0.022}
           lineWidth={1.2} transparent opacity={0.72} depthWrite={false} renderOrder={9} />
       )}
-      <SurgicalSurface {...{ approach, geometry, reflected, showIncision, open, showLandmarks }} />
-      {showCorridor && <Corridor start={entry} target={lesion.centerRas} ratio={depthRatio} lesionRadius={lesion.radiusMm} surgeon={surgeon} />}
+      <SurgicalSurface {...{ approach, geometry, reflected, showIncision, open, showLandmarks, showSulcalKeypoints }} />
+      {showCorridor && <Corridor approach={approach} start={entry} target={lesion.centerRas} ratio={depthRatio} lesionRadius={lesion.radiusMm} surgeon={surgeon} reflected={reflected} />}
     </group>
   )
 }

@@ -63,12 +63,12 @@ describe('specimen positioning', () => {
     expectPoint(rotatePointByQuaternion(rasToThree(direction), quat), [0, 1, 0])
   })
 
-  it('keeps the vertex toward world -Z when supine, and tilts the semi-sitting head nearly upright', () => {
+  it('keeps the vertex toward world -Z when supine, and flexes the semi-sitting head forward so the tentorium nears horizontal', () => {
     const supine = computeSpecimenQuaternion('surgical', { ...neutralPose, baseEulerDeg: [-90, 0, 0] }, zeroAdjust)
     expectPoint(rotatePointByQuaternion([0, 1, 0], supine), [0, 0, -1])
     const { surgicalPose } = SURGICAL_APPROACHES.find(({ id }) => id === 'supracerebellar-infratentorial')!
     const sitting = computeSpecimenQuaternion('surgical', surgicalPose, zeroAdjust)
-    expectPoint(rotatePointByQuaternion([0, 1, 0], sitting), [0, Math.cos(Math.PI / 36), -Math.sin(Math.PI / 36)])
+    expectPoint(rotatePointByQuaternion([0, 1, 0], sitting), [0, Math.cos(Math.PI / 12), Math.sin(Math.PI / 12)])
   })
 
   it('applies adjustments in anatomical space before the table rotation', () => {

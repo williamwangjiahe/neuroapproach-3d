@@ -32,13 +32,63 @@ export function getBoneOpening(flap: Vector3[]): BoneOpening | null {
   return { origin, axisU, axisV, normal, vertices }
 }
 
+export function getActiveEntryRas(
+  approach: SurgicalApproach,
+  selectedIncisionVariantId: string | null = null,
+  reflected = false,
+): RasPoint3D {
+  if (approach.id === 'endoscopic-endonasal') {
+    // True nostril entry corridor point in MNI152 RAS+.
+    return reflectRas([0, 128, -90], reflected)
+  }
+  const variant = getIncisionVariant(approach, selectedIncisionVariantId)
+  const override = variant?.craniotomyOverride
+  if (override && override.boneFlapRas.length >= 3) {
+    const centroid = override.boneFlapRas.reduce<RasPoint3D>(
+      (acc, pt) => [acc[0] + pt[0], acc[1] + pt[1], acc[2] + pt[2]],
+      [0, 0, 0],
+    )
+    const n = override.boneFlapRas.length
+    return reflectRas([centroid[0] / n, centroid[1] / n, centroid[2] / n], reflected)
+  }
+  return reflectRas(approach.defaultEntryRas, reflected)
+}
+
+export function getCorridorWaypointsRas(
+  approach: SurgicalApproach,
+  entryRas: RasPoint3D,
+  targetRas: RasPoint3D,
+  reflected = false,
+): RasPoint3D[] {
+  if (approach.id === 'supracerebellar-infratentorial') {
+    // Route along the supracerebellar-infratentorial plane above cerebellar vermis/hemisphere.
+    const xOffset = Math.abs(entryRas[0]) > 8 ? (entryRas[0] > 0 ? 18 : -18) : 0
+    return [
+      entryRas,
+      [xOffset, -88, -12],
+      [xOffset * 0.45, -58, 2],
+      targetRas,
+    ]
+  }
+  if (approach.id === 'endoscopic-endonasal') {
+    return [
+      entryRas,
+      reflectRas([0, 56, -48], reflected),
+      targetRas,
+    ]
+  }
+  return [entryRas, targetRas]
+}
+
 export function getSurgicalGeometry(approach: SurgicalApproach, reflected: boolean, selectedIncisionVariantId: string | null = null) {
+  const entry = getActiveEntryRas(approach, selectedIncisionVariantId, reflected)
   const mirrored = (point: RasPoint3D) => world(reflectRas(point, reflected))
   const variant = getIncisionVariant(approach, selectedIncisionVariantId)
   const craniotomy = variant?.craniotomyOverride ?? approach.craniotomy
   const flap = craniotomy.boneFlapRas.map(mirrored)
   const drillingZone = craniotomy.boneDrillingRas?.map(mirrored) ?? []
   return {
+    entry,
     incision: (variant?.pointsRas ?? approach.incision.pointsRas).map(mirrored),
     secondaryIncision: variant?.secondaryPointsRas?.map(mirrored) ?? [],
     flap,

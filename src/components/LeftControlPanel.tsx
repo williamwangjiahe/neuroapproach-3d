@@ -1,6 +1,6 @@
-import { BadgeCheck, Layers3, ListFilter, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
+import { BadgeCheck, Crosshair, Layers3, ListFilter, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
 import { useState } from 'react'
-import { ANATOMY_LAYERS } from '../data/anatomyCatalog'
+import { ANATOMY_CATALOG, ANATOMY_LAYERS } from '../data/anatomyCatalog'
 import { LESION_SCENARIOS } from '../data/scenarios'
 import { useAppStore } from '../store/useAppStore'
 import type { AnatomyLayerId, LesionCategory, SpatialEvaluationResult } from '../types/neuro'
@@ -22,11 +22,41 @@ const presets: { label: string; layers?: AnatomyLayerId[]; opacities?: Record<An
 ]
 
 function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) => void }) {
-  const { layerVisibility, layerOpacity, setLayerVisibility, setLayerOpacity } = useAppStore()
+  const {
+    layerVisibility, layerOpacity, setLayerVisibility, setLayerOpacity,
+    focusedStructureId, setFocusedStructureId, focusCameraOn, showBilingual,
+  } = useAppStore()
   return (
     <details className="layers" open={open} onToggle={(event) => onToggle(event.currentTarget.open)}>
-      <summary><Layers3 size={15} />图谱图层</summary>
+      <summary><Layers3 size={15} />图谱图层与结构检索</summary>
       <div className="layer-settings">
+        <label className="structure-finder">
+          <span>定位解剖结构</span>
+          <select
+            aria-label="定位解剖结构"
+            value={focusedStructureId ?? ''}
+            onChange={(event) => {
+              const id = event.target.value || null
+              setFocusedStructureId(id)
+              if (id) {
+                const target = ANATOMY_CATALOG.find((item) => item.id === id)
+                if (target) focusCameraOn(target.centroidRas, 185)
+              }
+            }}
+          >
+            <option value="">{showBilingual ? '全部显示 · All structures' : '全部显示'}</option>
+            {ANATOMY_CATALOG.map((item) => (
+              <option key={item.id} value={item.id}>
+                {showBilingual ? `${item.name.zh} · ${item.name.en}` : item.name.zh}
+              </option>
+            ))}
+          </select>
+        </label>
+        {focusedStructureId && (
+          <button type="button" className="chip reset-focus-chip" onClick={() => setFocusedStructureId(null)}>
+            <Crosshair size={12} />恢复全脑透明度
+          </button>
+        )}
         <div className="layer-presets">
           {presets.map(({ label, layers, opacities }) => (
             <button className="chip" key={label} onClick={() => {
@@ -86,10 +116,13 @@ function FreeControls({ evaluation }: { evaluation: SpatialEvaluationResult }) {
       <section className="nearest">
         <h3>邻近图谱结构</h3>
         <p className="muted"><Term text={evaluation.region} /></p>
+        {evaluation.isOutsideCranium && (
+          <p className="outside-warning" role="status">当前坐标超出标准图谱颅腔范围，排序与净距仅作示意。</p>
+        )}
         <ul>{evaluation.nearestStructures.map((item) => (
           <li key={item.structureId}><Term text={item.name} /><output>{item.distanceMm.toFixed(1)} mm</output></li>
         ))}</ul>
-        <p className="muted">病灶中心到图谱代表点的距离</p>
+        <p className="muted">病灶中心到图谱连续中心线的距离</p>
       </section>
     </div>
   )

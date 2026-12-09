@@ -12,17 +12,19 @@ const cameras: { id: CameraPreset; label: string }[] = [
   { id: 'surgeon-eye', label: '术者视角' },
 ]
 
-export function DepthScrubberBar({ steps, depthMm, compareApproachId, onCamera, onRoll, recenterSurgeonView }: {
+export function DepthScrubberBar({ steps, depthMm, compareApproachId, showMirror = false, mirrored = false, onCamera, onRoll, recenterSurgeonView }: {
   steps: CorridorStep[]
   depthMm: number
   compareApproachId: string | null
+  showMirror?: boolean
+  mirrored?: boolean
   onCamera: (id: CameraPreset) => void
   onRoll: (degrees: number) => void
   recenterSurgeonView: () => void
 }) {
   const {
     cameraPreset, depthStepIndex, setDepthStepIndex, positioningMode, setPositioningMode, showCorridor, setShowCorridor,
-    showReachEnvelope, setShowReachEnvelope, setCompareApproachId,
+    showReachEnvelope, setShowReachEnvelope, setCompareApproachId, setMirrorSide,
   } = useAppStore()
   const active = steps[depthStepIndex]
   const surgical = positioningMode === 'surgical'
@@ -47,6 +49,10 @@ export function DepthScrubberBar({ steps, depthMm, compareApproachId, onCamera, 
                 setShowReachEnvelope(!(showReachEnvelope || compareApproachId))
                 if (compareApproachId) setCompareApproachId(null)
               }}>覆盖范围</button>
+            {showMirror && (
+              <button className="camera-preset" aria-pressed={mirrored}
+                onClick={() => setMirrorSide(!mirrored)}>左侧镜像</button>
+            )}
           </>
         )}
         <button className="camera-preset roll-button" title="逆时针旋转视野 (Q)" aria-label="逆时针旋转视野"

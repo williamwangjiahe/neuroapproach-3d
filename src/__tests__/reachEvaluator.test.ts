@@ -75,8 +75,20 @@ describe('surgical reach evaluation', () => {
     expect(() => evaluateApproachCoverage(route, sphere([0, 0, 0], -1))).toThrow(RangeError)
   })
 
+  it('catches thin spherical shell misses via deterministic boundary probes', () => {
+    const core: ReachRegionPrimitive = { centerRas: [0, 0, 0], radiiRasMm: [10, 10, 10] }
+    const route = withRegions([core])
+    const result = evaluateApproachCoverage(route, sphere([0, 0, 0], 10.005))
+    expect(result.status).not.toBe('full')
+    expect(result.coreCoveragePct).toBeLessThan(100)
+    expect(result.uncoveredDirections.length).toBeGreaterThan(0)
+  })
+
   it('keeps coverage bounded and sorted across all 17 approaches and 18 scenarios', () => {
     for (const lesion of LESION_SCENARIOS) {
+      const primary = approach(lesion.recommendations[0].approachId)
+      const primaryCov = evaluateApproachCoverage(primary, lesion, lesion.lesionCenterRas[0] < 0)
+      expect(primaryCov.totalCoveragePct).toBe(100)
       const ordered = compareApproachCoverage(SURGICAL_APPROACHES, lesion, lesion.lesionCenterRas[0] < 0)
       expect(ordered).toHaveLength(17)
       let previousTotal = 100

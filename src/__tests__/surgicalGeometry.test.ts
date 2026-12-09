@@ -2,7 +2,7 @@
 import { Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { SURGICAL_APPROACHES } from '../data/approaches'
-import { getReachRegionMatrix, getSurgicalGeometry, world } from '../components/viewport/surgicalGeometry'
+import { getActiveEntryRas, getCorridorWaypointsRas, getReachRegionMatrix, getSurgicalGeometry, world } from '../components/viewport/surgicalGeometry'
 import { evaluateApproachCoverage } from '../engine/reachEvaluator'
 import type { RasPoint3D, ReachRegionPrimitive } from '../types/neuro'
 import { threeToRas } from '../utils/coordinates'
@@ -115,4 +115,21 @@ it.each([
   expect(left.drillingZone).toEqual(right.drillingZone.map((point) => point.clone().setX(-point.x)))
   expect(right.drillingOpening?.vertices).toHaveLength(right.drillingZone.length)
   expect(left.drillingOpening?.vertices).toHaveLength(left.drillingZone.length)
+})
+
+it('derives active entry from override flap centroid and routes SCIT above cerebellum', () => {
+  const scit = SURGICAL_APPROACHES.find(({ id }) => id === 'supracerebellar-infratentorial')!
+  const paramedianEntry = getActiveEntryRas(scit, 'scit-paramedian-linear', false)
+  expect(paramedianEntry[0]).toBeGreaterThan(15)
+  expect(paramedianEntry).not.toEqual(scit.defaultEntryRas)
+
+  const waypoints = getCorridorWaypointsRas(scit, scit.defaultEntryRas, [0, -32, 3], false)
+  expect(waypoints.length).toBe(4)
+  // Mid-corridor waypoints stay superior to deep cerebellum (-35 mm) along the tentorial surface.
+  expect(waypoints[1][2]).toBeGreaterThan(-20)
+  expect(waypoints[2][2]).toBeGreaterThan(-5)
+
+  const endonasal = SURGICAL_APPROACHES.find(({ id }) => id === 'endoscopic-endonasal')!
+  const nostrilEntry = getActiveEntryRas(endonasal, null, false)
+  expect(nostrilEntry[1]).toBeGreaterThan(120)
 })

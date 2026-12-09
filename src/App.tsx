@@ -4,10 +4,11 @@ import { LeftControlPanel } from './components/LeftControlPanel'
 import { RightClinicalPanel } from './components/RightClinicalPanel'
 import { approachesById, freeCorridorSteps, reflectRas } from './components/labData'
 import { NeuroViewport } from './components/viewport/NeuroViewport'
+import { getActiveEntryRas } from './components/viewport/surgicalGeometry'
 import { LESION_SCENARIOS } from './data/scenarios'
 import { evaluateFreeLesion } from './engine/spatialAdvisor'
-import { useAppStore } from './store/useAppStore'
-import type { AppMode, CameraPreset } from './types/neuro'
+import { selectIncisionVariantId, useAppStore } from './store/useAppStore'
+import type { AppMode, CameraPreset, CustomLesion } from './types/neuro'
 
 const modes: { id: AppMode; label: string }[] = [
   { id: 'study', label: '场景学习' },
@@ -20,13 +21,36 @@ const drawerMedia = '(max-width: 1279px)'
 export default function App() {
   const {
     mode, showBilingual, performanceMode, selectedScenarioId, selectedApproachId, customLesion, selfTest,
-    setMode, setShowBilingual, setCameraPreset, setHoveredStructureId, selectApproach, setDepthStepIndex,
+    mirrorSide, mvdSubtype, focusedStructureId, annotateMode,
+    setMode, setShowBilingual, setCameraPreset, setHoveredStructureId, setFocusedStructureId, setAnnotateMode,
+    selectScenario, selectApproach, setSelectedIncisionVariantId, setDepthStepIndex, setMirrorSide,
     resetPoseAdjust, compareApproachId, setCompareApproachId, setPerformanceMode,
   } = useAppStore()
+  const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
   const [leftCollapsed, setLeftCollapsed] = useState(() => window.matchMedia?.('(max-width: 760px)').matches ?? false)
   const [rightOpen, setRightOpen] = useState(() => !(window.matchMedia?.(drawerMedia).matches ?? false))
   const [cameraRevision, setCameraRevision] = useState(0)
   const [freeApproachId, setFreeApproachId] = useState<string | null>(null)
+
+  useEffect(() => {
+    const raw = window.location.hash.replace(/^#/, '')
+    if (!raw) return
+    const params = new URLSearchParams(raw)
+    const s = params.get('scenario')
+    const a = params.get('approach')
+    const v = params.get('variant')
+    const st = params.get('step')
+    const side = params.get('side')
+    const focus = params.get('focus')
+    if (s) selectScenario(s)
+    if (a) selectApproach(a)
+    if (v) setSelectedIncisionVariantId(v)
+    if (st && ['0', '1', '2', '3'].includes(st)) setDepthStepIndex(Number(st) as 0 | 1 | 2 | 3)
+    if (side === 'left') setMirrorSide(true)
+    if (focus) setFocusedStructureId(focus)
+    // Run once on initial mount to restore shared URL hash state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     const query = window.matchMedia?.(drawerMedia)
@@ -56,14 +80,29 @@ export default function App() {
       resetPoseAdjust()
     }
   }, [approach.id, resetPoseAdjust])
-  const lesion = useMemo(() => mode === 'free' ? customLesion : ({
-    centerRas: scenario.lesionCenterRas, radiusMm: scenario.lesionRadiusMm, category: scenario.category,
-  }), [customLesion, mode, scenario])
-  const reflected = !!evaluation && lesion.centerRas[0] < 0
+  const lesion = useMemo<CustomLesion>(() => {
+    if (mode === 'free') return customLesion
+    const base = {
+      centerRas: [...scenario.lesionCenterRas] as [number, number, number],
+      radiusMm: scenario.lesionRadiusMm,
+      category: scenario.category,
+      domeDirectionRas: scenario.domeDirectionRas,
+    }
+    if (scenario.id === 'mvd-tn-hfs' && recommendation.approachId === 'retrosigmoid') {
+      base.centerRas = mvdSubtype === 'tn' ? [14, -31, -29] : [16, -35, -40]
+    } else if ('targetOverrideRas' in recommendation && recommendation.targetOverrideRas) {
+      base.centerRas = [...recommendation.targetOverrideRas]
+      if (recommendation.targetOverrideRadiusMm) base.radiusMm = recommendation.targetOverrideRadiusMm
+    }
+    if (mirrorSide) base.centerRas = reflectRas(base.centerRas, true)
+    return base
+  }, [customLesion, mirrorSide, mode, mvdSubtype, recommendation, scenario])
+
+  const reflected = evaluation ? lesion.centerRas[0] < 0 : mirrorSide
   const showAnswers = mode !== 'selftest' || selfTest.submitted
   const entry = useMemo(() => showAnswers
-    ? ('entryRas' in recommendation ? recommendation.entryRas : reflectRas(approach.defaultEntryRas, reflected))
-    : null, [approach, recommendation, reflected, showAnswers])
+    ? getActiveEntryRas(approach, selectedIncisionVariantId, reflected)
+    : null, [approach, reflected, selectedIncisionVariantId, showAnswers])
   const steps = useMemo(() => {
     if (!showAnswers) return []
     if ('corridorSteps' in recommendation) return recommendation.corridorSteps
@@ -97,7 +136,11 @@ export default function App() {
 
   return (
     <div className="lab-app" data-bilingual={showBilingual ? 'on' : 'off'} onKeyDown={(event) => {
-      if (event.key === 'Escape' && rightOpen && window.matchMedia?.(drawerMedia).matches) setRightOpen(false)
+      if (event.key === 'Escape') {
+        if (annotateMode) { setAnnotateMode(false); return }
+        if (focusedStructureId) { setFocusedStructureId(null); return }
+        if (rightOpen && window.matchMedia?.(drawerMedia).matches) setRightOpen(false)
+      }
     }}>
       <header className="top-bar">
         <div className="brand"><h1>NeuroApproach 3D</h1><span>Rhoton 解剖实验室</span></div>

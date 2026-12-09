@@ -4,7 +4,7 @@ import type { PersistStorage } from 'zustand/middleware'
 import { ANATOMY_CATALOG, ANATOMY_LAYERS } from '../data/anatomyCatalog'
 import { SURGICAL_APPROACHES } from '../data/approaches'
 import { CORRIDOR_DEPTH_RATIOS, LESION_SCENARIOS } from '../data/scenarios'
-import type { AnatomyLayerId, AppMode, CameraPreset, CustomLesion, PoseAdjust, PositioningMode } from '../types/neuro'
+import type { AnatomyLayerId, AppMode, CameraPreset, CustomLesion, PoseAdjust, PositioningMode, RasPoint3D } from '../types/neuro'
 
 type RightTab = 'comparison' | 'craniotomy' | 'corridor'
 type DepthStepIndex = 0 | 1 | 2 | 3
@@ -46,6 +46,14 @@ interface AppState extends VerificationState {
   layerOpacity: Record<AnatomyLayerId, number>
   cameraPreset: CameraPreset
   hoveredStructureId: string | null
+  focusedStructureId: string | null
+  isolationLevel: number
+  mirrorSide: boolean
+  showSulcalKeypoints: boolean
+  selectedLandmarkId: string | null
+  mvdSubtype: 'tn' | 'hfs'
+  annotateMode: boolean
+  cameraFocusTarget: { ras: RasPoint3D; distanceMm?: number; nonce: number } | null
   selfTest: SelfTestState
   setMode: (mode: AppMode) => void
   setShowBilingual: (enabled: boolean) => void
@@ -70,6 +78,14 @@ interface AppState extends VerificationState {
   setLayerOpacity: (id: AnatomyLayerId, opacity: number) => void
   setCameraPreset: (preset: CameraPreset) => void
   setHoveredStructureId: (id: string | null) => void
+  setFocusedStructureId: (id: string | null) => void
+  setIsolationLevel: (level: number) => void
+  setMirrorSide: (mirrored: boolean) => void
+  setShowSulcalKeypoints: (visible: boolean) => void
+  setSelectedLandmarkId: (id: string | null) => void
+  setMvdSubtype: (subtype: 'tn' | 'hfs') => void
+  setAnnotateMode: (enabled: boolean) => void
+  focusCameraOn: (ras: RasPoint3D, distanceMm?: number) => void
   pickSelfTestApproach: (id: string | null) => void
   toggleSelfTestRisk: (id: string) => void
   submitSelfTest: (isCorrect: boolean) => void
@@ -182,6 +198,14 @@ export const useAppStore = create<AppState>()(persist(
     layerOpacity: layerDefaults((layer) => layer.defaultOpacity),
     cameraPreset: 'overview',
     hoveredStructureId: null,
+    focusedStructureId: null,
+    isolationLevel: 0,
+    mirrorSide: false,
+    showSulcalKeypoints: false,
+    selectedLandmarkId: null,
+    mvdSubtype: 'tn',
+    annotateMode: false,
+    cameraFocusTarget: null,
     selfTest: { ...initialQuestion, completedCount: 0, correctCount: 0 },
     verifiedIds: [],
 
@@ -209,6 +233,7 @@ export const useAppStore = create<AppState>()(persist(
         selectedIncisionVariantId: selectedApproachId === state.selectedApproachId
           ? state.selectedIncisionVariantId : defaultVariantIds.get(selectedApproachId)!,
         poseAdjust: initialPoseAdjust,
+        selectedLandmarkId: null,
         selfTest: { ...state.selfTest, ...initialQuestion },
       }))
     },
@@ -263,6 +288,32 @@ export const useAppStore = create<AppState>()(persist(
     setCameraPreset: (cameraPreset) => set({ cameraPreset }),
     setHoveredStructureId: (id) => {
       if (id === null || structureIds.has(id)) set({ hoveredStructureId: id })
+    },
+    setFocusedStructureId: (id) => {
+      if (id === null || structureIds.has(id)) {
+        set((state) => ({
+          focusedStructureId: id,
+          isolationLevel: id === null ? 0 : state.isolationLevel,
+        }))
+      }
+    },
+    setIsolationLevel: (level) => {
+      if (Number.isFinite(level)) set({ isolationLevel: clampUnit(level) })
+    },
+    setMirrorSide: (mirrorSide) => set({ mirrorSide }),
+    setShowSulcalKeypoints: (showSulcalKeypoints) => set({ showSulcalKeypoints }),
+    setSelectedLandmarkId: (selectedLandmarkId) => set({ selectedLandmarkId }),
+    setMvdSubtype: (mvdSubtype) => set({ mvdSubtype }),
+    setAnnotateMode: (annotateMode) => set({ annotateMode }),
+    focusCameraOn: (ras, distanceMm) => {
+      if (!ras.every(Number.isFinite)) return
+      set((state) => ({
+        cameraFocusTarget: {
+          ras: [...ras],
+          distanceMm,
+          nonce: (state.cameraFocusTarget?.nonce ?? 0) + 1,
+        },
+      }))
     },
     pickSelfTestApproach: (id) => {
       const { selfTest } = get()

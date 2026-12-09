@@ -1,0 +1,228 @@
+import { Camera, Eraser, Link2, Maximize2, Minimize2, Pencil, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { RefObject } from 'react'
+import { useAppStore } from '../../store/useAppStore'
+
+function buildShareHash(): string {
+  const s = useAppStore.getState()
+  const params = new URLSearchParams()
+  params.set('scenario', s.selectedScenarioId)
+  params.set('approach', s.selectedApproachId)
+  if (s.selectedIncisionVariantId) params.set('variant', s.selectedIncisionVariantId)
+  if (s.depthStepIndex > 0) params.set('step', String(s.depthStepIndex))
+  if (s.mirrorSide) params.set('side', 'left')
+  if (s.focusedStructureId) params.set('focus', s.focusedStructureId)
+  return '#' + params.toString()
+}
+
+const inkColors = [
+  { id: '#C9A46A', label: '拉丝黄铜' },
+  { id: '#F08A3C', label: '风险橙' },
+  { id: '#5FB3B3', label: '走廊青' },
+]
+
+export function AnnotationCanvas({
+  active,
+  strokeColor,
+  canvasRef,
+  clearNonce,
+}: {
+  active: boolean
+  strokeColor: string
+  canvasRef: RefObject<HTMLCanvasElement | null>
+  clearNonce: number
+}) {
+  const drawing = useRef(false)
+  const last = useRef<{ x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    const surface = canvasRef.current
+    if (!surface) return
+    const syncSize = () => {
+      const parent = surface.parentElement
+      if (!parent) return
+      const w = Math.max(1, parent.clientWidth)
+      const h = Math.max(1, parent.clientHeight)
+      if (surface.width !== w || surface.height !== h) {
+        surface.width = w
+        surface.height = h
+      }
+    }
+    syncSize()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncSize) : null
+    if (observer && surface.parentElement) observer.observe(surface.parentElement)
+    return () => observer?.disconnect()
+  }, [canvasRef])
+
+  useEffect(() => {
+    const surface = canvasRef.current
+    const ctx = surface?.getContext('2d')
+    if (surface && ctx) ctx.clearRect(0, 0, surface.width, surface.height)
+  }, [canvasRef, clearNonce])
+
+  const getPoint = (clientX: number, clientY: number) => {
+    const rect = canvasRef.current!.getBoundingClientRect()
+    return { x: clientX - rect.left, y: clientY - rect.top }
+  }
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className={'annotation-layer' + (active ? ' is-active' : '')}
+      aria-label="教学批注画板"
+      onPointerDown={active ? (event) => {
+        if (event.button !== 0) return
+        event.currentTarget.setPointerCapture?.(event.pointerId)
+        drawing.current = true
+        last.current = getPoint(event.clientX, event.clientY)
+      } : undefined}
+      onPointerMove={active ? (event) => {
+        if (!drawing.current || !last.current) return
+        const ctx = canvasRef.current?.getContext('2d')
+        if (!ctx) return
+        const next = getPoint(event.clientX, event.clientY)
+        ctx.strokeStyle = strokeColor
+        ctx.lineWidth = 2.6
+        ctx.lineCap = 'round'
+        ctx.lineJoin = 'round'
+        ctx.beginPath()
+        ctx.moveTo(last.current.x, last.current.y)
+        ctx.lineTo(next.x, next.y)
+        ctx.stroke()
+        last.current = next
+      } : undefined}
+      onPointerUp={active ? () => {
+        drawing.current = false
+        last.current = null
+      } : undefined}
+      onPointerCancel={active ? () => {
+        drawing.current = false
+        last.current = null
+      } : undefined}
+    />
+  )
+}
+
+export function ViewportTools({
+  viewportRef,
+  annotationRef,
+  captureRef,
+  titleText,
+  strokeColor,
+  onStrokeColor,
+  onClearAnnotation,
+}: {
+  viewportRef: RefObject<HTMLElement | null>
+  annotationRef: RefObject<HTMLCanvasElement | null>
+  captureRef: RefObject<(() => string | null) | null>
+  titleText: string
+  strokeColor: string
+  onStrokeColor: (color: string) => void
+  onClearAnnotation: () => void
+}) {
+  const { annotateMode, setAnnotateMode } = useAppStore()
+  const [copied, setCopied] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
+
+  useEffect(() => {
+    const onFsChange = () => setFullscreen(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', onFsChange)
+    return () => document.removeEventListener('fullscreenchange', onFsChange)
+  }, [])
+
+  async function takeSnapshot() {
+    const dataUrl = captureRef.current?.()
+    if (!dataUrl) return
+    const img = new Image()
+    img.src = dataUrl
+    await new Promise<void>((resolve) => {
+      img.onload = () => resolve()
+      img.onerror = () => resolve()
+    })
+    const out = document.createElement('canvas')
+    const width = img.naturalWidth || 1200
+    const height = img.naturalHeight || 720
+    out.width = width
+    out.height = height
+    const ctx = out.getContext('2d')
+    if (!ctx) return
+    ctx.fillStyle = '#0E0F11'
+    ctx.fillRect(0, 0, width, height)
+    ctx.drawImage(img, 0, 0, width, height)
+    if (annotationRef.current && annotationRef.current.width > 0 && annotationRef.current.height > 0) {
+      ctx.drawImage(annotationRef.current, 0, 0, width, height)
+    }
+    ctx.fillStyle = 'rgba(14, 15, 17, 0.82)'
+    ctx.fillRect(0, height - 34, width, 34)
+    ctx.fillStyle = '#C9A46A'
+    ctx.font = '14px "Microsoft YaHei UI", sans-serif'
+    ctx.fillText(`NeuroApproach 3D · ${titleText}`, 16, height - 12)
+    const link = document.createElement('a')
+    link.href = out.toDataURL('image/png')
+    link.download = `neuroapproach-${Date.now()}.png`
+    link.click()
+  }
+
+  async function copyShareLink() {
+    const hash = buildShareHash()
+    try {
+      window.history.replaceState(null, '', hash)
+      await navigator.clipboard?.writeText(window.location.href)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    } catch {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1800)
+    }
+  }
+
+  function toggleFullscreen() {
+    const el = viewportRef.current
+    if (!el) return
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.().catch(() => undefined)
+    } else {
+      el.requestFullscreen?.().catch(() => undefined)
+    }
+  }
+
+  return (
+    <div className="viewport-tools viewport-glass" role="toolbar" aria-label="视口教学工具">
+      <button type="button" className="tool-chip" aria-pressed={annotateMode}
+        title="画笔批注模式" onClick={() => setAnnotateMode(!annotateMode)}>
+        <Pencil size={13} /><span>{annotateMode ? '退出画笔' : '画笔批注'}</span>
+      </button>
+      {annotateMode && (
+        <>
+          <div className="ink-swatches" role="group" aria-label="画笔颜色">
+            {inkColors.map((ink) => (
+              <button key={ink.id} type="button" className="ink-dot" aria-label={ink.label}
+                aria-pressed={strokeColor === ink.id} style={{ background: ink.id }}
+                onClick={() => onStrokeColor(ink.id)} />
+            ))}
+          </div>
+          <button type="button" className="tool-chip" title="清除批注" onClick={onClearAnnotation}>
+            <Eraser size={13} /><span>清画板</span>
+          </button>
+        </>
+      )}
+      <button type="button" className="tool-chip" title="导出高清教学截图" onClick={takeSnapshot}>
+        <Camera size={13} /><span>截图</span>
+      </button>
+      <button type="button" className="tool-chip" title="复制当前视角链接" onClick={copyShareLink}>
+        <Link2 size={13} /><span>{copied ? '已复制' : '分享'}</span>
+      </button>
+      <button type="button" className="tool-chip" title={fullscreen ? '退出全屏' : '全屏视口'} onClick={toggleFullscreen}>
+        {fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+        <span>{fullscreen ? '退出' : '全屏'}</span>
+      </button>
+      <button type="button" className="tool-chip" title="清除结构聚焦"
+        onClick={() => {
+          useAppStore.getState().setFocusedStructureId(null)
+          useAppStore.getState().setSelectedLandmarkId(null)
+        }}>
+        <RotateCcw size={13} /><span>清聚焦</span>
+      </button>
+    </div>
+  )
+}

@@ -1,12 +1,15 @@
-import { BadgeCheck, X } from 'lucide-react'
+import { BadgeCheck, Crosshair, X } from 'lucide-react'
 import { useMemo } from 'react'
+import { CRANIOMETRIC_LANDMARKS } from '../data/anatomyCatalog'
+import { RIBAS_SULCAL_KEYPOINTS } from '../data/sulcalKeypoints'
 import { compareApproachCoverage, evaluateApproachCoverage } from '../engine/reachEvaluator'
 import { selectIncisionVariantId, useAppStore } from '../store/useAppStore'
 import type {
   ApproachRecommendation, BilingualText, CorridorStep, CoverageEvaluation, CustomLesion, LesionScenario, PoseAdjust,
   ReferenceCitation, SpatialEvaluationResult, SurgicalApproach, SurgicalReachEnvelope,
 } from '../types/neuro'
-import { approachesById, getIncisionVariant, structuresById } from './labData'
+import { approachesById, getIncisionVariant, mirrorStructureId, structuresById } from './labData'
+import { reflectRas } from './labData'
 import { SelfTestOverlay } from './SelfTestOverlay'
 import { Term } from './Term'
 
@@ -146,13 +149,26 @@ function Comparison({ scenario, evaluation, approach, compareApproach, lesion, r
   reflected: boolean
   onSelect: (id: string) => void
 }) {
+  const { mvdSubtype, setMvdSubtype } = useAppStore()
   const recommendations = evaluation?.recommendations ?? [...scenario.recommendations]
     .sort((a, b) => rankOrder[a.rank] - rankOrder[b.rank] || b.score - a.score)
+  const activeRec = !evaluation ? scenario.recommendations.find((rec) => rec.approachId === approach.id) : undefined
   return (
     <>
       <section className="clinical-intro">
         <h2><Term text={evaluation?.region ?? scenario.name} /></h2>
         <p>{evaluation?.interpretation ?? scenario.imagingSummary}</p>
+        {!evaluation && scenario.id === 'mvd-tn-hfs' && (
+          <div className="subtype-switch" role="group" aria-label="微血管减压靶点亚型">
+            <button type="button" className="chip" aria-pressed={mvdSubtype === 'tn'}
+              onClick={() => setMvdSubtype('tn')}>三叉神经 V 根</button>
+            <button type="button" className="chip" aria-pressed={mvdSubtype === 'hfs'}
+              onClick={() => setMvdSubtype('hfs')}>面神经 VII 根</button>
+          </div>
+        )}
+        {activeRec?.targetOverrideLabel && (
+          <p className="override-banner"><Term text={activeRec.targetOverrideLabel} /></p>
+        )}
       </section>
       <CoveragePanel {...{ approach, compareApproach, lesion, reflected }} />
       {recommendations.map((recommendation) => {
@@ -190,8 +206,8 @@ const poseSliders: { id: keyof PoseAdjust; label: string; limit: number }[] = [
   { id: 'tiltDeg', label: '侧倾', limit: 35 },
 ]
 
-function HeadPositioning() {
-  const { positioningMode, setPositioningMode, poseAdjust, setPoseAdjust, resetPoseAdjust } = useAppStore()
+function HeadPositioning({ allowMirror }: { allowMirror: boolean }) {
+  const { positioningMode, setPositioningMode, poseAdjust, setPoseAdjust, resetPoseAdjust, mirrorSide, setMirrorSide } = useAppStore()
   return (
     <section className="clinical-section">
       <h3>头位摆位与微调</h3>
@@ -202,6 +218,10 @@ function HeadPositioning() {
           <button className="chip" aria-pressed={positioningMode === 'surgical'}
             onClick={() => setPositioningMode('surgical')}>手术体位</button>
           <button className="chip" onClick={resetPoseAdjust}>重置微调</button>
+          {allowMirror && (
+            <button className="chip" aria-pressed={mirrorSide}
+              onClick={() => setMirrorSide(!mirrorSide)}>{mirrorSide ? '当前：左侧镜像' : '切换左侧镜像'}</button>
+          )}
         </div>
         {poseSliders.map(({ id, label, limit }) => {
           const value = poseAdjust[id]
@@ -219,9 +239,14 @@ function HeadPositioning() {
   )
 }
 
-function Craniotomy({ approach }: { approach: SurgicalApproach }) {
+function Craniotomy({ approach, reflected, allowMirror }: {
+  approach: SurgicalApproach
+  reflected: boolean
+  allowMirror: boolean
+}) {
   const {
     craniotomyOpen, setCraniotomyOpen, showIncision, setShowIncision, showLandmarks, setShowLandmarks,
+    showSulcalKeypoints, setShowSulcalKeypoints, selectedLandmarkId, setSelectedLandmarkId, focusCameraOn,
     setSelectedIncisionVariantId,
   } = useAppStore()
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
@@ -231,18 +256,25 @@ function Craniotomy({ approach }: { approach: SurgicalApproach }) {
   const incision = variant ?? approach.incision
   const hasVariants = approach.incisionVariants.length > 0
   const hasIncision = incision.pointsRas.length >= 2 || (variant?.secondaryPointsRas?.length ?? 0) >= 2
+  const isEndonasal = approach.id === 'endoscopic-endonasal'
+  const landmarks = CRANIOMETRIC_LANDMARKS.filter(({ id }) => craniotomy.landmarkIds.includes(id))
+  const pearls = variant?.variantCraniotomyPearls ?? craniotomy.pearls
+  const duralOpening = variant?.variantDuralOpening ?? craniotomy.duralOpening
+
   return (
     <>
       <h2><Term text={approach.name} /></h2>
       <div className="overlay-controls">
         <label><input type="checkbox" checked={showIncision} disabled={!hasIncision}
-          onChange={(event) => setShowIncision(event.target.checked)} />显示切口</label>
+          onChange={(event) => setShowIncision(event.target.checked)} />{isEndonasal ? '显示经鼻入口' : '显示切口'}</label>
         <label><input type="checkbox" checked={craniotomyOpen} disabled={!selectedCraniotomy.boneFlapRas.length}
           onChange={(event) => setCraniotomyOpen(event.target.checked)} />骨窗开启</label>
         <label><input type="checkbox" checked={showLandmarks} onChange={(event) => setShowLandmarks(event.target.checked)} />
           颅骨标志点</label>
+        <label><input type="checkbox" checked={showSulcalKeypoints} onChange={(event) => setShowSulcalKeypoints(event.target.checked)} />
+          Ribas 脑沟点</label>
       </div>
-      <HeadPositioning />
+      <HeadPositioning allowMirror={allowMirror} />
       <section className="clinical-section">
         <h3>体位与固定</h3>
         <p><Term text={positioning.position} /></p>
@@ -285,25 +317,83 @@ function Craniotomy({ approach }: { approach: SurgicalApproach }) {
         {selectedCraniotomy.boneDrillingLabel && (
           <p className="muted">磨除 / 咬平：<Term text={selectedCraniotomy.boneDrillingLabel} /></p>
         )}
-        <Bullets items={craniotomy.pearls} />
-        <h3>硬膜开放</h3><p>{craniotomy.duralOpening}</p>
+        <Bullets items={pearls} />
+        <h3>硬膜开放</h3><p>{duralOpening}</p>
       </section>
+      {(landmarks.length > 0 || showSulcalKeypoints) && (
+        <section className="clinical-section">
+          <h3><Term text={{ zh: '标志点编号导览', en: 'Landmark tour' }} /></h3>
+          <ul className="landmark-tour">
+            {landmarks.map((lm, index) => {
+              const active = selectedLandmarkId === lm.id
+              return (
+                <li key={lm.id}>
+                  <button type="button" className="tour-item" aria-pressed={active}
+                    onClick={() => {
+                      setSelectedLandmarkId(active ? null : lm.id)
+                      if (!active) {
+                        setShowLandmarks(true)
+                        focusCameraOn(reflectRas(lm.ras, reflected), 155)
+                      }
+                    }}>
+                    <span className="tour-badge">{index + 1}</span>
+                    <span>
+                      <strong><Term text={lm.name} /></strong>
+                      <small>{lm.clinicalSignificance}</small>
+                    </span>
+                    <Crosshair size={13} />
+                  </button>
+                </li>
+              )
+            })}
+            {showSulcalKeypoints && RIBAS_SULCAL_KEYPOINTS.map((kp) => {
+              const active = selectedLandmarkId === kp.id
+              return (
+                <li key={kp.id}>
+                  <button type="button" className="tour-item" aria-pressed={active}
+                    onClick={() => {
+                      setSelectedLandmarkId(active ? null : kp.id)
+                      if (!active) focusCameraOn(reflectRas(kp.ras, reflected), 150)
+                    }}>
+                    <span className="tour-badge sulcal">{kp.code}</span>
+                    <span>
+                      <strong><Term text={kp.name} /></strong>
+                      <small>{kp.skullReference} · {kp.clinicalSignificance}</small>
+                    </span>
+                    <Crosshair size={13} />
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
     </>
   )
 }
 
-function StructureList({ ids, risk = false }: { ids: string[]; risk?: boolean }) {
+function StructureList({ ids, risk = false, reflected = false }: { ids: string[]; risk?: boolean; reflected?: boolean }) {
   const setHovered = useAppStore((state) => state.setHoveredStructureId)
+  const focusedStructureId = useAppStore((state) => state.focusedStructureId)
+  const setFocused = useAppStore((state) => state.setFocusedStructureId)
+  const focusCameraOn = useAppStore((state) => state.focusCameraOn)
   if (!ids.length) return null
   return (
     <div className="structure-section">
       <h4>{risk ? '风险结构' : '可见结构'}</h4>
-      <ul>{ids.map((id) => {
+      <ul>{ids.map((rawId) => {
+        const id = mirrorStructureId(rawId, reflected)
         const item = structuresById.get(id)
+        const isFocused = focusedStructureId === id
         return item && (
-          <li key={id}><button className={'structure-term' + (risk ? ' at-risk' : '')}
+          <li key={id}><button className={'structure-term' + (risk ? ' at-risk' : '') + (isFocused ? ' is-focused' : '')}
             onPointerEnter={() => setHovered(id)} onPointerLeave={() => setHovered(null)}
-            onFocus={() => setHovered(id)} onBlur={() => setHovered(null)}>
+            onFocus={() => setHovered(id)} onBlur={() => setHovered(null)}
+            onClick={() => {
+              const next = isFocused ? null : id
+              setFocused(next)
+              if (next) focusCameraOn(item.centroidRas, 185)
+            }}>
             <span className="dot" /><Term text={item.name} />
           </button></li>
         )
@@ -326,11 +416,12 @@ function References({ items }: { items: ReferenceCitation[] }) {
   )
 }
 
-function Corridor({ scenario, approach, steps, free }: {
+function Corridor({ scenario, approach, steps, free, reflected }: {
   scenario: LesionScenario
   approach: SurgicalApproach
   steps: CorridorStep[]
   free: boolean
+  reflected: boolean
 }) {
   const { depthStepIndex, setDepthStepIndex, verifiedIds, setVerified } = useAppStore()
   const reviewItem = free ? approach : scenario
@@ -350,8 +441,8 @@ function Corridor({ scenario, approach, steps, free }: {
         ))}
       </ol>
       <div className="step-anatomy">
-        <StructureList ids={active.visibleStructures} />
-        <StructureList ids={active.structuresAtRisk} risk />
+        <StructureList ids={active.visibleStructures} reflected={reflected} />
+        <StructureList ids={active.structuresAtRisk} risk reflected={reflected} />
       </div>
       {(active.pearls.length > 0 || active.pitfalls.length > 0) && (
         <details className="clinical-details" key={approach.id + active.stepNumber}>
@@ -414,8 +505,8 @@ export function RightClinicalPanel({ scenario, evaluation, approach, compareAppr
         {showAnswers && (
           <div id="clinical-tab-content" role="tabpanel" aria-labelledby={'tab-' + activeRightTab}>
             {activeRightTab === 'comparison' && <Comparison {...{ scenario, evaluation, approach, compareApproach, lesion, reflected, onSelect }} />}
-            {activeRightTab === 'craniotomy' && <Craniotomy approach={approach} />}
-            {activeRightTab === 'corridor' && <Corridor {...{ scenario, approach, steps }} free={!!evaluation} />}
+            {activeRightTab === 'craniotomy' && <Craniotomy approach={approach} reflected={reflected} allowMirror={!evaluation} />}
+            {activeRightTab === 'corridor' && <Corridor {...{ scenario, approach, steps, reflected }} free={!!evaluation} />}
           </div>
         )}
       </div>

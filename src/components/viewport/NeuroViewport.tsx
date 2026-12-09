@@ -1,14 +1,17 @@
-import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { MonitorOff } from 'lucide-react'
+import { Crosshair, MonitorOff, X } from 'lucide-react'
 import { useAppStore } from '../../store/useAppStore'
 import type { CameraPreset, CorridorStep, CustomLesion, RasPoint3D, SurgicalApproach } from '../../types/neuro'
+import { computeSurgeonCameraPose } from '../../utils/cameraCoordinates'
 import { distanceRasMm } from '../../utils/coordinates'
-import { structuresById } from '../labData'
+import { reflectRas, structuresById } from '../labData'
 import { Term } from '../Term'
 import { useAtlasLoadState } from './atlasLoader'
 import { DepthScrubberBar } from './DepthScrubberBar'
 import { TriPlanarMiniView } from './TriPlanarMiniView'
+import { LabelRegistry, ViewportLabelLayer } from './ViewportLabels'
+import { AnnotationCanvas, ViewportTools } from './ViewportTools'
 
 const NeuroCanvas = lazy(() => import('./NeuroCanvas'))
 
@@ -40,12 +43,22 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
   onCamera: (preset: CameraPreset) => void
   cameraRevision: number
 }) {
-  const { cameraPreset, depthStepIndex, depthRatio, hoveredStructureId, setHoveredStructureId, positioningMode } = useAppStore()
+  const {
+    mode, cameraPreset, depthStepIndex, depthRatio, hoveredStructureId, setHoveredStructureId,
+    focusedStructureId, setFocusedStructureId, isolationLevel, setIsolationLevel,
+    positioningMode, annotateMode, focusCameraOn,
+  } = useAppStore()
   const [reducedMotion, setReducedMotion] = useState(false)
   const [webgl, setWebgl] = useState<boolean | null>(null)
   const { loaded, total, failed, retryFailed } = useAtlasLoadState(webgl === true)
   const [rollNonce, setRollNonce] = useState(0)
   const rollDeltaRef = useRef(0)
+  const viewportRef = useRef<HTMLElement | null>(null)
+  const annotationRef = useRef<HTMLCanvasElement | null>(null)
+  const captureRef = useRef<(() => string | null) | null>(null)
+  const labelRegistry = useMemo(() => new LabelRegistry(), [])
+  const [strokeColor, setStrokeColor] = useState('#C9A46A')
+  const [clearNonce, setClearNonce] = useState(0)
 
   const rollView = useCallback((degrees: number) => {
     rollDeltaRef.current += degrees
@@ -86,28 +99,44 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
   }, [])
 
   const hovered = hoveredStructureId ? structuresById.get(hoveredStructureId) : undefined
+  const focused = focusedStructureId ? structuresById.get(focusedStructureId) : undefined
   const surgeon = !!entry && cameraPreset === 'surgeon-eye'
   const depthMm = entry ? distanceRasMm(entry, lesion.centerRas) * depthRatio : 0
+  const magnificationLabel = useMemo(() => {
+    if (!entry || !surgeon) return '1.0×'
+    return computeSurgeonCameraPose(entry, lesion.centerRas, reflectRas(approach.defaultCameraUpRas, reflected), depthRatio, lesion.radiusMm).magnificationLabel
+  }, [approach.defaultCameraUpRas, depthRatio, entry, lesion.centerRas, lesion.radiusMm, reflected, surgeon])
 
   return (
-    <main className="neuro-viewport" aria-label="三维解剖视窗" onPointerLeave={() => setHoveredStructureId(null)}>
+    <main ref={viewportRef} className="neuro-viewport" aria-label="三维解剖视窗" onPointerLeave={() => setHoveredStructureId(null)}>
       {webgl === true && (
         <ViewportBoundary>
           <Suspense fallback={null}>
-            <NeuroCanvas {...{ approach, compareApproach, lesion, entry, reflected, reducedMotion, cameraRevision, rollNonce, rollDeltaRef }}
+            <NeuroCanvas {...{ approach, compareApproach, lesion, entry, reflected, reducedMotion, cameraRevision, rollNonce, rollDeltaRef, captureRef, labelRegistry }}
               step={steps[depthStepIndex]}
               fallback={<ViewportMessage><MonitorOff size={20} />浏览器无法显示三维图谱。</ViewportMessage>} />
           </Suspense>
         </ViewportBoundary>
       )}
       {webgl === false && <ViewportMessage><MonitorOff size={20} />当前浏览环境需要 WebGL 2 才能显示三维图谱。</ViewportMessage>}
+      <ViewportLabelLayer registry={labelRegistry} />
       {surgeon && webgl && <div className="ocular-mask" aria-hidden="true" />}
+      <AnnotationCanvas active={annotateMode} strokeColor={strokeColor} canvasRef={annotationRef} clearNonce={clearNonce} />
       <div className="viewport-hud">
         <div className="viewport-meta">
-          <span>MNI152 RAS+</span>
+          <span>MNI152 RAS+{reflected ? ' · 左侧镜像' : ''}</span>
           {entry && <strong><Term text={approach.shortName} /></strong>}
           {entry && positioningMode === 'surgical' && <small className="pose-badge">{approach.surgicalPose.summary}</small>}
         </div>
+        <ViewportTools
+          viewportRef={viewportRef}
+          annotationRef={annotationRef}
+          captureRef={captureRef}
+          titleText={approach.name.zh}
+          strokeColor={strokeColor}
+          onStrokeColor={setStrokeColor}
+          onClearAnnotation={() => setClearNonce((v) => v + 1)}
+        />
         {webgl === true && (loaded < total || failed > 0) && (
           <div className="viewport-glass atlas-loading-pill">
             {failed > 0 ? (
@@ -117,15 +146,37 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
             )}
           </div>
         )}
-        {surgeon && <div className="ocular-readout"><span>×6</span><span>D {Math.round(depthMm)} mm</span></div>}
-        {hovered && <div role="tooltip" className="structure-tooltip viewport-glass">
+        {surgeon && <div className="ocular-readout"><span>{magnificationLabel}</span><span>D {Math.round(depthMm)} mm</span></div>}
+        {focused && (
+          <div className="focus-card viewport-glass" role="region" aria-label="解剖结构聚焦控制">
+            <div className="focus-card-head">
+              <strong><Term text={focused.name} /></strong>
+              <div className="focus-card-actions">
+                <button type="button" className="icon-button" title="镜头聚焦到此结构"
+                  onClick={() => focusCameraOn(focused.centroidRas, 185)}><Crosshair size={13} /></button>
+                <button type="button" className="icon-button" aria-label="退出结构聚焦"
+                  onClick={() => setFocusedStructureId(null)}><X size={13} /></button>
+              </div>
+            </div>
+            <p>{focused.clinicalNote}</p>
+            <label className="isolation-slider">
+              <span>结构孤立度</span>
+              <input type="range" min={0} max={1} step={0.05} value={isolationLevel}
+                aria-label="结构孤立度" onChange={(event) => setIsolationLevel(event.target.valueAsNumber)} />
+              <output>{Math.round(isolationLevel * 100)}%</output>
+            </label>
+          </div>
+        )}
+        {hovered && (!focused || hovered.id !== focused.id) && <div role="tooltip" className="structure-tooltip viewport-glass">
           <strong><Term text={hovered.name} /></strong><p>{hovered.clinicalNote}</p>
         </div>}
       </div>
       <TriPlanarMiniView center={lesion.centerRas} entry={entry} />
       <div className="viewport-toolbar">
-        <DepthScrubberBar {...{ steps, depthMm, onCamera, recenterSurgeonView }} compareApproachId={compareApproach?.id ?? null} onRoll={rollView} />
-        <small className="atlas-attribution">左键 360° 旋转 · 中键拖动平移 · 滚轮缩放 · Q/E 滚转 · 解剖网格: fsaverage5 · Harvard-Oxford · BodyParts3D (CC-BY-SA 2.1 JP)</small>
+        <DepthScrubberBar {...{ steps, depthMm, onCamera, recenterSurgeonView }}
+          showMirror={mode === 'study'} mirrored={reflected}
+          compareApproachId={compareApproach?.id ?? null} onRoll={rollView} />
+        <small className="atlas-attribution">左键 360° 旋转 · 中键拖动平移 · 滚轮缩放 · Q/E 滚转 · 单击结构聚焦孤立 · 解剖网格: fsaverage5 · Harvard-Oxford · BodyParts3D (CC-BY-SA 2.1 JP)</small>
       </div>
     </main>
   )

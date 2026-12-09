@@ -106,4 +106,19 @@ describe('free lesion spatial advisor', () => {
     expect(() => evaluateFreeLesion([NaN, 0, 0], 5, 'tumor')).toThrow(RangeError)
     expect(() => evaluateFreeLesion(ras, -1, 'tumor')).toThrow(RangeError)
   })
+
+  it('uses continuous polylines for dural sinuses/Labbé vein and flags outside-cranium coordinates', () => {
+    const sss = evaluateFreeLesion([0, 48, 60], 5, 'tumor')
+    expect(sss.nearestStructures[0].structureId).toBe('veins_dural_sinuses')
+    expect(sss.nearestStructures[0].distanceMm).toBeLessThan(2)
+    expect(sss.recommendations[0].clearanceMm.duralSinuses).toBeLessThan(3)
+
+    const labbe = evaluateFreeLesion([72, -39, -10], 5, 'tumor')
+    expect(labbe.nearestStructures[0].structureId).toBe('veins_dural_sinuses')
+    expect(labbe.nearestStructures[0].distanceMm).toBeLessThan(2)
+
+    const outside = evaluateFreeLesion([80, 85, 90], 5, 'tumor')
+    expect(outside.isOutsideCranium).toBe(true)
+    expect(outside.interpretation).toContain('标准图谱颅腔外')
+  })
 })

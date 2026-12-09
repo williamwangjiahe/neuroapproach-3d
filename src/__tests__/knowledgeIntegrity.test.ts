@@ -4,6 +4,7 @@ import manifest from '../../public/assets/atlas/manifest.json'
 import { ANATOMY_CATALOG, ANATOMY_LAYERS, CRANIOMETRIC_LANDMARKS, HAIRLINE_CONTOUR_RAS } from '../data/anatomyCatalog'
 import { SURGICAL_APPROACHES } from '../data/approaches'
 import { LESION_SCENARIOS } from '../data/scenarios'
+import { RIBAS_SULCAL_KEYPOINTS } from '../data/sulcalKeypoints'
 import type { BilingualText, RasPoint3D } from '../types/neuro'
 
 const expectedScenarios = [
@@ -427,5 +428,22 @@ describe('clinical knowledge integrity', () => {
     ])
     expect(LESION_SCENARIOS.find(({ id }) => id === 'petroclival-tentorial')!.recommendations)
       .toContainEqual(expect.objectContaining({ approachId: 'modified-subtemporal', rank: 'alternative' }))
+  })
+
+  it('validates Ribas sulcal keypoints, aneurysm dome axes, and bilingual rules without parentheses', () => {
+    expect(RIBAS_SULCAL_KEYPOINTS).toHaveLength(7)
+    const cortexRight = structures.get('cortex_right')!.boundsRas
+    for (const kp of RIBAS_SULCAL_KEYPOINTS) {
+      expectBilingual(kp.name)
+      expectWithinBounds(kp.ras, cortexRight, 10)
+      expect(kp.skullReference.length).toBeGreaterThan(4)
+      expect(kp.clinicalSignificance.length).toBeGreaterThan(8)
+    }
+    const acoma = LESION_SCENARIOS.find(({ id }) => id === 'acoma-aneurysm')!
+    expect(acoma.domeDirectionRas).toBeDefined()
+    expect(acoma.domeDirectionRas![2]).toBeGreaterThan(0.8)
+    const bicoronal = SURGICAL_APPROACHES.find(({ id }) => id === 'subfrontal')!
+      .incisionVariants.find(({ id }) => id === 'subfrontal-bicoronal')!
+    expect(bicoronal.variantDuralOpening).toContain('双侧')
   })
 })

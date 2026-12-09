@@ -42,11 +42,11 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     contraindications: ['病变主体位于后颅窝或垂直向下延伸至下斜坡时，此骨窗通常难以提供目标视线。'],
     advantages: ['同一骨窗支持经外侧裂与额下方向。', '低位蝶骨嵴暴露有助于减少持续脑牵拉。'],
     limitations: ['高位前交通复合体或远侧鞍上延伸可受视角限制。', '外侧裂静脉、颞肌和面神经额支存在损伤风险。'],
-    positioning: { position: { zh: '仰卧位', en: 'Supine' }, headRotation: '向对侧转头，转幅随额下或经外侧裂视线调整。', headTilt: '轻度后伸，使额叶有向后离开前颅底的空间。', mayfieldPins: ['按骨质与切口范围选择远离薄颞鳞和额窦的固定区域。'], notes: '头部抬高，检查肩颈姿势与静脉回流。' },
+    positioning: { position: { zh: '仰卧位', en: 'Supine' }, headRotation: '向对侧转头，转幅随额下或经外侧裂视线调整。', headTilt: '轻度后伸，使额叶有向后离开前颅底的空间。', mayfieldPins: ['避开薄颞鳞、额窦、颅骨缝及切口线，核实双侧颅骨厚度后固定。'], notes: '头部抬高，检查肩颈姿势与静脉回流。' },
     incisionVariants: [
       {
         id: 'pterional-standard',
-        name: { zh: '经典发际内弧形翼点', en: 'Standard Yasargil' },
+        name: { zh: '经典发际内弧形翼点', en: 'Standard Yasargil pterional incision' },
         shape: 'curvilinear',
         isDefault: true,
         description: '由耳前沿发际内弯向额部。',
@@ -99,6 +99,8 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
           boneDrillingLabel: { zh: "蝶骨嵴外侧咬平区", en: "Lateral sphenoid ridge rongeuring" },
           sizeDescription: "翼点与蝶骨嵴为中心的约 44 × 40 mm 小骨瓣。",
         },
+        variantCraniotomyPearls: ['骨瓣位于颞上线下方并以翼点为中心，减少颞肌剥离。', '磨平蝶骨嵴外侧至脑膜眶带，无需广泛额眶掀翻。'],
+        variantDuralOpening: '围绕外侧裂近端作小弧形硬膜瓣，基底朝向蝶骨嵴方向翻开。',
         name: { zh: '微创迷你翼点', en: 'Minipterional' },
         shape: 'curvilinear',
         description: '沿发际作约 8 cm 的短弧形切口，围绕独立的小翼点骨瓣。',
@@ -119,11 +121,12 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     ],
     reachEnvelope: {
       coreRegions: [
-        { centerRas: [19, 10, -11], radiiRasMm: [23, 22, 17], rotationDeg: [0, 0, -16] },
+        { centerRas: [18, 12, -10], radiiRasMm: [25, 23, 18], rotationDeg: [0, 0, -16] },
         { centerRas: [36, -4, -3], radiiRasMm: [15, 22, 15] },
       ],
       extendedRegions: [
-        { centerRas: [11, 7, -1], radiiRasMm: [24, 29, 19] },
+        { centerRas: [10, 9, -2], radiiRasMm: [25, 30, 21] },
+        { centerRas: [18, 12, -20], radiiRasMm: [22, 22, 18] },
       ],
       anatomicalLimits: {
         superior: '额叶底与额盖',
@@ -219,9 +222,9 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
       },
       {
         id: 'lso-short-frontotemporal',
-        name: { zh: '额颞前发际短弧切口', en: 'Short frontotemporal hairline arc' },
+        name: { zh: '额颞发际弧形切口', en: 'Frontotemporal hairline arc' },
         shape: 'curvilinear',
-        description: '沿额颞前发际设计局限短弧，覆盖外侧额底和近端外侧裂的骨窗投影。',
+        description: '沿额颞前发际设计适度弧形切口，覆盖外侧额底与近端外侧裂的骨窗投影。',
         indications: ['高发际或显微夹闭目标局限于前循环，且影像提示短切口可提供所需视线。'],
         advantages: ['减少额颞头皮与颞肌的显露范围。'],
         limitations: ['外侧裂远段和需要宽角度器械操作的病变受限。'],
@@ -364,6 +367,8 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
           boneDrillingLabel: { zh: "眶顶内板骨嵴磨平区", en: "Orbital roof inner-table flattening" },
           sizeDescription: "约 35 × 21 mm 的低位眶上骨瓣，下缘沿外侧眶上缘。",
         },
+        variantCraniotomyPearls: ['麦卡蒂关键孔下缘避开眶内壁，先磨平眶顶内板骨嵴以降低额叶牵拉。', '核对额窦外侧界与眼动脉段颈内动脉邻近骨质。'],
+        variantDuralOpening: '沿眉弓骨窗下缘作基底朝眶顶的弧形硬膜瓣，硬膜外可按需处理前床突。',
         name: { zh: '眉弓外侧延伸锁孔切口', en: 'Extended lateral eyebrow incision' },
         shape: 'eyebrow',
         description: '沿眶上缘上方的眉弓外侧走行，向外沿鱼尾纹轻度延伸，切口与眼睑保持间距。',
@@ -668,6 +673,8 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
           boneDrillingLabel: { zh: "眶顶内板骨嵴磨平区", en: "Orbital roof inner-table flattening" },
           sizeDescription: "约 35 × 21 mm 的低位眶上骨瓣，下缘沿外侧眶上缘。",
         },
+        variantCraniotomyPearls: ['眉弓切口内端止于眶上切迹外侧，磨平眶顶内板减少额底抬高量。', '开放额窦时立即去除黏膜并可靠封闭。'],
+        variantDuralOpening: '基底朝前颅窝底翻开小型弧形硬膜瓣，优先开放视神经池释放脑脊液。',
         name: { zh: '眉弓锁孔切口', en: 'Supraorbital eyebrow keyhole' },
         shape: 'eyebrow',
         description: '沿眉毛外侧走行，内端在眶上切迹外侧。',
@@ -707,6 +714,8 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
           ],
           sizeDescription: "双额骨瓣跨中线，下缘沿双侧眶上缘。",
         },
+        variantCraniotomyPearls: ['游离双额骨瓣前先沿上矢状窦前段两侧作骨膜与硬膜安全剥离。', '若开放双侧额窦需行颅化并取带蒂骨膜瓣严密隔离。'],
+        variantDuralOpening: '双侧额底横行剪开硬膜，低位结扎并切断上矢状窦前 1/3 后离断前部大脑镰，保护双侧嗅束。',
         name: { zh: '双额冠状切口', en: 'Bicoronal' },
         shape: 'bicoronal',
         description: '发际线后由一侧耳前跨至对侧。',
@@ -859,11 +868,11 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     ],
     reachEnvelope: {
       coreRegions: [
-        { centerRas: [4, 22, 54], radiiRasMm: [15, 39, 24] },
+        { centerRas: [5, 21, 56], radiiRasMm: [18, 42, 26] },
         { centerRas: [4, 6, 17], radiiRasMm: [12, 24, 18] },
       ],
       extendedRegions: [
-        { centerRas: [6, 5, 38], radiiRasMm: [20, 48, 35], rotationDeg: [12, 0, 0] },
+        { centerRas: [7, 7, 45], radiiRasMm: [28, 52, 42], rotationDeg: [12, 0, 0] },
       ],
       anatomicalLimits: {
         superior: '上矢状窦与桥静脉',
@@ -984,6 +993,8 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
           boneDrillingLabel: { zh: "蝶骨嵴外侧咬平区", en: "Lateral sphenoid ridge rongeuring" },
           sizeDescription: "约 95 × 70 mm 的连续额颞顶骨瓣，前下方接蝶骨嵴，向后覆盖后岛叶与额顶岛盖。",
         },
+        variantCraniotomyPearls: ['覆盖环岛沟后界与中央沟下方投影，便于显露后岛叶长岛回与颞上回交界。', '保护汇入横窦或外侧裂的浅表引流静脉。'],
+        variantDuralOpening: '围绕后移扩大的外侧裂投影作长弧形硬膜瓣，注意保存跨裂隙或汇向 Labbé 的浅静脉。',
         name: { zh: '后延问号切口', en: 'Posterior question-mark' },
         shape: 'question-mark',
         description: '弧形切口向耳后顶颞区扩展。',
@@ -1019,19 +1030,19 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     ],
     reachEnvelope: {
       coreRegions: [
-        { centerRas: [38, -8, 2], radiiRasMm: [21, 38, 18], rotationDeg: [9, 0, 0] },
+        { centerRas: [42, -9, 4], radiiRasMm: [24, 40, 22], rotationDeg: [9, 0, 0] },
       ],
       extendedRegions: [
-        { centerRas: [29, -10, 3], radiiRasMm: [24, 44, 25] },
+        { centerRas: [37, -10, 5], radiiRasMm: [34, 48, 30] },
       ],
       anatomicalLimits: {
         superior: '额顶盖',
         inferior: '颞盖及下环岛沟',
         medial: '屏状核及内囊',
-        lateral: '中大脑动脉分支与浅静脉',
+        lateral: '大脑中动脉分支与浅静脉',
       },
       typicalTargets: ['岛叶', '外侧裂', '外侧壳核'],
-      blindSpots: ['内囊内侧', '越过后环岛沟的区域'],
+      blindSpots: ['内囊内侧', '后环岛沟后方深部穿支与长岛回盲区'],
     },
     craniotomy: {
       burrHolesRas: [[58.882396, 53.93127, -22.28335], [75.91223, 20.149329, 33.223818], [74.808413, 19.313003, -27.182591]],
@@ -1483,8 +1494,8 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     indications: ['上岩斜区、三叉神经腔及上部桥脑腹外侧病灶。', '需前岩骨切除以暴露上后颅窝硬膜及岩尖内侧。'],
     contraindications: ['主要病变在内听道以下、下斜坡或广泛向后颅窝延伸时，前岩骨窗往往覆盖有限。'],
     advantages: ['低位颞下方向缩短至上岩斜区的工作距离。', '前岩骨扩展可连接中颅窝与上方后颅窝。'],
-    limitations: ['牵拉颞叶或损伤拉贝静脉可导致静脉性梗死。', '岩段颈内动脉、耳蜗和大岩浅神经限制磨除范围。'],
-    positioning: { position: { zh: '侧卧位或仰卧转头位', en: 'Lateral or supine with head turn' }, headRotation: '患侧朝上，颞下工作面与视线对齐。', headTilt: '利用重力使颞叶离开中颅窝底，同时维持静脉回流。', mayfieldPins: ['固定点避开颞鳞薄骨和耳前计划切口。'], notes: '术前检查听力、颞骨气化与拉贝静脉引流。' },
+    limitations: ['牵拉颞叶或损伤拉贝静脉可导致静脉性梗死。', '岩段颈内动脉、耳蜗和岩浅大神经限制磨除范围。'],
+    positioning: { position: { zh: '侧卧位或仰卧转头位', en: 'Lateral or supine with head turn' }, headRotation: '患侧朝上，颞下工作面与视线对齐。', headTilt: '利用重力使颞叶离开中颅窝底，同时维持静脉回流。', mayfieldPins: ['固定点避开薄颞鳞、耳前计划切口、乳突气房及既往骨窗。'], notes: '术前检查听力、颞骨气化与拉贝静脉引流。' },
     incisionVariants: [
       {
         id: 'kawase-qmark',
@@ -1584,10 +1595,10 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
         [80.994588, -7.736492, -40.892011], [82.744756, -12.15939, -40.241515], [83.08009, -16.338734, -42.027823],
       ],
       boneDrillingLabel: { zh: "岩尖硬膜外磨除与中颅窝底修平区", en: "Extradural petrous apex drilling and middle fossa floor flattening" },
-      sizeDescription: '低位颞骨窗。前岩骨扩大部分根据岩尖和病变关系另行规划。',
+      sizeDescription: '低位颞骨窗咬平至中颅窝底，继以硬膜外抬起颞叶并在 Kawase 三角磨除前岩骨。',
       landmarkIds: ['zygomatic-root', 'pterion'],
-      pearls: ['确认大岩浅神经、三叉压迹、弓状隆起和岩嵴方位。', '影像评估岩尖气化与耳蜗边界。'],
-      duralOpening: '依据岩上窦与滑车神经关系计划切幕，保留颞底回流静脉。',
+      pearls: ['Kawase 前岩骨磨除三角以外侧岩浅大神经与下颌神经 V3、后外侧弓状隆起及耳蜗、内侧岩上窦与岩嵴为界。', '外板磨骨带用于颞鳞修平至中颅窝底，深部前岩骨三角已于颅底内面单独高亮标注。'],
+      duralOpening: '切开颞底硬膜及天幕游离缘，结扎或避开岩上窦并保护滑车神经与拉贝静脉。',
     },
     defaultEntryRas: [78.492192, 3.085633, -37.841563],
     defaultCameraUpRas: [0, 0, 1],
@@ -1607,7 +1618,7 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     contraindications: ['病变主要位于上斜坡前方或脑干正前方时，外侧视线可能受正常神经血管遮挡。'],
     advantages: ['可根据靶点调整向上、向前或向下的桥小脑角视线。', '可在合适的病例中保留听觉通路。'],
     limitations: ['内听道外侧端和某些脑干腹侧界面观察受限。', '需考虑小脑牵拉、静脉回流和乳突气房相关脑脊液漏。'],
-    positioning: { position: { zh: '侧卧位或仰卧转头位', en: 'Lateral or supine with head turn' }, headRotation: '同侧乳突及乳突后区显露，避免颈部过旋。', headTilt: '按目标脑池方向适度屈颈。', mayfieldPins: ['避开乳突后切口、薄骨和承重接触区域。'], notes: '侧卧、仰卧转头或其他体位取决于暴露及麻醉条件。' },
+    positioning: { position: { zh: '侧卧位或仰卧转头位', en: 'Lateral or supine with head turn' }, headRotation: '同侧乳突及乳突后区显露，避免颈部过旋。', headTilt: '按目标脑池方向适度屈颈。', mayfieldPins: ['避开乳突后切口、乳突气房、横窦乙状窦投影、薄骨及承重接触区。'], notes: '侧卧、仰卧转头或其他体位取决于暴露及麻醉条件。' },
     incisionVariants: [
       {
         id: 'retrosigmoid-linear',
@@ -1715,8 +1726,8 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
       boneDrillingLabel: { zh: "乳突与横窦乙状窦缘磨除带", en: "Mastoid and transverse-sigmoid sinus edge drilling" },
       sizeDescription: '横窦下、乙状窦后的可变大小骨窗。',
       landmarkIds: ['asterion', 'ts-junction', 'mastoid-tip'],
-      pearls: ['以静脉影像确定窦交界和优势侧。', '开放乳突气房时纳入重建和封闭计划。'],
-      duralOpening: '沿横窦及乙状窦侧形成可翻转硬膜瓣，以脑池显露和小脑松弛为目标。',
+      pearls: ['首孔常置于星点前下方并以 MRV 或 CTV 校核横窦乙状窦交界及优势侧。', '开放乳突气房须以骨蜡或肌片封闭，磨除内听道后壁时保护后半规管与高位颈静脉球。'],
+      duralOpening: '沿横窦及乙状窦缘作基底朝窦侧翻转的硬膜瓣，早期开放小脑延髓池释放脑脊液并保护枕动脉与乳突导静脉。',
     },
     defaultEntryRas: [71.137317, -76.24393, -59.098837],
     defaultCameraUpRas: [0, 0, 1],
@@ -1736,7 +1747,7 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     contraindications: ['腹侧枕骨大孔病灶若需越过延髓到达，应评估更外侧工作角。'],
     advantages: ['从后方接近内侧小脑、延髓背侧和第四脑室。', '选择小脑延髓裂通道可减少为获得显露而切开蚓部的需要。'],
     limitations: ['小脑外侧和脑干腹侧显露受限。', '需注意枕窦变异、颈枕稳定性及脑脊液漏。'],
-    positioning: { position: { zh: '俯卧位或侧俯卧位', en: 'Prone or park bench' }, headRotation: '以中线工作区为主，必要时作小幅偏转。', headTilt: '适度屈颈并保留下颌与胸壁间距。', mayfieldPins: ['固定点避开枕部切口，确认颈椎允许计划体位。'], notes: '确认气道、眼部和压力点。对枕颈交界病变评估伸屈稳定性。' },
+    positioning: { position: { zh: '俯卧位或侧俯卧位', en: 'Prone or park bench' }, headRotation: '以中线工作区为主，必要时作小幅偏转。', headTilt: '适度屈颈并保留下颌与胸壁间距。', mayfieldPins: ['避开枕部切口、窦汇及横窦投影、乳突气房与薄骨，并确认颈椎稳定性。'], notes: '确认气道、眼部和压力点。对枕颈交界病变评估伸屈稳定性。' },
     incisionVariants: [
       {
         id: 'suboccipital-midline',
@@ -1779,6 +1790,8 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
           burrHolesRas: [[39.74325, -120.908582, -48.310323]],
           sizeDescription: "同侧旁正中枕下骨窗，保留对侧枕骨。",
         },
+        variantCraniotomyPearls: ['旁正中骨窗保留对侧枕骨及中线枕窦，外侧接近乙状窦前应结合 MRV 核对优势窦。', '经小脑延髓裂向外上方牵开扁桃体可保护蚓部。'],
+        variantDuralOpening: '单侧旁正中弧形硬膜瓣，基底朝向上外侧横窦及乙状窦方向翻开，避开中线枕窦。',
         name: { zh: '枕下旁正中倒 U 切口', en: 'Paramedian inverted U' },
         shape: 'horseshoe',
         description: '偏向病变侧形成倒 U 枕下肌皮瓣。',
@@ -1863,7 +1876,7 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     contraindications: ['枕颈不稳或骨破坏累及关节时，需先明确稳定和重建策略。'],
     advantages: ['提供枕骨大孔腹外侧观察角，减少越过延髓的需要。', '可选择适合靶点的后髁、经髁、髁上或髁旁扩展。'],
     limitations: ['椎动脉、后组脑神经和舌下神经管限制工作区。', '髁处理范围影响枕颈稳定性。'],
-    positioning: { position: { zh: '侧俯卧位', en: 'Park bench' }, headRotation: '按枕颈交界暴露与硬膜内视线调整。', headTilt: '轻度屈颈并保留患侧肩颈工作空间。', mayfieldPins: ['避开枕下外侧切口，核对枕颈姿势和稳定性后固定。'], notes: '术前明确椎动脉发育、骨性走行和骨关节受累。' },
+    positioning: { position: { zh: '侧俯卧位', en: 'Park bench' }, headRotation: '按枕颈交界暴露与硬膜内视线调整。', headTilt: '轻度屈颈并保留患侧肩颈工作空间。', mayfieldPins: ['避开枕下外侧切口、乳突气房及横窦乙状窦投影，核对枕颈稳定性后固定。'], notes: '术前明确椎动脉发育、骨性走行和骨关节受累。' },
     incisionVariants: [
       {
         id: 'far-lateral-hockey',
@@ -2028,7 +2041,7 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
       boneDrillingLabel: { zh: "枕骨大孔后外侧缘与枕髁磨除区", en: "Posterolateral foramen magnum and condyle drilling" },
       sizeDescription: '同侧下枕骨窗延至枕骨大孔外侧缘，是否扩大至枕髁及寰椎取决于病变。',
       landmarkIds: ['inion', 'mastoid-tip', 'asterion'],
-      pearls: ['结合薄层CT及血管成像辨认枕髁、椎动脉和舌下神经管。', '骨窗样点覆盖枕外侧和颅底两处表面。'],
+      pearls: ['先在枕下三角及椎动脉静脉丛内确认椎动脉 V3 段与寰椎后弓椎动脉沟。', '磨除枕髁后内侧通常不超过三分之一，若选经髁窝扩展可保留枕髁关节面稳定性并保护舌下神经管。'],
       duralOpening: '按椎动脉硬膜穿入点和枕骨大孔边缘设计开膜。',
     },
     defaultEntryRas: [46.286997, -74.916351, -83.559129],
@@ -2042,7 +2055,7 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
   },
   {
     id: 'supracerebellar-infratentorial',
-    surgicalPose: surgicalPose('semi-sitting', 0, -25, 0, '半坐位 · 头居中 · 屈颈 25°'),
+    surgicalPose: surgicalPose('semi-sitting', 0, -45, 0, '半坐位 · 头居中 · 屈颈 45° 使小脑幕接近水平'),
     name: { zh: '幕下小脑上入路', en: 'Supracerebellar infratentorial approach' },
     shortName: { zh: '幕下小脑上', en: 'Supracerebellar infratentorial' },
     category: 'tentorial-incisura',
@@ -2050,7 +2063,7 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     contraindications: ['病变明显向幕上、外侧或大脑大静脉上方生长时，应比较其他路线。'],
     advantages: ['利用小脑上表面与小脑幕之间的天然间隙。', '可从下方观察松果体区与深静脉复合体的关系。'],
     limitations: ['陡峭小脑幕和桥静脉可限制角度。', '坐位需要评估静脉空气栓塞风险和麻醉条件。'],
-    positioning: { position: { zh: '俯卧位或经评估的半坐位', en: 'Prone or selected semisitting' }, headRotation: '中线方向为主，旁正中变式随静脉分布调整。', headTilt: '调整屈颈使幕下间隙成为有效工作线。', mayfieldPins: ['固定点留出中线枕部窗口，并考虑体位相关压力和受力。'], notes: '选择半坐位时需进行相应麻醉评估与空气栓塞监测。' },
+    positioning: { position: { zh: '俯卧位或经评估的半坐位', en: 'Prone or selected semisitting' }, headRotation: '中线方向为主，旁正中变式随静脉分布调整。', headTilt: '充分屈颈使小脑幕接近水平并保留下颌与胸壁两横指间距。', mayfieldPins: ['避开高位枕下切口、窦汇及横窦投影与薄骨，并兼顾半坐位轴向受力。'], notes: '选择半坐位时需经术前心脏超声排查卵圆孔未闭并备妥经食管超声与中心静脉空气栓塞监测。' },
     incisionVariants: [
       {
         id: 'scit-paramedian-linear',
@@ -2070,6 +2083,8 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
           burrHolesRas: [[27.166397, -131.64543, -39.712692]],
           sizeDescription: "窦汇外侧的高位旁正中横窦下窗。",
         },
+        variantCraniotomyPearls: ['旁正中骨窗避开中线窦汇及正中蚓部上表面粗大桥静脉，横窦显露以刚好见到下缘为度。', '术中可通过小脑上表面外侧走廊观察四叠体池并减少蚓部静脉牵拉。'],
+        variantDuralOpening: '沿同侧横窦下缘作基底朝横窦翻开的弧形硬膜瓣，注意保护小脑上桥静脉汇入处。',
         name: { zh: '高位枕下旁正中直切口', en: 'High paramedian linear' },
         shape: 'linear',
         description: '在枕外隆凸外侧，沿高位旁正中横窦下窗作短直线。',
@@ -2163,7 +2178,7 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     name: { zh: '内镜经鼻入路', en: 'Endoscopic endonasal approach' },
     shortName: { zh: '内镜经鼻', en: 'Endonasal' },
     category: 'ventral-skull-base',
-    indications: ['中线鞍内病变，以及选择性位于双侧颈内动脉之间的鞍结节患者。'],
+    indications: ['中线鞍内病变，以及病变主体位于双侧颈内动脉之间的选择性鞍结节病变。'],
     contraindications: ['病变显著超出视神经或颈内动脉外侧、血管包绕严重或缺少可靠颅底重建条件时，需评估经颅方案。'],
     advantages: ['从腹侧沿中线接近蝶窦、鞍底及鞍结节。', '适宜病例可从内下方评估视神经管及视交叉受压。'],
     limitations: ['外侧角度受视神经、颈内动脉及鼻腔通道约束。', '脑脊液漏、鼻腔并发症及颈内动脉损伤需重点评估。'],
@@ -2219,7 +2234,7 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
   },
   {
     id: 'trauma-hemispheric-flap',
-    surgicalPose: surgicalPose('supine', 30, 0, 0, '仰卧位 · 对侧转头 30° · 术侧凸面朝上'),
+    surgicalPose: surgicalPose('supine', 45, 0, 0, '仰卧位 · 对侧转头 45° · 术侧凸面朝上'),
     name: { zh: '大骨瓣半球减压入路', en: 'Hemispheric decompressive flap' },
     shortName: { zh: '半球大骨瓣', en: 'Hemispheric flap' },
     category: 'hemispheric-decompression',
@@ -2227,7 +2242,7 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     contraindications: ['严重凝血障碍、不可逆损伤和治疗目标等因素需在急诊综合评估；恶性梗死与外伤适应证分别判定。'],
     advantages: ['显露大范围额颞顶凸面，可清除血肿或为病变半球提供扩张空间。', '低位颞部减压可覆盖中颅窝底附近。'],
     limitations: ['可能发生外疝、出血、积液、感染或后期颅骨修补相关并发症。', '急性血肿需同时判断骨瓣能否安全复位。'],
-    positioning: { position: { zh: '仰卧位', en: 'Supine' }, headRotation: '在颈椎安全允许下，使患侧凸面朝上并保留麻醉通道。', headTilt: '维持静脉回流并避免低血压。', mayfieldPins: ['颅骨骨折或骨质风险存在时评估非穿透式头托。'], notes: '创伤患者先评估颈椎、全身损伤和颅骨固定条件。' },
+    positioning: { position: { zh: '仰卧位', en: 'Supine' }, headRotation: '在颈椎安全允许下，使患侧凸面朝上并保留麻醉通道。', headTilt: '维持静脉回流并避免低血压。', mayfieldPins: ['颅骨骨折、颅骨极薄或急诊去骨瓣时评估非穿透式马蹄形头托，使用头钉需避开骨折线、额窦及薄颞鳞。'], notes: '创伤患者先评估颈椎、全身损伤和颅骨固定条件。' },
     incisionVariants: [
       {
         id: 'trauma-rqm',
@@ -2367,11 +2382,11 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
     ],
     reachEnvelope: {
       coreRegions: [
-        { centerRas: [47, -10, 32], radiiRasMm: [31, 63, 43] },
-        { centerRas: [51, -9, -3], radiiRasMm: [26, 42, 23] },
+        { centerRas: [47, -10, 32], radiiRasMm: [42, 68, 48] },
+        { centerRas: [51, -9, -3], radiiRasMm: [28, 44, 24] },
       ],
       extendedRegions: [
-        { centerRas: [39, -12, 24], radiiRasMm: [43, 72, 56] },
+        { centerRas: [46, -11, 27], radiiRasMm: [54, 78, 62] },
       ],
       anatomicalLimits: {
         superior: '上矢状窦和旁窦皮质',
@@ -2419,7 +2434,7 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
       boneDrillingLabel: { zh: "蝶骨嵴与中颅窝底颞鳞咬平区", en: "Sphenoid ridge and middle fossa floor rongeuring" },
       sizeDescription: '五孔额颞顶骨窗，前达额部凸面，后达人字缝区，颞部下缘贴近中颅窝底。',
       landmarkIds: ['pterion', 'bregma', 'zygomatic-root'],
-      pearls: ['开窗规划同时考虑血肿范围、静脉窦和减压目标。', '根据病因、术中肿胀和临床需要决定骨瓣处置。'],
+      pearls: ['中线骨缘距上矢状窦保留约 2 至 3 厘米以避开矢状窦及静脉湖，颞鳞咬平至中颅窝底解除钩回疝压迫。', '依适应证区分急性硬膜下血肿是否复位骨瓣，恶性脑梗死需行去骨瓣配合扩张性硬膜修补。'],
       duralOpening: '依适应证分阶段打开硬膜，评估回流及脑膨出并规划扩张性修补。',
     },
     defaultEntryRas: [93.011873, -14.376907, -4.012306],
@@ -2440,5 +2455,15 @@ const approaches: Omit<SurgicalApproach, 'incision'>[] = [
 
 export const SURGICAL_APPROACHES: SurgicalApproach[] = approaches.map((approach) => {
   const { description, pointsRas, protectivePearls } = approach.incisionVariants.find(({ isDefault }) => isDefault)!
+  if (approach.id === 'subtemporal-kawase') {
+    return {
+      ...approach,
+      craniotomy: {
+        ...approach.craniotomy,
+        boneDrillingLabel: { zh: '颞鳞下缘咬平至中颅窝底', en: 'Temporal squama rongeuring flush to middle fossa floor' },
+      },
+      incision: { description, pointsRas, protectivePearls },
+    }
+  }
   return { ...approach, incision: { description, pointsRas, protectivePearls } }
 })

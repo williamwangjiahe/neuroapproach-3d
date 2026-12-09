@@ -66,7 +66,8 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     region: { zh: '前交通动脉复合体', en: 'Anterior communicating artery complex' },
     lesionCenterRas: [1, 19, -3],
     lesionRadiusMm: 4,
-    clinicalVignette: '成人突发雷击样头痛，前纵裂及鞍上池有蛛网膜下腔积血。教学病例讨论选择显微夹闭后的暴露方式。',
+    domeDirectionRas: [0, 0.25, 0.97],
+    clinicalVignette: '成人突发雷击样头痛，前纵裂及鞍上池有蛛网膜下腔积血。教学病例讨论选择显微夹闭的手术暴露方式。',
     imagingSummary: 'CTA示前交通动脉瘤，瘤顶向上，右侧A1优势。术前应确认双侧A2叉口、瘤颈及穿支关系。',
     keyAnatomicalRelations: ['额底、视交叉及双侧A1构成早期定位标志。', '穿支及Heubner回返动脉可能位于瘤体后方或邻近瘤颈。'],
     recommendations: [
@@ -105,6 +106,7 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     region: { zh: '床突旁与外侧裂近端', en: 'Paraclinoid and proximal Sylvian region' },
     lesionCenterRas: [14, 1, -15],
     lesionRadiusMm: 5,
+    domeDirectionRas: [0.45, -0.75, -0.48],
     clinicalVignette: '成人右侧动眼神经麻痹，CTA显示颈内动脉后交通段动脉瘤。对照分支为大脑中动脉分叉动脉瘤。',
     imagingSummary: '示例坐标取右后交通起点。大脑中动脉对照病灶则位于更外侧，应分别评估前脉络膜动脉与M2起始支。',
     keyAnatomicalRelations: ['后交通动脉起始处邻颈内动脉后外侧、动眼神经与前脉络膜动脉。', '大脑中动脉分叉病灶邻近M1、M2及豆纹动脉。'],
@@ -127,12 +129,17 @@ export const LESION_SCENARIOS: LesionScenario[] = [
         step('核对床突旁颈内动脉和后交通、前脉络膜动脉起点，或沿 M1 观察分叉。', ['arteries_willis_anterior', 'arteries_mca_right'], ['arteries_willis_anterior', 'arteries_mca_right', 'cn3_4_6_ocular'], '依据瘤型分别定位近端和流出支。', '瘤顶可遮挡动眼神经或细小分支。'),
         step('比较瘤颈、穿支及邻近神经的不同工作角。', ['arteries_willis_anterior', 'arteries_mca_right', 'cn3_4_6_ocular'], ['arteries_willis_anterior', 'arteries_mca_right', 'cn3_4_6_ocular'], '核对母动脉与流出支通畅性。', '额外床突显露仍无法保证瘤颈背面可见。'),
       ]),
-      route('transsylvian-insular', 'conditional', 76, '适合外侧显露占主导的大脑中动脉分叉亚型，风险模型仍以具体动脉影像为准。', '可直接比较M2分支与瘤颈关系。', '床突旁近端控制需求高时需改变骨窗和视线。', [
-        step('骨窗覆盖近端外侧裂。', ['skull_vault', 'skull_base'], ['cortex_right'], '将导航定位与血管分叉位置对应。', '窗位过后限制近端M1观察。'),
-        step('辨认裂隙静脉和额盖、颞盖。', ['cortex_right', 'arteries_mca_right'], ['veins_dural_sinuses', 'arteries_mca_right'], '选择保留主要静脉的裂隙面。', '粗暴牵开可撕裂静脉。'),
-        step('确认M1近端和两条主要M2干。', ['arteries_mca_right'], ['arteries_mca_right', 'basal_ganglia_right'], '回顾豆纹动脉供血范围。', '从远端分支误认瘤顶方向会影响近端控制。'),
-        step('观察分叉角、穿支及夹闭后血流。', ['arteries_mca_right'], ['arteries_mca_right'], '核对每条保留的M2。', '夹叶可遮挡小分支起点。'),
-      ]),
+      {
+        ...route('transsylvian-insular', 'conditional', 76, '适合外侧显露占主导的大脑中动脉分叉亚型，本对照路径已自动切换至右侧 M1/M2 分叉靶点，风险模型仍以具体动脉影像为准。', '可直接比较M2分支与瘤颈关系。', '床突旁近端控制需求高时需改变骨窗和视线。', [
+          step('骨窗覆盖近端外侧裂。', ['skull_vault', 'skull_base'], ['cortex_right'], '将导航定位与血管分叉位置对应。', '窗位过后限制近端M1观察。'),
+          step('辨认裂隙静脉和额盖、颞盖。', ['cortex_right', 'arteries_mca_right'], ['veins_dural_sinuses', 'arteries_mca_right'], '选择保留主要静脉的裂隙面。', '粗暴牵开可撕裂静脉。'),
+          step('确认M1近端和两条主要M2干。', ['arteries_mca_right'], ['arteries_mca_right', 'basal_ganglia_right'], '回顾豆纹动脉供血范围。', '从远端分支误认瘤顶方向会影响近端控制。'),
+          step('观察分叉角、穿支及夹闭后血流。', ['arteries_mca_right'], ['arteries_mca_right'], '核对每条保留的M2。', '夹叶可遮挡小分支起点。'),
+        ]),
+        targetOverrideRas: [33, 0, -7],
+        targetOverrideRadiusMm: 5,
+        targetOverrideLabel: { zh: '大脑中动脉分叉对照靶点', en: 'MCA bifurcation comparative target' },
+      },
     ],
     references: [
       ...anatomicalReferences('Part 2, Chapter 3: Aneurysms, posterior communicating and middle cerebral arteries', 'Posterior Communicating Artery Aneurysm'),
@@ -154,8 +161,8 @@ export const LESION_SCENARIOS: LesionScenario[] = [
       route('transsylvian-insular', 'primary', 88, '血肿外侧接近岛叶时，可对比经天然裂隙到血肿外侧面的路径。', '可减少穿越额颞盖皮质的范围。', '外侧裂静脉、岛叶分支与穿支限制入脑点。', [
         step('额颞窗定向至外侧裂投影。', ['skull_vault', 'skull_base'], ['cortex_right'], '结合CT确认血肿最外侧投影。', '仅靠体表投影易偏离血肿长轴。'),
         step('检查浅静脉、额盖与颞盖间隙。', ['cortex_right', 'arteries_mca_right'], ['veins_dural_sinuses', 'arteries_mca_right'], '选择保留主要静脉的可用裂隙段。', '脑肿胀可能使裂隙难以辨认。'),
-        step('辨认岛叶面和邻近M2分支。', ['arteries_mca_right', 'basal_ganglia_right'], ['arteries_mca_right', 'basal_ganglia_right'], '将计划入点与外囊侧血肿边界对应。', '外观正常的小支可能供应重要组织。'),
-        step('在血肿深缘核对内囊方向。', ['basal_ganglia_right'], ['basal_ganglia_right', 'thalamus_right'], '保留内侧可疑穿支及邻近纤维。', '深壁盲目扩大可加重运动功能损害。'),
+        step('辨认岛叶皮质表面和邻近M2分支。', ['cortex_right', 'arteries_mca_right', 'basal_ganglia_right'], ['arteries_mca_right', 'basal_ganglia_right'], '将计划入点与外囊侧血肿边界对应。', '外观正常的小支可能供应重要组织。'),
+        step('在血肿深缘核对内囊后肢及运动传导束方向。', ['basal_ganglia_right'], ['basal_ganglia_right', 'thalamus_right'], '保留内侧可疑穿支及内囊后肢纤维。', '深壁盲目扩大可加重运动功能损害。'),
       ]),
       route('transcortical-convexity', 'conditional', 76, '血肿向可定位的非关键皮质或脑沟延伸时，可评估表面至血肿的直接走廊。', '窗口可按血肿长轴和表面距离调整。', '皮质与白质通路受累随选点变化。', [
         step('依据影像确定实际凸面窗口。', ['skull_vault'], ['cortex_right'], '术前核对神经导航靶线。', '固定模板窗不适用于不同血肿形态。'),
@@ -174,15 +181,15 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     region: { zh: '小脑与后颅窝', en: 'Cerebellum and posterior fossa' },
     lesionCenterRas: [15, -64, -36],
     lesionRadiusMm: 18,
-    clinicalVignette: '成人突发共济失调、呕吐并出现意识下降。教学病例包含后颅窝占位效应与急性脑积水。',
-    imagingSummary: 'CT示旁正中小脑半球血肿，压迫第四脑室及后方脑干池。术前重视进展和脑干受压。',
-    keyAnatomicalRelations: ['血肿内侧邻第四脑室及蚓部。', '下外侧邻小脑后下动脉分支和小脑扁桃体。'],
+    clinicalVignette: '成人突发共济失调、呕吐并出现意识下降，符合小脑出血血肿直径大于 3 厘米、体积约 15 毫升以上伴脑干受压或梗阻性脑积水的手术指征讨论语境。',
+    imagingSummary: 'CT示旁正中小脑半球血肿，压迫第四脑室及后方脑干池。术前重视神经功能恶化、脑干受压与急性脑积水。',
+    keyAnatomicalRelations: ['血肿内侧影像邻近第四脑室及蚓部，深部清除仍应保留未破入脑室的室壁界限。', '下外侧邻小脑后下动脉分支和小脑扁桃体。'],
     recommendations: [
       route('midline-suboccipital', 'primary', 94, '后正中窗口可覆盖旁正中血肿及中央后颅窝减压方向。', '可评估第四脑室周围受压。', '外侧血肿延伸需要额外工作角。', [
         step('确定枕骨大孔、枕外隆凸和后颅窝硬膜边界。', ['skull_vault', 'skull_base'], ['veins_dural_sinuses'], '结合骨窗与窦汇影像。', '枕窦变异可影响开膜。'),
         step('识别小脑表面膨隆与扁桃体方向。', ['cerebellum'], ['cerebellum', 'arteries_posterior'], '核对血肿离表面最近点。', '牵拉拥挤的后颅窝组织可加重损伤。'),
-        step('观察血肿腔与第四脑室的关系。', ['cerebellum', 'ventricles'], ['brainstem', 'arteries_posterior'], '保持对室底与小脑深核方向的判断。', '深部探查可能接近室底。'),
-        step('在深壁评估脑干方向及减压范围。', ['cerebellum', 'brainstem', 'ventricles'], ['brainstem', 'arteries_posterior'], '核对中线脑脊液通路和脑干受压。', '止血或探查过程中可能伤及小脑动脉分支。'),
+        step('评估血肿腔内侧壁与影像邻近的第四脑室方向。', ['cerebellum'], ['ventricles', 'brainstem', 'arteries_posterior'], '保持对室壁与小脑深核界限的判断，非破入脑室不常规穿入第四脑室底。', '深部盲目探查可能穿透室壁伤及第四脑室底。'),
+        step('在深壁评估脑干减压充分性而非直接暴露脑干实质。', ['cerebellum'], ['brainstem', 'ventricles', 'arteries_posterior'], '以脑干周围脑池回流与中线脑脊液通路改善评估减压。', '止血或探查过程中可能伤及小脑动脉分支与脑干。'),
       ]),
       route('retrosigmoid', 'conditional', 65, '当血肿显著外侧化且外侧窗能覆盖减压目标时可讨论。', '对部分外侧半球病灶可缩短工作距离。', '中央减压及第四脑室视角有限。', [
         step('由横窦下和乙状窦后定位外侧枕下窗。', ['skull_vault', 'veins_dural_sinuses'], ['veins_dural_sinuses'], '将血肿外侧缘投影与窦边界对照。', '窦损伤可导致出血和回流障碍。'),
@@ -273,8 +280,8 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     recommendations: [
       route('subtemporal-kawase', 'primary', 91, '上岩斜和中颅窝侧扩展可从前岩骨方向观察。', '缩短至上岩尖内侧和桥脑腹外侧的距离。', '颞底静脉、三叉神经和岩骨限制显露。', [
         step('低位颞骨窗贴近中颅窝底。', ['skull_vault', 'skull_base'], ['cortex_right'], '对照颧弓根与岩尖投影。', '过高骨窗增加颞叶牵拉。'),
-        step('辨认岩嵴、岩尖及三叉神经腔入口。', ['skull_base', 'cn5_trigeminal'], ['cn5_trigeminal', 'veins_dural_sinuses'], '先核对拉贝静脉引流和岩段骨窗。', '硬膜抬起可牵扯大岩浅神经。'),
-        step('比较幕缘、岩上窦与滑车神经方向。', ['dura_falx_tentorium', 'cn3_4_6_ocular'], ['cn3_4_6_ocular', 'veins_dural_sinuses'], '将三叉神经与滑车神经分别定位。', '移位神经可能贴于幕缘。'),
+        step('辨认岩嵴、岩尖及三叉神经腔入口。', ['skull_base', 'cn5_trigeminal'], ['cn5_trigeminal', 'veins_dural_sinuses', 'arteries_willis_anterior'], '先核对拉贝静脉引流与 Kawase 前岩骨磨除三角边界。', '硬膜抬起可牵扯岩浅大神经，磨除过深或偏外可伤及岩段颈内动脉或耳蜗。'),
+        step('比较幕缘、岩上窦与滑车神经方向。', ['dura_falx_tentorium', 'cn3_4_6_ocular'], ['cn3_4_6_ocular', 'veins_dural_sinuses'], '将上岩斜区沿幕缘走行的滑车神经与近岩尖 Dorello 管的展神经分开定位。', '移位神经可能贴于幕缘。'),
         step('观察瘤体脑桥侧界面及穿支。', ['brainstem', 'arteries_posterior', 'cn5_trigeminal'], ['brainstem', 'arteries_posterior', 'cn3_4_6_ocular'], '判断是否保留粘连于穿支的界面。', '动脉包绕区内强行分离可损伤脑干穿支。'),
       ]),
       route('modified-subtemporal', 'alternative', 84, '附着偏上幕缘且岩尖骨性阻挡有限时，可比较颧弓扩展后的经幕视角。', '获得较低的颞下角度，可从幕切迹看向上后颅窝。', '低位拉贝静脉、滑车神经或岩尖本身可能限制视线。', [
@@ -361,7 +368,7 @@ export const LESION_SCENARIOS: LesionScenario[] = [
       route('transsylvian-insular', 'primary', 90, '血管巢以裂隙侧为主时，外侧裂窗能较早辨认MCA供血构型。', '可观察近端与跨行供血支。', '深面供血和表浅引流的处理顺序依赖个体血管图谱。', [
         step('骨窗覆盖计划用于定位的裂隙段。', ['skull_vault', 'skull_base'], ['cortex_right'], '将DSA供血方向与表面定位对照。', '仅凭血管巢中心定位会漏掉供血近端。'),
         step('识别浅引流静脉和裂隙动脉。', ['cortex_right', 'arteries_mca_right', 'veins_dural_sinuses'], ['veins_dural_sinuses', 'arteries_mca_right'], '保留主要引流，并区分非畸形回流。', '早期闭塞引流可导致血管巢充血。'),
-        step('分辨终末入巢支、跨行支和深穿支。', ['arteries_mca_right', 'basal_ganglia_right'], ['arteries_mca_right', 'basal_ganglia_right'], '结合血管造影追踪跨行分支的远端。', '将跨行支视为单纯供血可造成缺血。'),
+        step('分辨终末入巢支、跨行支和深穿支。', ['arteries_mca_right', 'cortex_right'], ['arteries_mca_right', 'cortex_right'], '结合血管造影追踪跨行分支的远端。', '将跨行支视为单纯供血可造成缺血。'),
         step('沿血管巢边界核对残余分流与引流状态。', ['arteries_mca_right', 'veins_dural_sinuses'], ['arteries_mca_right', 'veins_dural_sinuses', 'cortex_right'], '按计划影像复核全巢分流。', '深面残余分流可被表面组织遮挡。'),
       ]),
       route('transcortical-convexity', 'alternative', 82, '皮质表面成分占主导且定位可保留功能区时，凸面窗可形成直接视线。', '表浅血管巢与引流静脉易于整体定位。', '来自裂隙深部的供血支较晚显露。', [
@@ -387,9 +394,9 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     recommendations: [
       route('trauma-hemispheric-flap', 'primary', 97, '广泛半球占位需要覆盖相应额颞顶范围，具体处置由临床病因决定。', '同一骨窗便于广泛显露并评估颞底减压。', '需区分血肿清除是否可复位骨瓣，以及梗死对照的扩张性减压目标。', [
         step('确定大骨瓣前后范围及低位颞部下界。', ['skull_vault', 'skull_base'], ['veins_dural_sinuses'], '结合CT核对骨折、窦边界和凸面范围。', '过小骨窗可限制减压或形成边缘勒压。'),
-        step('按病因评估整个凸面硬膜及张力。', ['cortex_right', 'dura_falx_tentorium'], ['cortex_right', 'veins_dural_sinuses'], '保留主要静脉并监测脑膨出。', '快速失压或静脉撕裂可伴新出血。'),
-        step('观察血肿膜下界面或梗死脑组织肿胀范围。', ['cortex_right', 'arteries_mca_right'], ['cortex_right', 'arteries_mca_right', 'veins_dural_sinuses'], '按两种病因分别确定处理目标。', '仅对比凸面肿胀可能漏掉深部或对侧出血。'),
-        step('核对颞底、硬膜开口及骨窗整体减压。', ['cortex_right', 'skull_base'], ['cortex_right', 'veins_dural_sinuses'], '结合术中所见和术后计划复核减压及止血。', '骨缘和硬膜缘可导致局部受压。'),
+        step('按病因评估骨窗下方硬膜张力与静脉引流。', ['cortex_right', 'veins_dural_sinuses'], ['cortex_right', 'veins_dural_sinuses'], '保留主要桥静脉并监测脑膨出。', '快速失压或静脉撕裂可伴新出血。'),
+        step('观察血肿膜下与皮质界面，或梗死对照的脑肿胀范围。', ['cortex_right', 'arteries_mca_right'], ['cortex_right', 'arteries_mca_right', 'veins_dural_sinuses'], '急性硬膜下血肿先止血清除血块与桥静脉出血源，恶性梗死对照则重在充分减压。', '仅对比凸面肿胀可能漏掉深部或对侧出血。'),
+        step('核对中线距上矢状窦留边、颞底咬平与扩张性硬膜处理。', ['cortex_right', 'skull_base'], ['cortex_right', 'veins_dural_sinuses'], '结合术中所见和术后计划复核减压及止血，颞鳞咬平至中颅窝底解除钩回疝压迫。', '骨缘和硬膜缘可导致局部受压。'),
       ]),
       route('transcortical-convexity', 'conditional', 45, '仅用于另一个局限性凸面血肿亚型的骨窗对照，需要与广泛占位病例分开判断。', '可针对有限表面血肿实施局部暴露。', '无法为本例广泛半球肿胀提供相同减压范围。', [
         step('在局限亚型中将小骨窗对准影像投影。', ['skull_vault'], ['veins_dural_sinuses'], '先比较全颅CT的占位与对侧损伤。', '按局限窗处理广泛占位会减压不足。'),
@@ -413,7 +420,7 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     lesionCenterRas: [17, -34, -37],
     lesionRadiusMm: 5,
     clinicalVignette: '典型三叉神经痛或原发性面肌痉挛在各自临床路径中完成评估后，学习显微减压的不同观察高度。',
-    imagingSummary: '高分辨率T2及血管成像拟显示右侧神经根邻近血管。三叉亚型关注V根，面肌痉挛亚型关注VII根出脑干区。',
+    imagingSummary: '高分辨率T2及血管成像拟显示右侧神经根邻近血管。三叉神经痛亚型关注 V 根入脑桥区与小脑上动脉，面肌痉挛亚型关注 VII 根出脑干区与小脑前下/后下/椎动脉。',
     keyAnatomicalRelations: ['三叉神经根位于较高的桥小脑角，常涉及小脑上动脉。', '面神经根部更尾侧，关注小脑前下动脉、小脑后下动脉和椎动脉变异。'],
     recommendations: [
       route('retrosigmoid', 'primary', 97, '可通过较上或较下的乙状窦后窗口分别评估V根或VII根。', '可沿脑池间隙在直视下判断神经血管关系。', '责任血管、神经走行和岩静脉回流需个体化确认。', [
@@ -445,7 +452,7 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     recommendations: [
       route('far-lateral', 'primary', 96, '腹外侧病灶可经同侧远外侧显露评估椎动脉和延髓界面。', '能减少为观察腹侧靶点而牵拉延髓。', '操作范围受椎动脉、舌下神经管和枕髁稳定性约束。', [
         step('确定枕骨大孔外缘、枕髁和寰椎方向。', ['skull_base', 'skull_vault'], ['arteries_posterior'], '用薄层CT及CTA比较关节面与动脉骨性走行。', '椎动脉沟的位置可变。'),
-        step('辨认椎动脉硬膜穿入点及后组神经方向。', ['arteries_posterior', 'cn9_12_lower'], ['arteries_posterior', 'cn9_12_lower'], '确认环枕沟深部和静脉丛。', '进入术区的椎动脉分支可被静脉丛遮盖。'),
+        step('辨认椎动脉硬膜穿入点及后组神经方向。', ['arteries_posterior', 'cn9_12_lower'], ['arteries_posterior', 'cn9_12_lower'], '确认寰椎后弓椎动脉沟深部与枕下静脉丛。', '进入术区的椎动脉分支可被静脉丛遮盖。'),
         step('沿枕骨大孔外侧观察延髓和肿瘤外缘。', ['brainstem', 'cn9_12_lower'], ['brainstem', 'cn9_12_lower', 'arteries_posterior'], '以实际工作角决定有无髁部扩展必要。', '枕髁过度磨除可导致不稳。'),
         step('核对延髓软膜、穿支及后组神经粘连界面。', ['brainstem', 'arteries_posterior', 'cn9_12_lower'], ['brainstem', 'arteries_posterior', 'cn9_12_lower'], '保留与延髓穿支或神经紧密粘连的功能界面。', '强行分离可造成吞咽障碍或脑干缺血。'),
       ]),
@@ -468,7 +475,7 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     lesionRadiusMm: 10,
     clinicalVignette: '以侧脑室三角区肿物为主例，加入室间孔附近胶样囊肿作为不同靶点对照。',
     imagingSummary: '主例的增强灶位于右侧脑室三角区，示例坐标取该灶。胶样囊肿对照位于第三脑室前上部，需单独确定室间孔及脑积水。',
-    keyAnatomicalRelations: ['三角区壁邻视放射，内侧可见脉络丛及深部静脉。', '室间孔前后缘邻穹隆柱和深部静脉汇入区。'],
+    keyAnatomicalRelations: ['三角区壁外上方邻视放射，内侧可见脉络丛及深部静脉。', '室间孔前上缘邻穹隆柱与穹隆体，后外侧缘邻丘脑前结节、丘纹静脉与大脑内静脉汇合区。'],
     recommendations: [
       route('transcortical-convexity', 'primary', 90, '主例可比较功能影像支持的上顶叶经脑沟方向。', '可对准三角区外上方目标。', '通道取决于视放射、语言网络与室周白质。', [
         step('对照MRI标记从顶叶到三角区的窗口。', ['skull_vault', 'cortex_right'], ['veins_dural_sinuses', 'cortex_right'], '导航规划时纳入视放射方向。', '较短几何路径可能经过关键功能束。'),
@@ -476,12 +483,17 @@ export const LESION_SCENARIOS: LesionScenario[] = [
         step('辨认脑室腔、三角区脉络丛和深侧边界。', ['ventricles', 'thalamus_right'], ['thalamus_right', 'veins_deep_galen'], '在脑移位后重新核对方向。', '过早牵拉脉络丛可影响引流。'),
         step('评估肿瘤供血、脉络裂和室壁关系。', ['ventricles', 'veins_deep_galen'], ['veins_deep_galen', 'thalamus_right', 'hippocampus_right'], '根据附着部位辨认深侧正常组织。', '室壁过度牵开可损害视放射。'),
       ]),
-      route('anterior-interhemispheric', 'conditional', 79, '仅用于室间孔胶样囊肿对照，经前部脑室观察室间孔。', '可从中线建立前部脑室窗口。', '靠近穹隆与深静脉，不覆盖后外侧三角区主例。', [
-        step('确定前额旁正中窗口和上矢状窦。', ['skull_vault', 'veins_dural_sinuses'], ['veins_dural_sinuses'], '评估桥静脉间隙。', '窦旁静脉湖可位于计划钻孔下。'),
-        step('沿纵裂确认胼周动脉与胼胝体。', ['dura_falx_tentorium', 'corpus_callosum', 'arteries_willis_anterior'], ['arteries_willis_anterior', 'cortex_right'], '确认胼胝体前部与室间孔的对应。', '可将扣带回误作胼胝体。'),
-        step('辨认侧脑室、脉络丛和室间孔静脉关系。', ['ventricles', 'corpus_callosum', 'veins_deep_galen'], ['veins_deep_galen', 'corpus_callosum'], '核对穹隆柱位置并选择保留记忆结构的观察角。', '过度扩大孔缘会危及穹隆。'),
-        step('复核囊肿附着及室间孔通畅性。', ['ventricles', 'corpus_callosum'], ['corpus_callosum', 'veins_deep_galen'], '评估囊壁与深静脉的贴附范围。', '牵拉囊壁可伤穹隆或静脉。'),
-      ]),
+      {
+        ...route('anterior-interhemispheric', 'conditional', 79, '仅用于室间孔胶样囊肿对照，本对照路径已自动切换至室间孔靶点，经前纵裂胼胝体前部观察室间孔。', '可从中线建立前部脑室窗口。', '靠近穹隆柱与深静脉汇合处，不覆盖后外侧三角区主例。', [
+          step('确定前额旁正中窗口和上矢状窦。', ['skull_vault', 'veins_dural_sinuses'], ['veins_dural_sinuses'], '评估桥静脉间隙。', '窦旁静脉湖可位于计划钻孔下。'),
+          step('沿纵裂确认胼周动脉与胼胝体。', ['dura_falx_tentorium', 'corpus_callosum', 'arteries_willis_anterior'], ['arteries_willis_anterior', 'cortex_right'], '确认胼胝体前部与室间孔的对应。', '可将扣带回误作胼胝体。'),
+          step('辨认侧脑室、脉络丛和室间孔静脉关系。', ['ventricles', 'corpus_callosum', 'veins_deep_galen'], ['veins_deep_galen', 'corpus_callosum'], '核对穹隆柱与穹隆体位置并选择保留记忆结构的观察角。', '过度扩大孔缘会危及穹隆。'),
+          step('复核囊肿附着及室间孔通畅性。', ['ventricles', 'corpus_callosum'], ['corpus_callosum', 'veins_deep_galen'], '评估囊壁与丘纹静脉、大脑内静脉汇合处的贴附范围。', '牵拉囊壁可伤穹隆或深静脉。'),
+        ]),
+        targetOverrideRas: [0, -2, 10],
+        targetOverrideRadiusMm: 7,
+        targetOverrideLabel: { zh: '室间孔胶样囊肿对照靶点', en: 'Foramen of Monro colloid cyst target' },
+      },
     ],
     references: [
       ...anatomicalReferences('Part 2, Chapter 5: The Lateral and Third Ventricles', 'Ventricular Tumors'),
@@ -504,14 +516,19 @@ export const LESION_SCENARIOS: LesionScenario[] = [
         step('构建与前岛投影相符的额颞窗。', ['skull_vault', 'skull_base'], ['cortex_right'], '对照病灶前后分区调整骨窗。', '前岛与后岛沿用同一中心可造成偏差。'),
         step('识别盖部和外侧裂静脉。', ['cortex_right', 'arteries_mca_right'], ['veins_dural_sinuses', 'arteries_mca_right'], '在需保留回流的条件下比较裂隙窗口。', '靠静脉牵开可损害其属支。'),
         step('核对岛叶面M2及进入深部的分支。', ['arteries_mca_right', 'basal_ganglia_right'], ['arteries_mca_right', 'basal_ganglia_right'], '结合影像和功能监测界定内侧边界。', '长穿支可供应重要白质。'),
-        step('评估岛阈、深穿支区及内囊邻面。', ['basal_ganglia_right', 'arteries_mca_right', 'hippocampus_right'], ['basal_ganglia_right', 'arteries_mca_right'], '在功能或血供边界保留必要组织。', '以肉眼肿瘤颜色代替功能边界可能造成缺损。'),
+        step('评估岛阈、长岛叶穿支区及内囊邻面。', ['basal_ganglia_right', 'arteries_mca_right', 'cortex_right'], ['basal_ganglia_right', 'arteries_mca_right'], '在功能或血供边界保留必要组织。', '以肉眼肿瘤颜色代替功能边界可能造成缺损。'),
       ]),
-      route('subtemporal-kawase', 'conditional', 75, '仅对内侧颞叶占主导的对照病例，比较单纯颞下变式。', '能从下外侧观察内侧颞叶和海马基底面。', '颞底静脉及视觉、记忆通路限制范围。', [
-        step('以低位颞骨窗对准颞叶内下侧。', ['skull_vault', 'skull_base'], ['cortex_right'], '核对颞角底与颞底骨线。', '无岩斜靶点时前岩骨扩展会增加损伤机会。'),
-        step('观察颞底与拉贝静脉引流。', ['cortex_right', 'veins_dural_sinuses'], ['veins_dural_sinuses', 'cortex_right'], '保留主要颞底静脉和可用松弛空间。', '固定牵拉可致颞叶静脉回流受损。'),
-        step('辨认颞角与海马、基底静脉关系。', ['hippocampus_right', 'ventricles', 'veins_deep_galen'], ['hippocampus_right', 'veins_deep_galen'], '复核记忆评估及优势半球。', '颞角外侧和上方邻视放射。'),
-        step('评估钩回和幕缘神经血管界面。', ['hippocampus_right', 'dura_falx_tentorium', 'arteries_posterior'], ['cn3_4_6_ocular', 'arteries_willis_anterior', 'arteries_posterior'], '分清病灶深缘及脑池侧蛛网膜面。', '幕缘方向的盲目分离可伤脑神经及穿支。'),
-      ]),
+      {
+        ...route('subtemporal-kawase', 'conditional', 75, '仅对内侧颞叶占主导的对照病例，本对照路径已自动切换至内侧颞叶海马靶点，比较单纯颞下变式而非全岩骨磨除。', '能从下外侧观察内侧颞叶和海马基底面。', '颞底拉贝静脉、视放射 Meyer 袢及优势半球记忆通路限制范围。', [
+          step('以低位颞骨窗对准颞叶内下侧。', ['skull_vault', 'skull_base'], ['cortex_right'], '核对颞角底与颞底骨线。', '无岩斜靶点时前岩骨扩展会增加损伤机会。'),
+          step('观察颞底与拉贝静脉引流。', ['cortex_right', 'veins_dural_sinuses'], ['veins_dural_sinuses', 'cortex_right'], '保留主要颞底静脉和可用松弛空间。', '固定牵拉可致颞叶静脉回流受损。'),
+          step('辨认颞角与海马、基底静脉关系，兼顾外上方视放射。', ['hippocampus_right', 'ventricles', 'veins_deep_galen'], ['hippocampus_right', 'veins_deep_galen'], '保护颞角外上方 Meyer 袢视放射并复核记忆评估与优势半球。', '颞角外侧和上方邻视放射。'),
+          step('评估钩回和幕缘神经血管界面。', ['hippocampus_right', 'dura_falx_tentorium', 'arteries_posterior'], ['cn3_4_6_ocular', 'arteries_willis_anterior', 'arteries_posterior'], '分清病灶深缘及脑池侧蛛网膜面。', '幕缘方向的盲目分离可伤脑神经及穿支。'),
+        ]),
+        targetOverrideRas: [25, -16, -15],
+        targetOverrideRadiusMm: 12,
+        targetOverrideLabel: { zh: '内侧颞叶海马对照靶点', en: 'Medial temporal hippocampal target' },
+      },
     ],
     references: anatomicalReferences('Part 2, Chapters 1 and 5: The Cerebrum; The Lateral and Third Ventricles', 'Insula and Sylvian Fissure; Ventricular Tumors, temporal horn relationships'),
     reviewStatus: 'draft',
@@ -562,6 +579,7 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     region: { zh: '脚间池与基底动脉分叉', en: 'Interpeduncular cistern and basilar bifurcation' },
     lesionCenterRas: [0, -14, -15],
     lesionRadiusMm: 5,
+    domeDirectionRas: [0, 0.15, 0.99],
     clinicalVignette: '教学病例设定为显微夹闭路径比较。基底动脉分叉位于后床突附近，比较侧方与前外侧所见。',
     imagingSummary: 'CTA 示基底动脉尖局限性囊状动脉瘤，瘤颈邻双侧 P1 起点。',
     keyAnatomicalRelations: ['同侧动眼神经位于大脑后动脉与小脑上动脉之间。', '对侧 P1 及瘤颈背侧穿支可能被瘤体遮挡。'],
@@ -604,13 +622,13 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     recommendations: [
       route('modified-subtemporal', 'primary', 92, '以上部后窝与三叉神经腔均有肿瘤的教学病例比较硬膜间视线。', '从中颅窝识别肿瘤进入上后窝的连续部位。', '后窝成分下缘可能仍超出工作角。', [
         step('比较颧弓下移前后的低位骨窗视角。', ['skull_vault', 'skull_base'], ['cortex_right'], '颧弓截骨作用于外侧工作角。', '颧弓下移无法消除颞底静脉限制。'),
-        step('定位中颅窝底的三叉神经腔。', ['skull_base', 'cn5_trigeminal'], ['cn5_trigeminal', 'veins_dural_sinuses'], '区分硬膜层与神经束的受压方向。', '低位分离邻近岩段颈内动脉。'),
+        step('定位中颅窝底的三叉神经腔。', ['skull_base', 'cn5_trigeminal'], ['cn5_trigeminal', 'veins_dural_sinuses', 'arteries_willis_anterior'], '区分硬膜层与神经束的受压方向。', '低位分离邻近岩段颈内动脉。'),
         step('观察三叉神经孔与幕缘。', ['dura_falx_tentorium', 'cn5_trigeminal'], ['cn3_4_6_ocular', 'cn5_trigeminal'], '比较经扩大的神经孔与经幕可见范围。', '幕缘可紧邻移位的滑车神经。'),
         step('检查后部瘤体与脑桥界面。', ['brainstem', 'arteries_posterior', 'cn5_trigeminal'], ['brainstem', 'arteries_posterior'], '对照穿支走行与预期下界。', '下界和硬膜内神经束可被瘤体遮挡。'),
       ]),
       route('subtemporal-kawase', 'alternative', 86, '岩尖骨性阻挡明显时比较前岩骨窗。', '可直接观察上岩斜与脑桥腹外侧界面。', '耳蜗、岩段颈内动脉及听力风险限制磨骨范围。', [
         step('定位低位颞窗及岩嵴。', ['skull_vault', 'skull_base'], ['cortex_right'], '定位岩尖与颞底。', '高位窗增加颞叶牵拉。'),
-        step('辨认前岩骨及三叉神经腔骨性边界。', ['skull_base', 'cn5_trigeminal'], ['cn5_trigeminal'], '对照耳蜗、岩段颈动脉和大岩浅神经。', '气房与耳蜗位置改变可用边界。'),
+        step('辨认前岩骨及三叉神经腔骨性边界。', ['skull_base', 'cn5_trigeminal'], ['cn5_trigeminal', 'arteries_willis_anterior'], '对照耳蜗、岩段颈动脉和岩浅大神经。', '气房与耳蜗位置改变可用边界。'),
         step('对照岩上窦及幕缘的上后窝方向。', ['dura_falx_tentorium', 'veins_dural_sinuses'], ['cn3_4_6_ocular', 'veins_dural_sinuses'], '辨认滑车神经与幕缘相交处。', '窦及桥静脉回流限制硬膜扩展。'),
         step('评估三叉神经根、脑桥与瘤体。', ['cn5_trigeminal', 'brainstem'], ['arteries_posterior', 'brainstem'], '将神经根与岩骨侧残余分开观察。', '穿支可贴附于瘤体。'),
       ]),
