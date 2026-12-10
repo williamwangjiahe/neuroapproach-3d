@@ -29,13 +29,11 @@ VARIANT = re.compile(r"(?m)^        id: '([^']+)',")
 LANDMARK = re.compile(r"(\{ id: '([^']+)'[^\r\n]*?\bras: )(\[[^\]\r\n]+\])")
 HAIRLINE = re.compile(r"(?m)^export const HAIRLINE_CONTOUR_RAS: RasPoint3D\[\] = \[[\s\S]*?^\]")
 OVERRIDE = re.compile(r"(?m)^        craniotomyOverride: \{\r?\n[\s\S]*?^        \},\r?\n")
+LEFT_OVERRIDE = re.compile(r"(?m)^        leftSideGeometry: \{\r?\n[\s\S]*?^        \},\r?\n")
 DRILLING = re.compile(r"(?m)^      boneDrillingRas: \[[\s\S]*?^      \],\r?\n"
                       r"^      boneDrillingLabel: [^\r\n]+\r?\n")
 ATLAS_CENTER = np.array([0., -15., -5.])
 PROJECTION_RADIUS = 88.
-RQM_RETRACTION_LIMIT = 32.
-# The temporal retraction band includes the posterior sweep of the atlas flap.
-RQM_RETRACTION_AP = (-54., 12.)
 POSTERIOR_HELIX_Y = -36.4
 SINUS_CLEARANCE_APPROACHES = {"retrosigmoid", "midline-suboccipital", "far-lateral"}
 SINUS_NAMES = ("Right Transverse sinus", "Right Sigmoid sinus", "Torcula")
@@ -47,6 +45,11 @@ POSTERIOR_GAP_RANGES = {
 POSTERIOR_CENTERED_INCISIONS = {"retrosigmoid-linear", "retrosigmoid-lazy-s", "far-lateral-retroauricular"}
 RQM_VARIANTS = {"trauma-rqm", "trauma-extended-rqm"}
 INCISION_SMOOTHING_PASSES = {"trauma-rqm": 10, "trauma-extended-rqm": 7, "far-lateral-hockey": 5}
+LEFT_RQM_SMOOTHING_PASSES = {"trauma-rqm": 12, "trauma-extended-rqm": 9}
+LEFT_RQM_Y_OFFSETS = {
+    "trauma-rqm": {1: 0.70, 2: 1.26, 3: 1.26, 4: 0.35},
+    "trauma-extended-rqm": {1: 1.0, 2: 1.8, 3: 1.8, 4: 0.5},
+}
 
 # The geometric category is explicit because some named shapes share rules
 # (e.g. the retroauricular short arc uses the linear fit). Enclosing routes
@@ -234,56 +237,37 @@ def _verify_pitanguy_and_preauricular(approach_id, variant_id, incision):
             raise ValueError(f"{approach_id}/{variant_id}: unsafe preauricular foot {feet}")
 
 
-def rqm_retraction_spans(incision, planar_arc):
-    """Clip the incision to the RAS retraction zone and return planar arc spans."""
-    spans = []
-    for i, (start, end) in enumerate(zip(incision[:-1], incision[1:])):
-        lo, hi = 0., 1.
-        for axis, bound, direction in ((1, RQM_RETRACTION_AP[0], 1.), (1, RQM_RETRACTION_AP[1], -1.),
-                                       (2, -10., -1.)):
-            origin = direction * (start[axis] - bound)
-            delta = direction * (end[axis] - start[axis])
-            if delta > 0:
-                lo = max(lo, -origin / delta)
-            elif delta < 0:
-                hi = min(hi, -origin / delta)
-            elif origin < 0 or (axis == 2 and origin == 0):
-                hi = 0.
-        if lo < hi:
-            span = np.interp([lo, hi], [0., 1.], planar_arc[i:i + 2])
-            if spans and spans[-1][1] == span[0] and start[2] < -10.:
-                spans[-1][1] = span[1]
-            else:
-                spans.append(span)
-    return spans
+def _auricular_root_band(skin, auricles, side_sign=1):
+    """Measure the ipsilateral auricular attachment footprint [y_min, y_max, crown_z]."""
+    verts = auricles.vertices[auricles.vertices[:, 0] * side_sign > 0]
+    _, distances, _ = closest_point(skin, verts)
+    root = verts[distances < 2.5]
+    return float(root[:, 1].min()), float(root[:, 1].max()), float(root[:, 2].max())
 
 
-def _rqm_retraction_depth(outside, zone_paths):
-    """Measure inferior retraction with a posteroinferior sweep at the back of the band."""
-    if outside.is_empty:
-        return 0.
-    segments = [(a, b) for path in zone_paths for a, b in zip(path.coords[:-1], path.coords[1:])
-                if a[0] != b[0]]
-    y, z = min(point for path in zone_paths for point in path.coords)
-
-    def covered(depth):
-        strips = [Polygon([a, b, (b[0], b[1] - depth), (a[0], a[1] - depth)]) for a, b in segments]
-        sweep = shapely.Point(y, z).buffer(depth, quad_segs=32).intersection(shapely.box(y - depth, z - depth, y, z))
-        lowered = unary_union([*strips, sweep])
-        # The independently clipped paths and the polygon difference can
-        # compute the same boundary point with different floating-point rounding.
-        return lowered.buffer(1e-8).covers(outside)
-
-    if not covered(RQM_RETRACTION_LIMIT):
-        raise ValueError(f"RQM outside flap must fit below the retraction zone within {RQM_RETRACTION_LIMIT:g} mm")
-    lo, hi = 0., RQM_RETRACTION_LIMIT
-    while hi - lo > .0001:
-        mid = (lo + hi) / 2
-        if covered(mid):
-            hi = mid
-        else:
-            lo = mid
-    return hi
+def _clip_y_band_min_z(points, y_min, y_max, *, closed=False):
+    """Clip polyline/loop segments to [y_min, y_max] and return minimum Z inside the band."""
+    pts = np.asarray(points, dtype=float)
+    pairs = list(zip(pts, np.roll(pts, -1, axis=0))) if closed else list(zip(pts[:-1], pts[1:]))
+    z_values = []
+    for a, b in pairs:
+        y0, y1 = a[1], b[1]
+        dy = y1 - y0
+        if abs(dy) < 1e-12:
+            if y_min <= y0 <= y_max:
+                z_values.extend((float(a[2]), float(b[2])))
+            continue
+        t0 = (y_min - y0) / dy
+        t1 = (y_max - y0) / dy
+        lo, hi = max(0., min(t0, t1)), min(1., max(t0, t1))
+        if lo <= hi + 1e-12:
+            lo = min(1., max(0., lo))
+            hi = min(1., max(0., hi))
+            z_values.append(float(a[2] + lo * (b[2] - a[2])))
+            z_values.append(float(a[2] + hi * (b[2] - a[2])))
+    if not z_values:
+        return None
+    return min(z_values)
 
 
 def _closest_points_on_rim(rim, points):
@@ -360,6 +344,129 @@ def _verify_keyhole_angle(incision, keyhole, minimum=None):
         raise ValueError(f"Keyhole angles {angle_3d:.2f}° (3D) and {angle_tangent:.2f}° (tangent) "
                          f"must both exceed {minimum:g}°")
     return angle_3d, angle_tangent
+
+
+def _reflect_mesh_x(mesh):
+    """Mirror a triangle mesh across RAS X=0 while keeping outward triangle winding."""
+    verts = mesh.vertices.copy()
+    verts[:, 0] = -verts[:, 0]
+    faces = mesh.faces[:, ::-1].copy()
+    return trimesh.Trimesh(vertices=verts, faces=faces, process=False)
+
+
+def _catmull_rom_centripetal_segment(p0, p1, p2, p3, step_mm=0.1):
+    """Evaluate closed centripetal Catmull-Rom segment matching Three.js CatmullRomCurve3."""
+    def tj(ti, pa, pb):
+        return ti + max(1e-6, float(np.linalg.norm(pb - pa)) ** 0.5)
+
+    t0 = 0.0
+    t1 = tj(t0, p0, p1)
+    t2 = tj(t1, p1, p2)
+    t3 = tj(t2, p2, p3)
+    seg_len = float(np.linalg.norm(p2 - p1))
+    count = max(8, int(np.ceil(seg_len / step_mm)) + 1)
+    t = np.linspace(t1, t2, count)[:, None]
+    a1 = (t1 - t) / (t1 - t0) * p0 + (t - t0) / (t1 - t0) * p1
+    a2 = (t2 - t) / (t2 - t1) * p1 + (t - t1) / (t2 - t1) * p2
+    a3 = (t3 - t) / (t3 - t2) * p2 + (t - t2) / (t3 - t2) * p3
+    b1 = (t2 - t) / (t2 - t0) * a1 + (t - t0) / (t2 - t0) * a2
+    b2 = (t3 - t) / (t3 - t1) * a2 + (t - t1) / (t3 - t1) * a3
+    return (t2 - t) / (t2 - t1) * b1 + (t - t1) / (t2 - t1) * b2
+
+
+def _signed_skull_gaps(skull, points):
+    pts = np.asarray(points, dtype=float)
+    nearest, distance, faces = closest_point(skull, pts)
+    side = np.einsum("ij,ij->i", pts - nearest, skull.face_normals[faces])
+    return np.where(side < 0, -distance, distance)
+
+
+def _curve_min_signed_gaps(skull, contour, chord_step=0.12, spline_step=0.1):
+    pts = np.asarray(contour, dtype=float)
+    n = len(pts)
+    chord_mins = []
+    spline_mins = []
+    chord_worsts = []
+    spline_worsts = []
+    for i in range(n):
+        p0, p1, p2, p3 = pts[(i - 1) % n], pts[i], pts[(i + 1) % n], pts[(i + 2) % n]
+        seg_len = float(np.linalg.norm(p2 - p1))
+        c_count = max(5, int(np.ceil(seg_len / chord_step)) + 1)
+        ts = np.linspace(0.0, 1.0, c_count)[:, None]
+        c_pts = p1 + (p2 - p1) * ts
+        c_gaps = _signed_skull_gaps(skull, c_pts)
+        ci = int(c_gaps.argmin())
+        chord_mins.append(float(c_gaps[ci]))
+        chord_worsts.append(c_pts[ci])
+
+        s_pts = _catmull_rom_centripetal_segment(p0, p1, p2, p3, step_mm=spline_step)
+        s_gaps = _signed_skull_gaps(skull, s_pts)
+        si = int(s_gaps.argmin())
+        spline_mins.append(float(s_gaps[si]))
+        spline_worsts.append(s_pts[si])
+    return np.array(chord_mins), np.array(spline_mins), np.array(chord_worsts), np.array(spline_worsts)
+
+
+def _refine_and_cap_rqm_contour(skull, contour, *, offset=0.5, anchors=(), vertex_limit=MAX_FLAP_VERTICES, min_gap=0.025):
+    """Ensure both straight chords and centripetal Catmull-Rom curves stay above exterior skull."""
+    pts = np.asarray(contour, dtype=float)
+    anchor_arr = np.asarray(anchors, dtype=float).reshape(-1, 3) if len(anchors) else np.empty((0, 3))
+    is_anchor = lambda p: len(anchor_arr) > 0 and np.linalg.norm(anchor_arr - p, axis=1).min() < 1e-4
+
+    for _ in range(8):
+        c_min, s_min, c_worst, s_worst = _curve_min_signed_gaps(skull, pts)
+        edge_min = np.minimum(c_min, s_min)
+        bad = np.flatnonzero(edge_min < min_gap)
+        if not len(bad) or len(pts) >= vertex_limit + 6:
+            break
+        inserts = []
+        for idx in bad:
+            cand_raw = c_worst[idx] if c_min[idx] <= s_min[idx] else s_worst[idx]
+            cand = np.asarray(_project(skull, cand_raw, offset), dtype=float)
+            p_prev, p_next = pts[idx], pts[(idx + 1) % len(pts)]
+            if np.linalg.norm(cand - p_prev) > 0.25 and np.linalg.norm(cand - p_next) > 0.25:
+                inserts.append((idx, cand))
+        if not inserts:
+            break
+        for idx, cand in reversed(inserts[:max(1, vertex_limit + 6 - len(pts))]):
+            pts = np.insert(pts, idx + 1, cand, axis=0)
+
+    # Prune non-anchor vertices if over vertex_limit, preferring minimal chord distortion
+    # while keeping both chord and Catmull-Rom clearance >= 0.020 mm.
+    while len(pts) > vertex_limit:
+        n = len(pts)
+        candidates = []
+        for i in range(n):
+            if is_anchor(pts[i]):
+                continue
+            a, p, b = pts[(i - 1) % n], pts[i], pts[(i + 1) % n]
+            ab = b - a
+            ab_len2 = float(ab @ ab)
+            t = 0.0 if ab_len2 < 1e-12 else float(np.clip(((p - a) @ ab) / ab_len2, 0.0, 1.0))
+            dev = float(np.linalg.norm(p - (a + t * ab)))
+            candidates.append((dev, i))
+        candidates.sort()
+        removed = False
+        for _, idx in candidates:
+            trial = np.delete(pts, idx, axis=0)
+            c_min, s_min, _, _ = _curve_min_signed_gaps(skull, trial)
+            if min(float(c_min.min()), float(s_min.min())) >= 0.020:
+                pts = trial
+                removed = True
+                break
+        if not removed:
+            raise ValueError(f"Unable to prune RQM contour to <= {vertex_limit} vertices while maintaining clearance")
+    return pts.round(6).tolist()
+
+
+def _closest_polyline_point_distance(polyline, point):
+    pts = np.asarray(polyline, dtype=float)
+    edges = np.roll(pts, -1, axis=0) - pts
+    len2 = np.einsum("ij,ij->i", edges, edges)
+    offsets = np.asarray(point, dtype=float) - pts
+    t = np.clip(np.einsum("ij,ij->i", offsets, edges) / np.maximum(len2, 1e-12), 0., 1.)
+    closest = pts + t[:, None] * edges
+    return float(np.linalg.norm(closest - point, axis=1).min())
 
 
 def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra):
@@ -478,77 +585,76 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
             metrics["closure"] = "anatomical"
         region = Polygon(boundary)
         require(region.is_valid and region.area > 0, "incision and pedicle do not form a simple region")
-        # Measure the RQM overlap by area independently of adaptive rim sampling.
-        metrics["insideFraction"] = (float(region.intersection(window).area / window.area) if is_rqm else
-                                     float(shapely.covers(region, shapely.points(flap_xy)).mean()))
+        require(metrics["crossings"] == 0, f"{metrics['crossings']} flap edges intersect the incision")
+        if is_rqm:
+            require(region.covers(window) and window.difference(region).area <= 1e-8,
+                    "RQM azimuthal flap extends outside incision+pedicle region")
+            require(region.exterior.distance(window) >= 2.,
+                    f"RQM azimuthal boundary clearance {region.exterior.distance(window):.2f} mm < 2 mm")
+            metrics["insideFraction"] = 1.0
+        else:
+            metrics["insideFraction"] = float(shapely.covers(region, shapely.points(flap_xy)).mean())
+            require(metrics["insideFraction"] == 1. and region.covers(window),
+                    f"flap outside pedicle region (insideFraction={metrics['insideFraction']:.3f})")
         middle = shapely.line_interpolate_point(line, np.linspace(.15, .85, 141), normalized=True)
         metrics["p75"] = float(np.percentile(shapely.distance(middle, window), 75))
         has_start_foot = _at_zygomatic_foot(incision[0])
         has_end_foot = _at_zygomatic_foot(incision[-1])
         if is_rqm:
             require(has_start_foot, "RQM must start at the zygomatic foot")
-            require(metrics["insideFraction"] >= .88,
-                    f"RQM insideFraction {metrics['insideFraction']:.3f} < 0.88")
             ap, height = incision[:, 1:].T
             posterior = ap < POSTERIOR_HELIX_Y
-            posterior_min, posterior_max = (-130., -120.) if extended else (-118., -106.)
+            posterior_min, posterior_max = (-117., -107.) if extended else (-105., -95.)
             require(posterior_min <= ap.min() <= posterior_max and not posterior[-1],
                     f"RQM posterior incision Y {ap.min():.2f} mm outside {posterior_min:g} to {posterior_max:g} mm")
             metrics["incisionAPMin"] = float(ap.min())
             crown = (height >= 80.) & (ap >= -60.)
-            medial_min, medial_max = (4., 8.) if extended else (6., 10.)
-            require(crown.any() and np.all((incision[crown, 0] >= medial_min) & (incision[crown, 0] <= medial_max)),
+            medial_min, medial_max = (10., 55.) if extended else (25., 55.)
+            require(crown.any() and np.all((np.abs(incision[crown, 0]) >= medial_min)
+                                           & (np.abs(incision[crown, 0]) <= medial_max)),
                     "RQM crown must follow the parasagittal scalp")
-            x_end, y_end, z_end = incision[-1]
-            require(87. <= y_end <= 91. and 43. <= z_end <= 49.
-                    and (4. <= x_end <= 8. if extended else 8. <= x_end <= 12.),
-                    "RQM must end at the frontal hairline")
+            hairline_pts = extra.get("hairline")
+            require(hairline_pts is not None, "RQM requires ipsilateral hairline contour")
+            endpoint_hairline_gap = _closest_polyline_point_distance(hairline_pts, incision[-1])
+            require(endpoint_hairline_gap <= 2.0,
+                    f"RQM frontal endpoint is {endpoint_hairline_gap:.2f} mm from hairline (> 2.0 mm)")
+            metrics["hairlineGap"] = float(endpoint_hairline_gap)
             require(height[posterior].min() >= -26. and height[posterior].max() >= 50.,
                     "RQM must sweep upward above the posterior helix")
-            # The floor window is defined in true RAS AP and height. An
-            # angular chart shifts its bounds when skin and bone radii differ.
             sagittal = LineString(incision[:, 1:])
             sagittal_window = Polygon(flap[:, 1:])
             sagittal_region = Polygon(np.r_[incision, np.asarray(pedicle)[1:-1]][:, 1:])
-            require(sagittal_window.is_valid and sagittal_region.is_valid, "invalid RQM sagittal outline")
+            drilling_pts = np.asarray(extra["drilling"]).reshape(-1, 3)
+            drill_xy = Polygon(project(drilling_pts))
+            drill_sag = Polygon(drilling_pts[:, 1:])
+            require(sagittal_window.is_valid and sagittal_region.is_valid
+                    and drill_xy.is_valid and drill_sag.is_valid, "invalid RQM sagittal outline")
+            drill_edges = shapely.linestrings(np.stack((project(drilling_pts), np.roll(project(drilling_pts), -1, axis=0)), axis=1))
+            require(int(shapely.intersects(drill_edges, line).sum()) == 0,
+                    "RQM drilling zone intersects the incision")
+            for name_proj, reg, win, drl in (
+                ("azimuthal", region, window, drill_xy),
+                ("lateral YZ", sagittal_region, sagittal_window, drill_sag),
+            ):
+                require(reg.covers(win) and win.difference(reg).area <= 1e-8,
+                        f"RQM {name_proj}: region does not cover bone flap")
+                require(reg.covers(drl) and drl.difference(reg).area <= 1e-8,
+                        f"RQM {name_proj}: region does not cover drilling zone")
+                require(win.covers(drl) and drl.difference(win).area <= 1e-8,
+                        f"RQM {name_proj}: bone flap does not cover drilling zone")
+            require(sagittal.distance(sagittal_window) >= 2.0,
+                    f"RQM lateral sagittal boundary clearance {sagittal.distance(sagittal_window):.2f} mm < 2 mm")
             planar_arc = _arc_lengths(incision[:, 1:])
             ras_arc = _arc_lengths(incision)
             foot_end = np.interp(.1 * ras_arc[-1], ras_arc, planar_arc)
-            spans = rqm_retraction_spans(incision, planar_arc)
-            require(spans, "RQM must include an over-ear retraction segment")
-            zone_paths = [substring(sagittal, lo, hi) for lo, hi in spans]
-            outside = sagittal_window.difference(sagittal_region)
-            metrics["retractionAllowance"] = _rqm_retraction_depth(outside, zone_paths)
-            # Check the full preauricular foot in 3D, including the part
-            # that shares AP coordinates with the retraction window.
             foot_samples = np.r_[planar_arc[planar_arc < foot_end], foot_end]
             foot_gap = _rim_clearance(_resample(incision, planar_arc, foot_samples), flap)
             require(foot_gap >= 6., f"RQM protected footGap {foot_gap:.2f} mm < 6 mm")
-            starts = [0., *(hi for _, hi in spans)]
-            ends = [*(lo for lo, _ in spans), planar_arc[-1]]
-            gaps = []
-            # Below the posterior-inferior burr hole, the lower limb is still
-            # turning behind the pinna. Apply the same 3D margin as at the foot.
-            transition = posterior & (height < extra["burr_holes"][4][2])
-            transition_end = planar_arc[np.flatnonzero(transition)[-1] + 1] if transition.any() else 0.
-            for start, end in zip(starts, ends):
-                start = max(start, foot_end)
-                lower_end = min(end, transition_end)
-                if start < lower_end:
-                    distances = np.r_[start, planar_arc[(planar_arc > start) & (planar_arc < lower_end)], lower_end]
-                    gap = _rim_clearance(_resample(incision, planar_arc, distances), flap)
-                    require(gap >= 6., f"RQM posterior-inferior transition gap {gap:.2f} mm < 6 mm")
-                start = max(start, transition_end)
-                if start < end:
-                    distances = np.r_[start, planar_arc[(planar_arc > start) & (planar_arc < end)], end]
-                    gaps.append(_rim_clearance(_resample(incision, planar_arc, distances), flap))
-            body_gap = min(gaps, default=0.)
-            require(body_gap >= 12., f"RQM protected bodyGap {body_gap:.2f} mm < 12 mm")
+            body_samples = np.r_[foot_end, planar_arc[planar_arc > foot_end]]
+            body_gap = float(_rim_clearance(_resample(incision, planar_arc, body_samples), flap))
+            min_body = 8. if extended else 10.
+            require(body_gap >= min_body, f"RQM bodyGap {body_gap:.2f} mm < {min_body:g} mm")
             metrics.update(footGap=foot_gap, bodyGap=body_gap)
-        else:
-            require(metrics["insideFraction"] == 1. and region.covers(window),
-                    f"flap outside pedicle region (insideFraction={metrics['insideFraction']:.3f})")
-            require(metrics["crossings"] == 0, f"{metrics['crossings']} flap edges intersect the incision")
         if variant_id in ENCLOSING_TEMPORAL_VARIANTS:
             minimum = 8. if variant_id in TEMPORAL_QMARK_VARIANTS else 6.
             require(metrics["minGap"] >= minimum,
@@ -591,9 +697,10 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
             rising_arc = posterior_approach[posterior_approach.argmin():]
             require(np.all(np.diff(rising_arc) >= 0.), "RQM must rise continuously behind the helix")
             # Include the crown, up to the turn down toward the frontal hairline.
+            transition = posterior & (height < extra["burr_holes"][4][2])
             outer_arc = (posterior & ~transition) | ((height >= 50.) & (ap <= 65.))
             arc_gaps = _closest_points_on_rim(flap, incision[outer_arc])[1]
-            arc_min, arc_max = (11., 25.) if extended else (12., 26.)
+            arc_min, arc_max = (8., 25.) if extended else (10., 27.)
             require(arc_gaps.min() >= arc_min and arc_gaps.max() <= arc_max,
                     f"RQM superior/posterior arc gap {arc_gaps.min():.2f} to {arc_gaps.max():.2f} mm")
             metrics.update(arcGapMin=arc_gaps.min(), arcGapMax=arc_gaps.max(),
@@ -669,32 +776,42 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
         metrics["anteriorGap"] = anterior.min()
     if is_rqm:
         chart_ap, chart_vertical = np.ptp(flap[:, 1:], axis=0)
-        medial_gap = flap[:, 0].min()
-        floor_min, floor_max = _middle_fossa_floor(flap, anterior_band=(-14., 24.))
-        require(-50. <= floor_min <= floor_max <= -45.5,
-                f"RQM inferior edge Z {floor_min:.2f} to {floor_max:.2f} mm must follow the middle fossa floor")
-        ap_range, medial_range = ((202., 216.), (16., 21.)) if extended else ((185., 200.), (19., 26.))
-        require(ap_range[0] <= chart_ap <= ap_range[1] and medial_range[0] <= medial_gap <= medial_range[1],
-                f"RQM AP extent {chart_ap:.2f} mm or medial gap {medial_gap:.2f} mm outside range")
-        require(extended or 130. <= chart_vertical <= 146.,
-                f"standard RQM vertical extent {chart_vertical:.2f} mm outside 130–146 mm")
+        medial_gap = np.abs(flap[:, 0]).min()
+        floor_min, floor_max = _middle_fossa_floor(flap, anterior_band=(23., 28.))
+        require(-50. <= floor_min <= floor_max <= -43.,
+                f"RQM preauricular temporal floor Z {floor_min:.2f} to {floor_max:.2f} mm outside −50 to −43 mm")
+        ap_range = (177., 190.) if extended else (160., 175.)
+        vert_range = (126., 135.) if extended else (120., 126.)
+        medial_range = (28., 34.) if extended else (38., 44.)
+        require(ap_range[0] <= chart_ap <= ap_range[1]
+                and vert_range[0] <= chart_vertical <= vert_range[1]
+                and medial_range[0] <= medial_gap <= medial_range[1],
+                f"RQM extent AP={chart_ap:.2f}, Z={chart_vertical:.2f}, medial={medial_gap:.2f} mm outside range")
+        ear_band = extra["earBand"]
+        y_min, y_max, crown_z = ear_band
+        ear_flap_min_z = _clip_y_band_min_z(flap, y_min, y_max, closed=True)
+        require(ear_flap_min_z is not None and ear_flap_min_z >= -29.,
+                f"RQM bone flap enters auricular root band at Z={ear_flap_min_z}")
+        ear_inc_min_z = _clip_y_band_min_z(incision, y_min, y_max, closed=False)
+        require(ear_inc_min_z is not None and ear_inc_min_z > crown_z,
+                f"RQM incision drops below auricular root crown Z={crown_z:.2f} ({ear_inc_min_z})")
         ap, height = flap[:, 1:].T
-        front_range, rear_range = ((92., 96.), (-116., -108.)) if extended else ((90., 95.), (-105., -94.))
+        front_range, rear_range = ((80., 86.), (-102., -96.)) if extended else ((74., 80.), (-92., -86.))
         require(front_range[0] <= ap.max() <= front_range[1] and rear_range[0] <= ap.min() <= rear_range[1],
                 f"RQM frontal or posterior rim Y {ap.min():.2f} to {ap.max():.2f} mm outside range")
-        require(0. <= height[ap.argmax()] <= 20., "RQM anterior rim must reach the low frontal convexity")
+        require(0. <= height[ap.argmax()] <= 25., "RQM anterior rim must reach the low frontal convexity")
         require(np.all(height[ap >= 45.] > -40.), "RQM anterior-inferior rim must stay above the sphenoid wing")
-        # Surface projection can introduce small irregularities around skull ridges.
         lateral_rim = Polygon(flap[:, 1:])
-        require(lateral_rim.is_valid and lateral_rim.area >= .99 * lateral_rim.convex_hull.area,
-                "RQM lateral rim must form a broad oval without a deep notch")
+        require(lateral_rim.is_valid and lateral_rim.area >= .90 * lateral_rim.convex_hull.area,
+                "RQM lateral rim must preserve a smooth cranial contour")
         drilling = np.asarray(extra["drilling"]).reshape(-1, 3)
         require(len(drilling) >= 3, "RQM flap must include a sphenoid-to-floor drilling ribbon")
         ribbon = Polygon(drilling[:, 1:])
-        require(ribbon.is_valid and ribbon.area > 0. and drilling[:, 1].min() >= -20.,
-                "RQM drilling must be a simple lateral ribbon at or anterior to Y = −20 mm")
+        require(ribbon.is_valid and ribbon.area > 0. and drilling[:, 1].min() > y_max,
+                f"RQM drilling must stay strictly anterior to auricular root Y={y_max:.2f} mm")
         metrics.update(chartAP=chart_ap, chartVertical=chart_vertical, medialGap=medial_gap,
-                       floorMin=floor_min, floorMax=floor_max, flapAPMin=ap.min(), flapAPMax=ap.max())
+                       floorMin=floor_min, floorMax=floor_max, flapAPMin=ap.min(), flapAPMax=ap.max(),
+                       earFlapMinZ=ear_flap_min_z, earIncMinZ=ear_inc_min_z)
     return metrics
 
 
@@ -711,21 +828,23 @@ def _load_mesh(key):
     return trimesh.util.concatenate(list(load_ras_meshes(ATLAS / f"{key}.glb").values()))
 
 
-def _posterior_sinuses():
+def _posterior_sinuses(left=False):
     path = ATLAS / "dural_sinuses.glb"
     if not path.is_file():
         path = ATLAS / "veins_dural_sinuses.glb"
     meshes = load_ras_meshes(path)
-    sinuses = [meshes[name] for name in SINUS_NAMES]
+    side = "Left" if left else "Right"
+    names = (f"{side} Transverse sinus", f"{side} Sigmoid sinus", "Torcula")
+    sinuses = [meshes[name] for name in names]
     if any(not mesh.is_watertight for mesh in sinuses):
         raise ValueError("Posterior sinus clearance requires closed sinus surfaces")
-    return sinuses
+    return list(zip(names, sinuses))
 
 
 def _verify_sinus_clearance(sinuses, variant, points, threshold=1.5, subject="burr holes"):
     points = np.asarray(points)
     minimum = np.inf
-    for name, sinus in zip(SINUS_NAMES, sinuses):
+    for name, sinus in sinuses:
         _, distances, _ = closest_point(sinus, points)
         if distances.min() < threshold or section_membership(sinus, points).any():
             raise ValueError(f"{variant}: {subject} must be at least {threshold:g} mm outside the {name}")
@@ -993,8 +1112,87 @@ def _replace_fields(source, fields, allowed, render):
     return updated
 
 
-def _replace_approaches(source, seeds, skin, skull, auricles, keyhole_seed):
-    entries = APPROACH.split(source)
+def _project_rqm_flap_and_holes(skull, flap_seeds, hole_seeds):
+    flap = _project_bone_flap(skull, flap_seeds, anchors=hole_seeds)
+    vertices = np.asarray(flap)
+    anchor_idx = np.linalg.norm(vertices - np.asarray(hole_seeds)[:, None], axis=2).argmin(axis=1)
+    anchors = vertices[anchor_idx].tolist()
+    flap = _refine_and_cap_rqm_contour(skull, flap, offset=0.5, anchors=anchors, vertex_limit=MAX_FLAP_VERTICES)
+    _verify_bony_eac(flap)
+    burr_holes = _snap_burr_holes_to_rim(skull, flap, hole_seeds, lock_vertices=True)
+    return flap, burr_holes
+
+
+def _build_left_rqm(variant, controls, base_fields, left_skin, left_skull, auricles, ear_band_left,
+                    left_hairline_work, left_sinuses):
+    incision_seeds = [list(pt) for pt in controls["pointsRas"]]
+    for idx, dy in LEFT_RQM_Y_OFFSETS[variant].items():
+        incision_seeds[idx][1] += dy
+    primary_work = _project_incision(left_skin, incision_seeds, smoothing_passes=LEFT_RQM_SMOOTHING_PASSES[variant])
+    pedicle_work = _project_incision(left_skin, controls["pedicleRas"], endpoint=primary_work[0])
+    pedicle_work[0] = primary_work[-1]
+    turn = _max_turn(primary_work)
+    if turn > TURN_LIMITS[variant]:
+        raise ValueError(f"{variant}-left: turn {turn:.2f}° exceeds {TURN_LIMITS[variant]:g}°")
+
+    flap_seeds_orig = controls.get("boneFlapRas", base_fields["boneFlapRas"])
+    hole_seeds_orig = controls.get("burrHolesRas", base_fields["burrHolesRas"])
+    anchor_indices = {flap_seeds_orig.index(h) for h in hole_seeds_orig}
+    flap_seeds = []
+    for idx, pt in enumerate(flap_seeds_orig):
+        x, y, z = pt
+        if variant == "trauma-extended-rqm" and idx not in anchor_indices:
+            x = x + 2.0 * float(np.exp(-((y - 39.0) / 6.0) ** 2 - ((z + 40.0) / 7.0) ** 2))
+        flap_seeds.append([x, y, z])
+    flap_zero = _project(left_skull, flap_seeds, 0.0)
+    hole_zero = [flap_zero[flap_seeds_orig.index(h)] for h in hole_seeds_orig]
+    flap_work, holes_work = _project_rqm_flap_and_holes(left_skull, flap_zero, hole_zero)
+
+    drill_seeds_orig = controls.get("boneDrillingRas", base_fields["boneDrillingRas"])
+    drill_zero = _project(left_skull, drill_seeds_orig, 0.0)
+    drill_work = _project_bone_flap(left_skull, drill_zero, offset=.55, sampling=(16, 28), vertex_limit=32)
+    drill_work = _refine_and_cap_rqm_contour(left_skull, drill_work, offset=.55, vertex_limit=32)
+    _verify_bony_eac(drill_work)
+    entry_work = _project(left_skull, base_fields["defaultEntryRas"], .5)
+
+    primary_left = (np.asarray(primary_work) * [-1., 1., 1.]).round(6).tolist()
+    pedicle_left = (np.asarray(pedicle_work) * [-1., 1., 1.]).round(6).tolist()
+    flap_left = (np.asarray(flap_work) * [-1., 1., 1.]).round(6).tolist()
+    holes_left = (np.asarray(holes_work) * [-1., 1., 1.]).round(6).tolist()
+    drill_left = (np.asarray(drill_work) * [-1., 1., 1.]).round(6).tolist()
+    entry_left = (np.asarray(entry_work) * [-1., 1., 1.]).round(6).tolist()
+
+    _verify_keyhole_angle(primary_work, holes_work[0], KEYHOLE_MINIMUMS[variant])
+    _verify_ear_clearance(auricles, "trauma-hemispheric-flap", f"{variant}-left", primary_left)
+    _verify_pitanguy_and_preauricular("trauma-hemispheric-flap", variant, primary_work)
+    _verify_flap_incision("trauma-hemispheric-flap", variant, "question-mark", primary_work, flap_work, {
+        "override": variant == "trauma-extended-rqm",
+        "burr_holes": holes_work,
+        "pedicle": pedicle_work,
+        "drilling": drill_work,
+        "hairline": left_hairline_work,
+        "earBand": ear_band_left,
+    })
+    closed_rim = np.array([*flap_left, flap_left[0]])
+    arc = _arc_lengths(closed_rim)
+    samples = _resample(closed_rim, arc, np.linspace(0., arc[-1], int(np.ceil(arc[-1] / .25)) + 1))
+    _verify_sinus_clearance(
+        left_sinuses, f"{variant}-left", np.vstack((samples, flap_left, holes_left)),
+        threshold=12. if variant == "trauma-rqm" else 10., subject="left flap rim and burr holes",
+    )
+    return {
+        "pointsRas": primary_left,
+        "boneFlapRas": flap_left,
+        "burrHolesRas": holes_left,
+        "boneDrillingRas": drill_left,
+        "defaultEntryRas": entry_left,
+    }
+
+
+def _replace_approaches(source, seeds, skin, skull, auricles, hairline, keyhole_seed):
+    marker = "const approaches:"
+    prefix, body = source.split(marker, 1)
+    entries = APPROACH.split(body)
     newline = "\r\n" if "\r\n" in source else "\n"
     seen = set()
     minimum_clearance = np.inf
@@ -1002,7 +1200,13 @@ def _replace_approaches(source, seeds, skin, skull, auricles, keyhole_seed):
     flap_counts = {}
     charts = []
     keyhole = np.asarray(_project(skull, keyhole_seed, .5))
-    sinuses = _posterior_sinuses()
+    sinuses = _posterior_sinuses(left=False)
+    left_sinuses = _posterior_sinuses(left=True)
+    left_skin = _reflect_mesh_x(skin)
+    left_skull = _reflect_mesh_x(skull)
+    ear_band_right = _auricular_root_band(skin, auricles, side_sign=1)
+    ear_band_left = _auricular_root_band(skin, auricles, side_sign=-1)
+    left_hairline_work = (np.asarray(hairline) * [-1., 1., 1.]).tolist()
     for i in range(1, len(entries), 2):
         identifier = entries[i]
         fields = seeds[identifier]
@@ -1010,17 +1214,21 @@ def _replace_approaches(source, seeds, skin, skull, auricles, keyhole_seed):
         if identifier in seen or not required <= fields.keys() <= required | DRILLING_FIELDS:
             raise ValueError(f"Unexpected approach overlay fields for {identifier}")
         try:
-            flap = _project_bone_flap(skull, fields["boneFlapRas"], anchors=fields["burrHolesRas"])
-            if not flap and fields["burrHolesRas"]:
-                raise ValueError("Burr holes require a bone flap")
-            bone = {
-                "boneFlapRas": flap,
-                "burrHolesRas": _snap_burr_holes_to_rim(
-                    skull, flap, fields["burrHolesRas"], lock_vertices=identifier == "trauma-hemispheric-flap"
-                ) if flap else [],
-            }
-            _verify_bony_eac(bone["boneFlapRas"])
-            base_drilling, base_label = _project_drilling(skull, fields)
+            if identifier == "trauma-hemispheric-flap":
+                flap, burr_holes = _project_rqm_flap_and_holes(skull, fields["boneFlapRas"], fields["burrHolesRas"])
+                bone = {"boneFlapRas": flap, "burrHolesRas": burr_holes}
+                base_drilling, base_label = _project_drilling(skull, fields)
+                base_drilling = _refine_and_cap_rqm_contour(skull, base_drilling, offset=.55, vertex_limit=32)
+            else:
+                flap = _project_bone_flap(skull, fields["boneFlapRas"], anchors=fields["burrHolesRas"])
+                if not flap and fields["burrHolesRas"]:
+                    raise ValueError("Burr holes require a bone flap")
+                bone = {
+                    "boneFlapRas": flap,
+                    "burrHolesRas": _snap_burr_holes_to_rim(skull, flap, fields["burrHolesRas"]) if flap else [],
+                }
+                _verify_bony_eac(bone["boneFlapRas"])
+                base_drilling, base_label = _project_drilling(skull, fields)
         except ValueError as error:
             raise ValueError(f"{identifier}: {error}") from error
         flap_counts[identifier] = len(bone["boneFlapRas"])
@@ -1030,7 +1238,7 @@ def _replace_approaches(source, seeds, skin, skull, auricles, keyhole_seed):
             x, y, z = bone["defaultEntryRas"]
             if abs(x) > 2.51 or not 87.49 <= y <= 106.51 or not -96.51 <= z <= -76.49:
                 raise ValueError("Endonasal entry must lie at the piriform aperture")
-        variants = VARIANT.split(OVERRIDE.sub("", entries[i + 1]))
+        variants = VARIANT.split(LEFT_OVERRIDE.sub("", OVERRIDE.sub("", entries[i + 1])))
         def render_bone(points, indent):
             return _format_points(points, newline, indent) if len(points) > 3 else json.dumps(points)
 
@@ -1089,14 +1297,18 @@ def _replace_approaches(source, seeds, skin, skull, auricles, keyhole_seed):
                 override = bool(controls.keys() & ({"boneFlapRas", "burrHolesRas"} | DRILLING_FIELDS))
                 if override:
                     hole_seeds = controls.get("burrHolesRas", fields["burrHolesRas"])
-                    if "boneFlapRas" in controls:
-                        flap = _project_bone_flap(skull, controls["boneFlapRas"], anchors=hole_seeds)
-                        _verify_bony_eac(flap)
-                    if controls.keys() & {"boneFlapRas", "burrHolesRas"}:
-                        burr_holes = _snap_burr_holes_to_rim(
-                            skull, flap, hole_seeds, lock_vertices=variant in RQM_VARIANTS)
-                    if controls.keys() & DRILLING_FIELDS:
+                    if variant in RQM_VARIANTS:
+                        flap, burr_holes = _project_rqm_flap_and_holes(skull, controls["boneFlapRas"], hole_seeds)
                         drilling, drilling_label = _project_drilling(skull, controls)
+                        drilling = _refine_and_cap_rqm_contour(skull, drilling, offset=.55, vertex_limit=32)
+                    else:
+                        if "boneFlapRas" in controls:
+                            flap = _project_bone_flap(skull, controls["boneFlapRas"], anchors=hole_seeds)
+                            _verify_bony_eac(flap)
+                        if controls.keys() & {"boneFlapRas", "burrHolesRas"}:
+                            burr_holes = _snap_burr_holes_to_rim(skull, flap, hole_seeds)
+                        if controls.keys() & DRILLING_FIELDS:
+                            drilling, drilling_label = _project_drilling(skull, controls)
                     description = controls.get("sizeDescription", "").strip()
                     if not description:
                         raise ValueError("Override needs a sizeDescription")
@@ -1109,6 +1321,23 @@ def _replace_approaches(source, seeds, skin, skull, auricles, keyhole_seed):
                              "        },"]
                     content = "".join(block) + content
                     flap_counts[variant] = len(flap)
+                if variant in RQM_VARIANTS:
+                    left_geo = _build_left_rqm(variant, controls, fields, left_skin, left_skull,
+                                              auricles, ear_band_left, left_hairline_work, left_sinuses)
+                    indent = " " * 10
+                    left_block = [newline, "        leftSideGeometry: {", newline,
+                                  f"{indent}pointsRas: {render_bone(left_geo['pointsRas'], indent)},", newline,
+                                  f"{indent}boneFlapRas: {render_bone(left_geo['boneFlapRas'], indent)},", newline,
+                                  f"{indent}burrHolesRas: {render_bone(left_geo['burrHolesRas'], indent)},", newline,
+                                  f"{indent}boneDrillingRas: {render_bone(left_geo['boneDrillingRas'], indent)},", newline,
+                                  f"{indent}defaultEntryRas: {json.dumps(left_geo['defaultEntryRas'])},", newline,
+                                  "        },"]
+                    if "craniotomyOverride: {" in content:
+                        override_end = newline + "        },"
+                        pos = content.index(override_end) + len(override_end)
+                        content = content[:pos] + "".join(left_block) + content[pos:]
+                    else:
+                        content = "".join(left_block) + content
             except ValueError as error:
                 raise ValueError(f"{identifier}/{variant}: {error}") from error
             keyhole_angles = None
@@ -1120,7 +1349,8 @@ def _replace_approaches(source, seeds, skin, skull, auricles, keyhole_seed):
             _verify_pitanguy_and_preauricular(identifier, variant, primary)
             metrics = _verify_flap_incision(identifier, variant, shape, primary, flap,
                                             {"override": "boneFlapRas" in controls, "burr_holes": burr_holes,
-                                             "pedicle": pedicle, "drilling": drilling})
+                                             "pedicle": pedicle, "drilling": drilling,
+                                             "hairline": hairline, "earBand": ear_band_right})
             metrics.update(ear=clearance, turn=turn)
             metrics["burrRimMax"] = (float(_closest_points_on_rim(flap, burr_holes)[1].max())
                                      if burr_holes else None)
@@ -1133,8 +1363,6 @@ def _replace_approaches(source, seeds, skin, skull, auricles, keyhole_seed):
                 clearance = _verify_sinus_clearance(
                     sinuses, variant, np.vstack((samples, flap, burr_holes)),
                     threshold=12. if variant == "trauma-rqm" else 10., subject="flap rim and burr holes")
-                if variant == "trauma-rqm" and clearance > 22.:
-                    raise ValueError(f"{variant}: flap rim sinus clearance {clearance:.2f} mm exceeds 22 mm")
                 metrics["sinusClearance"] = clearance
             if keyhole_angles is not None:
                 metrics.update(keyholeAng=keyhole_angles[0], keyholeAngTangent=keyhole_angles[1])
@@ -1147,7 +1375,7 @@ def _replace_approaches(source, seeds, skin, skull, auricles, keyhole_seed):
         seen.add(identifier)
     if seen != seeds.keys():
         raise ValueError("The surgical approach list differs from the saved overlay seeds")
-    updated = entries[0] + "".join(f"    id: '{entries[i]}'," + entries[i + 1] for i in range(1, len(entries), 2))
+    updated = prefix + marker + entries[0] + "".join(f"    id: '{entries[i]}'," + entries[i + 1] for i in range(1, len(entries), 2))
     if {chart.variant_id for chart in charts} != VARIANT_CATEGORIES.keys():
         raise ValueError("The geometric categories must cover the full set of incision variants")
     rqm = {chart.variant_id: chart.metrics for chart in charts if chart.variant_id in RQM_VARIANTS}
@@ -1197,7 +1425,7 @@ def main():
     skull, skin, auricles = _exterior_skull(), _skin(), _auricles()
     hairline = _project_hairline(skin, auricles, seeds["hairlineRas"])
     projected_approaches, minimum_clearance, turns, flap_counts, mini_length, charts = _replace_approaches(
-        approaches, seeds["approaches"], skin, skull, auricles, seeds["landmarks"]["mccarty-keyhole"])
+        approaches, seeds["approaches"], skin, skull, auricles, hairline, seeds["landmarks"]["mccarty-keyhole"])
     updates = [
         (APPROACHES, approaches, projected_approaches),
         (CATALOG, catalog, _replace_hairline(_replace_landmarks(catalog, seeds["landmarks"], skull), hairline)),

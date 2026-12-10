@@ -18,7 +18,9 @@ const manifest = JSON.parse(await readFile(join(dist, 'assets/atlas/manifest.jso
 const versionByFile = new Map(
   manifest.structures.map((entry) => [
     entry.file,
-    `?v=${entry.vertices}-${entry.faces}-${(entry.centroidRas ?? []).map((value) => Math.round(value * 10)).join('_')}`,
+    entry.sha256
+      ? `?v=${entry.sha256}`
+      : `?v=${entry.vertices}-${entry.faces}-${(entry.centroidRas ?? []).map((value) => Math.round(value * 10)).join('_')}`,
   ]),
 )
 const version = hash.digest('hex').slice(0, 12)

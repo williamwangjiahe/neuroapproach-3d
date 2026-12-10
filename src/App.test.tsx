@@ -1,10 +1,12 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import App from './App'
+import { TriPlanarMiniView } from './components/viewport/TriPlanarMiniView'
 import { useAppStore } from './store/useAppStore'
 
 afterEach(() => {
   cleanup()
+  window.location.hash = ''
   useAppStore.setState(useAppStore.getInitialState(), true)
 })
 
@@ -71,7 +73,10 @@ it('synchronizes head positioning, live adjustments and the viewport corridor co
   expect(useAppStore.getState().poseAdjust).toEqual({ turnDeg: 0, extensionDeg: 0, tiltDeg: 0 })
 
   const corridor = viewport.getByRole('button', { name: '走廊' })
+  expect(corridor.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(corridor)
   expect(corridor.getAttribute('aria-pressed')).toBe('true')
+  expect(useAppStore.getState().showCorridor).toBe(true)
   fireEvent.click(corridor)
   expect(corridor.getAttribute('aria-pressed')).toBe('false')
   expect(useAppStore.getState().showCorridor).toBe(false)
@@ -198,4 +203,80 @@ it('supports side mirroring, structure isolation focus, MVD subtypes, and compar
   fireEvent.click(screen.getByRole('button', { name: /^侧脑室三角区病变与第三脑室胶样囊肿/ }))
   fireEvent.click(screen.getByRole('button', { name: /前半球间入路/ }))
   expect(screen.getByText(/室间孔胶样囊肿对照靶点/)).toBeDefined()
+})
+
+it('starts with overlays hidden and keeps them off across variant changes, presets, and surgeon eye', () => {
+  render(<App />)
+  expect(useAppStore.getState()).toMatchObject({
+    showIncision: false, craniotomyOpen: false, showCorridor: false, showLandmarks: false,
+  })
+  fireEvent.click(screen.getByRole('button', { name: '体表切口' }))
+  fireEvent.click(screen.getByRole('tab', { name: '体位·切口·开颅' }))
+  const panel = within(screen.getByRole('tabpanel'))
+  fireEvent.click(panel.getByRole('button', { name: /^微创迷你翼点/ }))
+  fireEvent.click(within(screen.getByRole('main', { name: '三维解剖视窗' })).getByRole('button', { name: '术者视角' }))
+  expect(useAppStore.getState()).toMatchObject({
+    showIncision: false, craniotomyOpen: false, showCorridor: false, showLandmarks: false,
+  })
+})
+
+it('searches classic skull-base approaches, routes insular cases to subtemporal, and restores part/overlay hashes', () => {
+  window.location.hash = '#scenario=insular-medial-temporal&approach=subtemporal-kawase&focus=cn2_optic&part=cn2_optic::left-cn-ii-optic-nerve&overlays=incision,corridor'
+  render(<App />)
+  expect(useAppStore.getState()).toMatchObject({
+    selectedScenarioId: 'insular-medial-temporal',
+    selectedApproachId: 'subtemporal',
+    focusedTarget: { kind: 'part', structureId: 'cn2_optic', partId: 'cn2_optic::left-cn-ii-optic-nerve' },
+    showIncision: true,
+    showCorridor: true,
+    craniotomyOpen: false,
+    showLandmarks: false,
+  })
+
+  const search = screen.getByRole('searchbox', { name: '搜索病例' })
+  const left = screen.getByRole('complementary', { name: '病例与图层' })
+  fireEvent.change(search, { target: { value: '远外侧入路' } })
+  fireEvent.click(within(left).getAllByRole('button', { name: /腹侧枕骨大孔脑膜瘤/ })[0])
+  expect(useAppStore.getState()).toMatchObject({
+    selectedScenarioId: 'foramen-magnum-ventral',
+    selectedApproachId: 'far-lateral',
+  })
+})
+
+it('omits the TriPlanarMiniView corridor vector when entry is null', () => {
+  const strokes: string[] = []
+  const fakeContext = {
+    scale: vi.fn(),
+    fillRect: vi.fn(),
+    beginPath: vi.fn(),
+    moveTo: vi.fn(),
+    lineTo: vi.fn(),
+    closePath: vi.fn(),
+    ellipse: vi.fn(),
+    bezierCurveTo: vi.fn(),
+    quadraticCurveTo: vi.fn(),
+    arc: vi.fn(),
+    fill: vi.fn(),
+    fillText: vi.fn(),
+    fillStyle: '',
+    lineWidth: 1,
+    font: '',
+    set strokeStyle(value: string) { strokes.push(value) },
+    get strokeStyle() { return strokes[strokes.length - 1] ?? '' },
+    stroke: vi.fn(),
+  } as unknown as CanvasRenderingContext2D
+  vi.stubGlobal('CanvasRenderingContext2D', function CanvasRenderingContext2D() {})
+  const getContextSpy = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+    ((contextId: string) => (contextId === '2d' ? fakeContext : null)) as unknown as typeof HTMLCanvasElement.prototype.getContext,
+  )
+  try {
+    const { rerender } = render(<TriPlanarMiniView center={[0, -14, -15]} entry={null} />)
+    expect(strokes).not.toContain('#5FB3B3')
+    strokes.length = 0
+    rerender(<TriPlanarMiniView center={[0, -14, -15]} entry={[70, 32, -18]} />)
+    expect(strokes).toContain('#5FB3B3')
+  } finally {
+    getContextSpy.mockRestore()
+    vi.unstubAllGlobals()
+  }
 })

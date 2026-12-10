@@ -148,7 +148,8 @@
       "vertices": 10242,
       "faces": 20480,
       "defaultColor": "#D9B3A6",
-      "defaultOpacity": 0.45
+      "defaultOpacity": 0.45,
+      "sha256": "2746b60a7ba9"
     },
     {
       "id": "cortex_right",
@@ -176,7 +177,8 @@
       "vertices": 8002,
       "faces": 16000,
       "defaultColor": "#D9B3A6",
-      "defaultOpacity": 0.45
+      "defaultOpacity": 0.45,
+      "sha256": "29f219d29141"
     },
     {
       "id": "ventricles",
@@ -204,7 +206,8 @@
       "vertices": 15314,
       "faces": 30588,
       "defaultColor": "#7FA7C9",
-      "defaultOpacity": 0.6
+      "defaultOpacity": 0.6,
+      "sha256": "92bb9a64807e"
     },
     {
       "id": "basal_ganglia_left",
@@ -232,7 +235,8 @@
       "vertices": 7716,
       "faces": 15420,
       "defaultColor": "#C7A27C",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "5c55629c1ac0"
     },
     {
       "id": "basal_ganglia_right",
@@ -260,7 +264,8 @@
       "vertices": 6646,
       "faces": 13280,
       "defaultColor": "#C7A27C",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "ef934fea7665"
     },
     {
       "id": "thalamus_left",
@@ -288,7 +293,8 @@
       "vertices": 3850,
       "faces": 7696,
       "defaultColor": "#A9B48F",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "d884e847172e"
     },
     {
       "id": "thalamus_right",
@@ -316,7 +322,8 @@
       "vertices": 3782,
       "faces": 7560,
       "defaultColor": "#A9B48F",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "166987707aca"
     },
     {
       "id": "hippocampus_left",
@@ -344,7 +351,8 @@
       "vertices": 3346,
       "faces": 6684,
       "defaultColor": "#C79AA8",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "79a416691697"
     },
     {
       "id": "hippocampus_right",
@@ -372,7 +380,8 @@
       "vertices": 5382,
       "faces": 10756,
       "defaultColor": "#C79AA8",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "14a0a6c0454c"
     },
     {
       "id": "corpus_callosum",
@@ -400,7 +409,8 @@
       "vertices": 2250,
       "faces": 4488,
       "defaultColor": "#D9C7B8",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "3dc5b2d2b3fe"
     },
     {
       "id": "brainstem",
@@ -428,7 +438,8 @@
       "vertices": 19293,
       "faces": 38574,
       "defaultColor": "#CDB0A3",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "5d374757bebd"
     },
     {
       "id": "cerebellum",
@@ -456,7 +467,8 @@
       "vertices": 26821,
       "faces": 53636,
       "defaultColor": "#BFA096",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "6e3417706a6b"
     },
     {
       "id": "pituitary_sella",
@@ -484,7 +496,8 @@
       "vertices": 800,
       "faces": 1592,
       "defaultColor": "#D9C7B8",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "ce315cbe06ce"
     },
     {
       "id": "pineal",
@@ -512,7 +525,8 @@
       "vertices": 642,
       "faces": 1280,
       "defaultColor": "#D9C7B8",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "bef3a9d15630"
     },
     {
       "id": "dura_falx_tentorium",
@@ -540,7 +554,8 @@
       "vertices": 9216,
       "faces": 18424,
       "defaultColor": "#9C8F86",
-      "defaultOpacity": 0.25
+      "defaultOpacity": 0.25,
+      "sha256": "7bec4bbfebf7"
     },
     {
       "id": "skull_vault",
@@ -568,7 +583,8 @@
       "vertices": 16749,
       "faces": 33466,
       "defaultColor": "#A89A82",
-      "defaultOpacity": 0.18
+      "defaultOpacity": 0.18,
+      "sha256": "966437561ea6"
     },
     {
       "id": "skull_base",
@@ -596,7 +612,8 @@
       "vertices": 14992,
       "faces": 29968,
       "defaultColor": "#96876F",
-      "defaultOpacity": 0.35
+      "defaultOpacity": 0.35,
+      "sha256": "ab519627ca3d"
     },
     {
       "id": "cervical_spine",
@@ -624,7 +641,8 @@
       "vertices": 9192,
       "faces": 18420,
       "defaultColor": "#A4967E",
-      "defaultOpacity": 0.9
+      "defaultOpacity": 0.9,
+      "sha256": "54fe18d7ffa9"
     },
     {
       "id": "skin_head_neck",
@@ -652,7 +670,8 @@
       "vertices": 11756,
       "faces": 23500,
       "defaultColor": "#D5B5A0",
-      "defaultOpacity": 0.3
+      "defaultOpacity": 0.3,
+      "sha256": "d249d98ef95b"
     },
     {
       "id": "arteries_willis_anterior",
@@ -673,14 +692,15 @@
         ]
       },
       "centroidRas": [
-        0.0008546784192400669,
-        7.369604766827524,
-        -6.092425313398833
+        0.0008290456264503441,
+        7.497980645564449,
+        -6.487267160948254
       ],
-      "vertices": 3706,
-      "faces": 7368,
+      "vertices": 4022,
+      "faces": 7992,
       "defaultColor": "#C8302E",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "82d74360b444"
     },
     {
       "id": "arteries_mca_left",
@@ -708,7 +728,8 @@
       "vertices": 1694,
       "faces": 3360,
       "defaultColor": "#C8302E",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "a48455035b3c"
     },
     {
       "id": "arteries_mca_right",
@@ -736,7 +757,8 @@
       "vertices": 1694,
       "faces": 3360,
       "defaultColor": "#C8302E",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "86ecb8568284"
     },
     {
       "id": "arteries_posterior",
@@ -757,14 +779,15 @@
         ]
       },
       "centroidRas": [
-        0.07345559640467614,
-        -27.348939738739205,
-        -53.996563174102604
+        0.07334333571478938,
+        -27.32234935835542,
+        -53.955794164200384
       ],
-      "vertices": 6866,
-      "faces": 13680,
+      "vertices": 7182,
+      "faces": 14304,
       "defaultColor": "#C8302E",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "5d81def78ec8"
     },
     {
       "id": "veins_dural_sinuses",
@@ -781,18 +804,19 @@
         "max": [
           73.45813603443685,
           72.27745496849471,
-          80.76952176206272
+          81.1546953319249
         ]
       },
       "centroidRas": [
-        -1.1123307649989302e-06,
-        -58.911274136372654,
-        -10.061742511483775
+        -0.0002419395897312646,
+        -58.804427244879996,
+        -9.660228459759564
       ],
-      "vertices": 10218,
-      "faces": 20376,
+      "vertices": 10534,
+      "faces": 21000,
       "defaultColor": "#3B5BA9",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "06f6cf65411d"
     },
     {
       "id": "veins_deep_galen",
@@ -820,7 +844,37 @@
       "vertices": 2182,
       "faces": 4344,
       "defaultColor": "#3B5BA9",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "9766d14b1953"
+    },
+    {
+      "id": "cn1_olfactory",
+      "file": "cn1_olfactory.glb",
+      "layer": "cranial_nerves",
+      "source": "neuroapproach_schematic_ras",
+      "license": "Original project geometry",
+      "boundsRas": {
+        "min": [
+          -14.547505755503648,
+          11.804955581593836,
+          -29.536115031673
+        ],
+        "max": [
+          11.344495391165525,
+          46.0250377945631,
+          -18.680807766470455
+        ]
+      },
+      "centroidRas": [
+        -1.1139642060288093,
+        30.777981620760496,
+        -25.931481223321533
+      ],
+      "vertices": 872,
+      "faces": 1728,
+      "defaultColor": "#F1E4B8",
+      "defaultOpacity": 1.0,
+      "sha256": "fb197f02ae65"
     },
     {
       "id": "cn2_optic",
@@ -848,7 +902,8 @@
       "vertices": 1822,
       "faces": 3624,
       "defaultColor": "#F1E4B8",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "81d483b5bad6"
     },
     {
       "id": "cn3_4_6_ocular",
@@ -876,7 +931,8 @@
       "vertices": 3756,
       "faces": 7488,
       "defaultColor": "#F1E4B8",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "5fa7bf78c403"
     },
     {
       "id": "cn5_trigeminal",
@@ -904,7 +960,8 @@
       "vertices": 1960,
       "faces": 3888,
       "defaultColor": "#F1E4B8",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "26e4abbd1b29"
     },
     {
       "id": "cn7_8_cpa",
@@ -932,7 +989,8 @@
       "vertices": 896,
       "faces": 1776,
       "defaultColor": "#F1E4B8",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "a3fe2aac711e"
     },
     {
       "id": "cn9_12_lower",
@@ -960,7 +1018,8 @@
       "vertices": 1984,
       "faces": 3936,
       "defaultColor": "#F1E4B8",
-      "defaultOpacity": 1.0
+      "defaultOpacity": 1.0,
+      "sha256": "b423448d65c9"
     }
   ]
 }

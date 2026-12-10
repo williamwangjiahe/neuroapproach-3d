@@ -519,7 +519,7 @@ export const LESION_SCENARIOS: LesionScenario[] = [
         step('评估岛阈、长岛叶穿支区及内囊邻面。', ['basal_ganglia_right', 'arteries_mca_right', 'cortex_right'], ['basal_ganglia_right', 'arteries_mca_right'], '在功能或血供边界保留必要组织。', '以肉眼肿瘤颜色代替功能边界可能造成缺损。'),
       ]),
       {
-        ...route('subtemporal-kawase', 'conditional', 75, '仅对内侧颞叶占主导的对照病例，本对照路径已自动切换至内侧颞叶海马靶点，比较单纯颞下变式而非全岩骨磨除。', '能从下外侧观察内侧颞叶和海马基底面。', '颞底拉贝静脉、视放射 Meyer 袢及优势半球记忆通路限制范围。', [
+        ...route('subtemporal', 'conditional', 75, '仅对内侧颞叶占主导的对照病例，本对照路径已自动切换至内侧颞叶海马靶点，比较单纯颞下变式而非全岩骨磨除。', '能从下外侧观察内侧颞叶和海马基底面。', '颞底拉贝静脉、视放射 Meyer 袢及优势半球记忆通路限制范围。', [
           step('以低位颞骨窗对准颞叶内下侧。', ['skull_vault', 'skull_base'], ['cortex_right'], '核对颞角底与颞底骨线。', '无岩斜靶点时前岩骨扩展会增加损伤机会。'),
           step('观察颞底与拉贝静脉引流。', ['cortex_right', 'veins_dural_sinuses'], ['veins_dural_sinuses', 'cortex_right'], '保留主要颞底静脉和可用松弛空间。', '固定牵拉可致颞叶静脉回流受损。'),
           step('辨认颞角与海马、基底静脉关系，兼顾外上方视放射。', ['hippocampus_right', 'ventricles', 'veins_deep_galen'], ['hippocampus_right', 'veins_deep_galen'], '保护颞角外上方 Meyer 袢视放射并复核记忆评估与优势半球。', '颞角外侧和上方邻视放射。'),

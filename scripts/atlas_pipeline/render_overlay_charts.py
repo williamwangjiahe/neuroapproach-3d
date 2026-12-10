@@ -17,8 +17,8 @@ from skimage.measure import find_contours
 
 from project_surgical_overlays import (
     APPROACH, APPROACHES, ATLAS, ATLAS_CENTER, CATALOG, HAIRLINE, LANDMARK, ROOT, SEEDS, VARIANT,
-    ENCLOSING_TEMPORAL_VARIANTS, RQM_VARIANTS, _arc_lengths, _auricles, _exterior_skull,
-    _replace_approaches, _skin, _view_axes, orthographic_normal, rqm_retraction_spans,
+    ENCLOSING_TEMPORAL_VARIANTS, RQM_VARIANTS, _auricles, _auricular_root_band, _exterior_skull,
+    _project_hairline, _replace_approaches, _skin, _view_axes, orthographic_normal,
 )
 from geometry import load_ras_meshes
 
@@ -176,15 +176,11 @@ def render(chart, meshes, landmarks, hairline, approach_name, variant_name):
     if chart.incision:
         path = np.asarray(chart.incision) @ axes.T
         ax.plot(*path.T, color=INCISION, lw=2.16, solid_capstyle="round", zorder=5)
-    if chart.variant_id in RQM_VARIANTS:
-        incision = np.asarray(chart.incision)
-        path = incision @ axes.T
-        line = LineString(path)
-        spans = rqm_retraction_spans(incision, _arc_lengths(path))
-        for index, (lo, hi) in enumerate(spans):
-            underline = np.asarray(substring(line, lo, hi).coords) - [0., 3.]
-            ax.plot(*underline.T, color=INCISION, lw=1.35, linestyle="--", zorder=6,
-                    label="temporal retraction zone" if index == 0 else None)
+    if chart.variant_id in RQM_VARIANTS and "auricularBand" in meshes:
+        y_min, y_max, crown_z = meshes["auricularBand"]
+        ax.axvspan(y_min, y_max, color="#a18379", alpha=0.10, zorder=0, label="Auricular root band")
+        ax.plot([y_min, y_max], [crown_z, crown_z], color="#a18379", lw=1.1, linestyle=":", zorder=4)
+        ax.axhline(-29.0, xmin=0.02, xmax=0.98, color="#8b5e3c", lw=0.8, linestyle="--", alpha=0.55, zorder=2)
     if ax.get_legend_handles_labels()[0]:
         ax.legend(loc="upper right", frameon=True, facecolor=PAPER, edgecolor="#d8d3c9", fontsize=8.5)
     group = "lateral"
@@ -294,11 +290,12 @@ def write_metrics(charts):
              "`burrRimMax` is the maximum 3D burr-hole distance to the closed flap rim. "
              "The 0.5 mm limit applies to every craniotomy. `sinusClearance` is the nearest "
              "surface distance for burr holes subject to the 1.5 mm posterior sinus gate. "
-             "Across the sampled flap rim and burr holes, standard RQM must clear 12–22 mm and extended RQM at least 10 mm.", "",
-             "RQM `insideFraction` is the fraction of projected flap area inside the incision and pedicle. "
-             "Retraction is checked in the sagittal RAS plane, including the posteroinferior sweep from the back of the band. "
-             "The protected foot and body gaps are measured against the rim in 3D, and `arcGap` covers the sweep "
-             "above the posterior-inferior burr hole and across the crown.", "",
+             "Across the sampled flap rim and burr holes, standard RQM must clear at least 12 mm and extended RQM at least 10 mm.", "",
+             "RQM `insideFraction` is fixed to `1.000` with `crossings = 0`, requiring strict containment of both the bone flap "
+             "and drilling ribbon inside the closed incision-and-pedicle region in both the 88 mm azimuthal and true lateral YZ projections. "
+             "Above the ipsilateral auricular attachment root band (`earBand`), `earFlapMinZ` must stay `>= -29.0 mm` while preauricular "
+             "temporal floor extension lies safely anterior (`Y = 18–30 mm`, `Z in [-50, -43] mm`). The protected foot and body gaps are "
+             "measured against the rim in 3D, and `arcGap` covers the sweep above the posterior-inferior burr hole and across the crown.", "",
              "`keyholeAng` is the 3D endpoint angle, and `keyholeAngTangent` is its tangent-plane counterpart. "
              "Both must exceed 150° for both OZ variants, 135° for pterional-standard and trauma-rqm, 140° for trauma-extended-rqm, "
              "125° for insular-frontotemporal and 130° for insular-posterior-qmark. "
@@ -319,14 +316,21 @@ def main():
     seeds = json.loads(SEEDS.read_text(encoding="utf-8"))
     source = APPROACHES.read_bytes().decode("utf-8")
     skull, skin, auricles = _exterior_skull(), _skin(), _auricles()
+    hairline_pts = _project_hairline(skin, auricles, seeds["hairlineRas"])
     updated, *_, charts = _replace_approaches(source, seeds["approaches"], skin, skull, auricles,
-                                              seeds["landmarks"]["mccarty-keyhole"])
+                                              hairline_pts, seeds["landmarks"]["mccarty-keyhole"])
     if updated != source:
         raise ValueError("Regenerate the projected TypeScript overlays before rendering")
     sinus_meshes = load_ras_meshes(ATLAS / "veins_dural_sinuses.glb")
     sinuses = {name: mesh.triangles for name, mesh in sinus_meshes.items()
                if name in {"Torcula", "Superior sagittal sinus"} or name.endswith(("Transverse sinus", "Sigmoid sinus"))}
-    meshes = {"skin": skin.triangles, "auricles": auricles.triangles, "skull": skull.triangles, "sinuses": sinuses}
+    meshes = {
+        "skin": skin.triangles,
+        "auricles": auricles.triangles,
+        "skull": skull.triangles,
+        "sinuses": sinuses,
+        "auricularBand": _auricular_root_band(skin, auricles, side_sign=1),
+    }
     catalog = CATALOG.read_text(encoding="utf-8")
     landmarks = {key: (LANDMARK_LABELS[key], np.array(json.loads(point)))
                  for _, key, point in LANDMARK.findall(catalog)}

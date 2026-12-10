@@ -42,6 +42,12 @@ export function getActiveEntryRas(
     return reflectRas([0, 128, -90], reflected)
   }
   const variant = getIncisionVariant(approach, selectedIncisionVariantId)
+  if (reflected && variant?.leftSideGeometry?.defaultEntryRas) {
+    return variant.leftSideGeometry.defaultEntryRas
+  }
+  if (approach.id === 'trauma-hemispheric-flap') {
+    return reflectRas(approach.defaultEntryRas, reflected)
+  }
   const override = variant?.craniotomyOverride
   if (override && override.boneFlapRas.length >= 3) {
     const centroid = override.boneFlapRas.reduce<RasPoint3D>(
@@ -93,17 +99,18 @@ export function getCorridorLengthMm(
 
 export function getSurgicalGeometry(approach: SurgicalApproach, reflected: boolean, selectedIncisionVariantId: string | null = null) {
   const entry = getActiveEntryRas(approach, selectedIncisionVariantId, reflected)
-  const mirrored = (point: RasPoint3D) => world(reflectRas(point, reflected))
   const variant = getIncisionVariant(approach, selectedIncisionVariantId)
   const craniotomy = variant?.craniotomyOverride ?? approach.craniotomy
-  const flap = craniotomy.boneFlapRas.map(mirrored)
-  const drillingZone = craniotomy.boneDrillingRas?.map(mirrored) ?? []
+  const leftNative = reflected ? variant?.leftSideGeometry : undefined
+  const toWorld = (point: RasPoint3D) => world(leftNative ? point : reflectRas(point, reflected))
+  const flap = (leftNative?.boneFlapRas ?? craniotomy.boneFlapRas).map(toWorld)
+  const drillingZone = (leftNative?.boneDrillingRas ?? craniotomy.boneDrillingRas ?? []).map(toWorld)
   return {
     entry,
-    incision: (variant?.pointsRas ?? approach.incision.pointsRas).map(mirrored),
-    secondaryIncision: variant?.secondaryPointsRas?.map(mirrored) ?? [],
+    incision: (leftNative?.pointsRas ?? variant?.pointsRas ?? approach.incision.pointsRas).map(toWorld),
+    secondaryIncision: variant?.secondaryPointsRas?.map((pt) => world(reflectRas(pt, reflected))) ?? [],
     flap,
-    burrHoles: craniotomy.burrHolesRas.map(mirrored),
+    burrHoles: (leftNative?.burrHolesRas ?? craniotomy.burrHolesRas).map(toWorld),
     opening: getBoneOpening(flap),
     drillingZone,
     drillingLabel: craniotomy.boneDrillingLabel ?? null,

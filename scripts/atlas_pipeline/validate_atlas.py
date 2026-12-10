@@ -174,6 +174,184 @@ def _check_registration(geometry, registration):
                     f"{group_id}/{part_name} penetrates {obs_name} ({hits}/{total_verts} vertices inside)"
                 )
     print("PASS posterior-fossa neurovascular clearance against brainstem, cerebellum, and skull base/cervical spine.")
+    _check_new_neurovascular(geometry)
+
+
+def _edges_intersect_triangles(mesh_edges, mesh_tris):
+    """Exact segment-triangle intersection test bounded by triangle AABB prefiltering."""
+    overlap_min = np.maximum(mesh_edges.bounds[0], mesh_tris.bounds[0]) - 1e-5
+    overlap_max = np.minimum(mesh_edges.bounds[1], mesh_tris.bounds[1]) + 1e-5
+    if np.any(overlap_min > overlap_max):
+        return False
+    tri_verts = mesh_tris.triangles
+    tri_min = tri_verts.min(axis=1)
+    tri_max = tri_verts.max(axis=1)
+    tri_mask = np.all((tri_max >= overlap_min) & (tri_min <= overlap_max), axis=1)
+    if not tri_mask.any():
+        return False
+    tri_verts = tri_verts[tri_mask]
+    tri_min = tri_min[tri_mask]
+    tri_max = tri_max[tri_mask]
+    edge_verts = mesh_edges.vertices[mesh_edges.edges_unique]
+    p0 = edge_verts[:, 0]
+    p1 = edge_verts[:, 1]
+    seg_min = np.minimum(p0, p1)
+    seg_max = np.maximum(p0, p1)
+    seg_mask = np.all((seg_max >= overlap_min) & (seg_min <= overlap_max), axis=1)
+    if not seg_mask.any():
+        return False
+    p0 = p0[seg_mask]
+    p1 = p1[seg_mask]
+    seg_min = seg_min[seg_mask]
+    seg_max = seg_max[seg_mask]
+    # Chunk segments so pairwise AABB masks stay compact in memory.
+    for i in range(0, len(p0), 128):
+        s_min = seg_min[i:i + 128, None, :]
+        s_max = seg_max[i:i + 128, None, :]
+        overlap = np.all((s_min <= tri_max[None, :, :]) & (s_max >= tri_min[None, :, :]), axis=2)
+        seg_idx, tri_idx = np.nonzero(overlap)
+        if not len(seg_idx):
+            continue
+        seg_idx = seg_idx + i
+        orig = p0[seg_idx]
+        dir_vec = p1[seg_idx] - orig
+        v0 = tri_verts[tri_idx, 0]
+        e1 = tri_verts[tri_idx, 1] - v0
+        e2 = tri_verts[tri_idx, 2] - v0
+        h = np.cross(dir_vec, e2)
+        a = np.einsum("ij,ij->i", e1, h)
+        valid = np.abs(a) > 1e-10
+        if not valid.any():
+            continue
+        f = 1.0 / a[valid]
+        s = orig[valid] - v0[valid]
+        u = f * np.einsum("ij,ij->i", s, h[valid])
+        q = np.cross(s, e1[valid])
+        v = f * np.einsum("ij,ij->i", dir_vec[valid], q)
+        t = f * np.einsum("ij,ij->i", e2[valid], q)
+        hit = (u >= -1e-6) & (v >= -1e-6) & (u + v <= 1.0 + 1e-6) & (t >= -1e-6) & (t <= 1.0 + 1e-6)
+        if hit.any():
+            return True
+    return False
+
+
+def _meshes_intersect(mesh_a, mesh_b):
+    if np.any(mesh_a.bounds[1] < mesh_b.bounds[0]) or np.any(mesh_a.bounds[0] > mesh_b.bounds[1]):
+        return False
+    return _edges_intersect_triangles(mesh_a, mesh_b) or _edges_intersect_triangles(mesh_b, mesh_a)
+
+
+def _chunked_contains(obs_mesh, points):
+    if not len(points):
+        return np.zeros(0, dtype=bool)
+    return np.concatenate([obs_mesh.contains(points[i:i + 256]) for i in range(0, len(points), 256)])
+
+
+def _check_new_neurovascular(geometry):
+    new_nodes = [
+        ("cn1_olfactory", "Left Olfactory bulb"),
+        ("cn1_olfactory", "Right Olfactory bulb"),
+        ("cn1_olfactory", "Left Olfactory tract"),
+        ("cn1_olfactory", "Right Olfactory tract"),
+        ("arteries_willis_anterior", "Left Proximal intracranial ophthalmic artery"),
+        ("arteries_willis_anterior", "Right Proximal intracranial ophthalmic artery"),
+        ("arteries_posterior", "Left Paramedian pontine artery, cisternal segment"),
+        ("arteries_posterior", "Right Paramedian pontine artery, cisternal segment"),
+        ("veins_dural_sinuses", "Left Parietal parasagittal bridging vein"),
+        ("veins_dural_sinuses", "Right Parietal parasagittal bridging vein"),
+    ]
+    allowed_junctions = {
+        frozenset(("Left Olfactory bulb", "Left Olfactory tract")),
+        frozenset(("Right Olfactory bulb", "Right Olfactory tract")),
+        frozenset(("Left Proximal intracranial ophthalmic artery", "Left ICA cavernous, clinoid and supraclinoid")),
+        frozenset(("Right Proximal intracranial ophthalmic artery", "Right ICA cavernous, clinoid and supraclinoid")),
+        frozenset(("Left Paramedian pontine artery, cisternal segment", "Basilar artery")),
+        frozenset(("Right Paramedian pontine artery, cisternal segment", "Basilar artery")),
+        frozenset(("Left Parietal parasagittal bridging vein", "Superior sagittal sinus")),
+        frozenset(("Right Parietal parasagittal bridging vein", "Superior sagittal sinus")),
+    }
+    solid_obstacles = [
+        ("brainstem", geometry["brainstem"][0]),
+        ("cerebellum", geometry["cerebellum"][0]),
+        ("skull_base", geometry["skull_base"][0]),
+        ("skull_vault", geometry["skull_vault"][0]),
+        ("dura_falx_tentorium", geometry["dura_falx_tentorium"][0]),
+        ("cortex_left", geometry["cortex_left"][0]),
+        ("cortex_right", geometry["cortex_right"][0]),
+    ]
+    for group_id, node_name in new_nodes:
+        mesh = geometry[group_id][1].get(node_name)
+        if mesh is None:
+            raise ValueError(f"missing expected neurovascular node {group_id}/{node_name}")
+        for obs_name, obs_mesh in solid_obstacles:
+            if np.any(mesh.bounds[1] < obs_mesh.bounds[0]) or np.any(mesh.bounds[0] > obs_mesh.bounds[1]):
+                continue
+            mask = np.all((mesh.vertices >= obs_mesh.bounds[0]) & (mesh.vertices <= obs_mesh.bounds[1]), axis=1)
+            if mask.any() and _chunked_contains(obs_mesh, mesh.vertices[mask]).any():
+                raise ValueError(f"{group_id}/{node_name} penetrates {obs_name}")
+            if _meshes_intersect(mesh, obs_mesh):
+                raise ValueError(f"{group_id}/{node_name} intersects surface of {obs_name}")
+
+    neurovascular_ids = (
+        "arteries_willis_anterior", "arteries_mca_left", "arteries_mca_right", "arteries_posterior",
+        "veins_dural_sinuses", "veins_deep_galen", "cn1_olfactory", "cn2_optic",
+        "cn3_4_6_ocular", "cn5_trigeminal", "cn7_8_cpa", "cn9_12_lower",
+    )
+    all_nv = [
+        (gid, pname, pmesh)
+        for gid in neurovascular_ids
+        for pname, pmesh in geometry[gid][1].items()
+    ]
+    for group_id, node_name in new_nodes:
+        mesh = geometry[group_id][1][node_name]
+        for other_gid, other_name, other_mesh in all_nv:
+            if (group_id, node_name) == (other_gid, other_name):
+                continue
+            if frozenset((node_name, other_name)) in allowed_junctions:
+                continue
+            if _meshes_intersect(mesh, other_mesh):
+                raise ValueError(f"{group_id}/{node_name} unexpectedly intersects {other_gid}/{other_name}")
+
+    brainstem = geometry["brainstem"][0]
+    skull_base = geometry["skull_base"][0]
+    sss = geometry["veins_dural_sinuses"][1]["Superior sagittal sinus"]
+    basilar = geometry["arteries_posterior"][1]["Basilar artery"]
+    for side in ("Left", "Right"):
+        pontine = geometry["arteries_posterior"][1][f"{side} Paramedian pontine artery, cisternal segment"]
+        if not _chunked_contains(basilar, np.asarray([pontine.vertices[-2]])).any():
+            raise ValueError(f"{side} paramedian pontine origin must sit inside Basilar artery")
+        _, p_dist, _ = closest_point(brainstem, pontine.vertices)
+        if not 0.15 <= p_dist.min() <= 0.70:
+            raise ValueError(f"{side} paramedian pontine brainstem gap {p_dist.min():.3f} mm outside 0.15–0.70 mm")
+
+        bulb = geometry["cn1_olfactory"][1][f"{side} Olfactory bulb"]
+        _, b_dist, _ = closest_point(skull_base, bulb.vertices)
+        if not 0.20 <= b_dist.min() <= 1.20:
+            raise ValueError(f"{side} olfactory bulb skull-base gap {b_dist.min():.3f} mm outside 0.20–1.20 mm")
+
+        vein = geometry["veins_dural_sinuses"][1][f"{side} Parietal parasagittal bridging vein"]
+        if not _chunked_contains(sss, np.asarray([vein.vertices[-1]])).any():
+            raise ValueError(f"{side} parasagittal bridging vein must drain into Superior sagittal sinus")
+        ipsi_cortex = geometry[f"cortex_{side.lower()}"][0]
+        _, v_dist, _ = closest_point(ipsi_cortex, np.asarray([vein.vertices[-2]]))
+        if v_dist[0] > 1.0:
+            raise ValueError(f"{side} parasagittal bridging vein cortical origin gap {v_dist[0]:.3f} mm > 1.0 mm")
+
+        oph = geometry["arteries_willis_anterior"][1][f"{side} Proximal intracranial ophthalmic artery"]
+        ica = geometry["arteries_willis_anterior"][1][f"{side} ICA cavernous, clinoid and supraclinoid"]
+        if not _chunked_contains(ica, np.asarray([oph.vertices[-2]])).any():
+            raise ValueError(f"{side} ophthalmic origin must sit inside ipsilateral ICA")
+        optic = geometry["cn2_optic"][1][f"{side} CN II optic nerve"]
+        _, o_dist, _ = closest_point(optic, np.asarray([oph.vertices[-1]]))
+        if not 1.0 <= o_dist[0] <= 3.0:
+            raise ValueError(f"{side} ophthalmic tip-to-optic gap {o_dist[0]:.3f} mm outside 1.0–3.0 mm")
+
+    left_tract = geometry["cn1_olfactory"][1]["Left Olfactory tract"]
+    left_oph = geometry["arteries_willis_anterior"][1]["Left Proximal intracranial ophthalmic artery"]
+    _, to_dist, _ = closest_point(left_oph, left_tract.vertices)
+    if to_dist.min() < 0.30:
+        raise ValueError(f"Left olfactory tract to ophthalmic artery clearance {to_dist.min():.3f} mm < 0.30 mm")
+    print("PASS new skull-base cranial nerve & microvessel clearance and anchoring gates (10 nodes).")
 
 
 def validate(directory: Path) -> bool:

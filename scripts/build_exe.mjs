@@ -34,11 +34,17 @@ function build() {
       throw new Error(`Missing dist/${file}. Run npm run build first.`);
     }
   }
-  const models = existsSync(atlas)
-    ? readdirSync(atlas, { withFileTypes: true }).filter((file) => file.isFile() && /\.glb$/i.test(file.name))
+  const manifestPath = path.join(atlas, 'manifest.json');
+  if (!statSync(manifestPath, { throwIfNoEntry: false })?.isFile()) {
+    throw new Error('Missing dist/assets/atlas/manifest.json. Run npm run build first.');
+  }
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  const expectedFiles = manifest.structures.map((entry) => entry.file).sort();
+  const modelFiles = existsSync(atlas)
+    ? readdirSync(atlas, { withFileTypes: true }).filter((file) => file.isFile() && /\.glb$/i.test(file.name)).map((f) => f.name).sort()
     : [];
-  if (models.length !== 30) {
-    throw new Error(`Expected 30 atlas models in dist/assets/atlas, found ${models.length}. Run npm run build first.`);
+  if (modelFiles.length !== expectedFiles.length || modelFiles.some((name, idx) => name !== expectedFiles[idx])) {
+    throw new Error(`Expected ${expectedFiles.length} atlas models matching manifest in dist/assets/atlas, found ${modelFiles.length}. Run npm run build first.`);
   }
 
   mkdirSync(work, { recursive: true });

@@ -6,6 +6,7 @@ import { approachesById, freeCorridorSteps, reflectRas } from './components/labD
 import { NeuroViewport } from './components/viewport/NeuroViewport'
 import { getActiveEntryRas } from './components/viewport/surgicalGeometry'
 import { LESION_SCENARIOS } from './data/scenarios'
+import { subpartsById } from './data/neurovascularSubparts'
 import { evaluateFreeLesion } from './engine/spatialAdvisor'
 import { selectIncisionVariantId, useAppStore } from './store/useAppStore'
 import type { AppMode, CameraPreset, CustomLesion } from './types/neuro'
@@ -21,9 +22,10 @@ const drawerMedia = '(max-width: 1279px)'
 export default function App() {
   const {
     mode, showBilingual, performanceMode, selectedScenarioId, selectedApproachId, customLesion, selfTest,
-    mirrorSide, mvdSubtype, focusedStructureId, annotateMode,
-    setMode, setShowBilingual, setCameraPreset, setHoveredStructureId, setFocusedStructureId, setAnnotateMode,
+    mirrorSide, mvdSubtype, focusedTarget, annotateMode,
+    setMode, setShowBilingual, setCameraPreset, setHoveredTarget, setFocusedTarget, setAnnotateMode,
     selectScenario, selectApproach, setSelectedIncisionVariantId, setDepthStepIndex, setMirrorSide, setMvdSubtype,
+    setShowIncision, setCraniotomyOpen, setShowCorridor, setShowLandmarks,
     resetPoseAdjust, compareApproachId, setCompareApproachId, setPerformanceMode,
   } = useAppStore()
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
@@ -37,19 +39,32 @@ export default function App() {
     if (!raw) return
     const params = new URLSearchParams(raw)
     const s = params.get('scenario')
-    const a = params.get('approach')
+    const rawApproach = params.get('approach')
+    const a = s === 'insular-medial-temporal' && rawApproach === 'subtemporal-kawase' ? 'subtemporal' : rawApproach
     const v = params.get('variant')
     const st = params.get('step')
     const side = params.get('side')
     const focus = params.get('focus')
+    const part = params.get('part')
     const mvd = params.get('mvd')
     if (s) selectScenario(s)
     if (a) selectApproach(a)
     if (v) setSelectedIncisionVariantId(v)
     if (st && ['0', '1', '2', '3'].includes(st)) setDepthStepIndex(Number(st) as 0 | 1 | 2 | 3)
     if (side === 'left') setMirrorSide(true)
-    if (focus) setFocusedStructureId(focus)
+    if (focus && part && subpartsById.get(part)?.parentId === focus) {
+      setFocusedTarget({ kind: 'part', structureId: focus, partId: part })
+    } else if (focus) {
+      setFocusedTarget({ kind: 'structure', structureId: focus })
+    }
     if (mvd === 'tn' || mvd === 'hfs') setMvdSubtype(mvd)
+    if (params.has('overlays')) {
+      const overlayTokens = new Set((params.get('overlays') ?? '').split(',').map((token) => token.trim()).filter(Boolean))
+      setShowIncision(overlayTokens.has('incision'))
+      setCraniotomyOpen(overlayTokens.has('bone'))
+      setShowCorridor(overlayTokens.has('corridor'))
+      setShowLandmarks(overlayTokens.has('landmarks'))
+    }
     // Run once on initial mount to restore shared URL hash state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -113,7 +128,7 @@ export default function App() {
 
   function changeCamera(next: CameraPreset) {
     setCameraPreset(next)
-    setHoveredStructureId(null)
+    setHoveredTarget(null)
     setCameraRevision((value) => value + 1)
   }
 
@@ -133,14 +148,14 @@ export default function App() {
     } else {
       selectApproach(id)
     }
-    setHoveredStructureId(null)
+    setHoveredTarget(null)
   }
 
   return (
     <div className="lab-app" data-bilingual={showBilingual ? 'on' : 'off'} onKeyDown={(event) => {
       if (event.key === 'Escape') {
         if (annotateMode) { setAnnotateMode(false); return }
-        if (focusedStructureId) { setFocusedStructureId(null); return }
+        if (focusedTarget) { setFocusedTarget(null); return }
         if (rightOpen && window.matchMedia?.(drawerMedia).matches) setRightOpen(false)
       }
     }}>

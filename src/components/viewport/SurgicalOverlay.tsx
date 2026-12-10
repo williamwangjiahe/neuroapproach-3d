@@ -93,51 +93,6 @@ function DrillingZone({ geometry, open, showLandmarks, showGuideLines }: {
   )
 }
 
-function KawaseTriangleZone({ open, reflected, showLandmarks, showGuideLines }: {
-  open: boolean
-  reflected: boolean
-  showLandmarks: boolean
-  showGuideLines: boolean
-}) {
-  // Deep middle-fossa anterior petrosectomy triangle (GSPN/V3 anterolaterally, arcuate eminence/cochlea posterolaterally, petrous ridge/SPS medially)
-  const pts = useMemo(() => ([
-    [37, -15, -34],
-    [23, -18, -32],
-    [27, -27, -36],
-    [39, -24, -36],
-  ] as RasPoint3D[]).map((p) => world(reflectRas(p, reflected))), [reflected])
-  const outline = useMemo(() => [...pts, pts[0]], [pts])
-  const positions = useMemo(() => new Float32Array([
-    ...pts[0].toArray(), ...pts[1].toArray(), ...pts[2].toArray(),
-    ...pts[0].toArray(), ...pts[2].toArray(), ...pts[3].toArray(),
-  ]), [pts])
-  const center = useMemo(() => pts.reduce((acc, p) => acc.add(p), new THREE.Vector3()).divideScalar(pts.length), [pts])
-
-  if (!open && !showGuideLines) return null
-  return (
-    <>
-      {open ? (
-        <>
-          <Tube points={outline} radius={0.007} color={terracotta} closed />
-          <mesh renderOrder={order}>
-            <bufferGeometry>
-              <bufferAttribute attach="attributes-position" args={[positions, 3]} />
-            </bufferGeometry>
-            <meshBasicMaterial color={terracotta} opacity={0.34} transparent depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
-          </mesh>
-        </>
-      ) : (
-        <Line points={outline} color={terracotta} dashed dashSize={0.018} gapSize={0.012} lineWidth={1.2} transparent opacity={0.8} depthWrite={false} renderOrder={order} />
-      )}
-      {showLandmarks && (
-        <ProjectedLabel position={center.clone().add(new THREE.Vector3(0, 0.025, 0))} zIndex={7}>
-          <span className="landmark-label"><Term text={{ zh: 'Kawase 前岩骨磨除三角', en: 'Kawase anterior petrosectomy triangle' }} /></span>
-        </ProjectedLabel>
-      )}
-    </>
-  )
-}
-
 function SurgicalSurface({ geometry, approach, reflected, showIncision, showBoneOverlay, showGuideLines, open, showLandmarks, showSulcalKeypoints }: {
   geometry: ReturnType<typeof getSurgicalGeometry>
   approach: SurgicalApproach
@@ -175,7 +130,6 @@ function SurgicalSurface({ geometry, approach, reflected, showIncision, showBone
               ? <Line points={dashed} color={brass} dashed dashSize={0.025} gapSize={0.018} lineWidth={1.4} renderOrder={order} />
               : null)}
           <DrillingZone {...{ geometry, open, showLandmarks, showGuideLines }} />
-          {approach.id === 'subtemporal-kawase' && <KawaseTriangleZone {...{ open, reflected, showLandmarks, showGuideLines }} />}
           {open && burrHoles.map((point, index) => (
             <group position={point} quaternion={drillQuaternion} key={index}>
               <mesh geometry={burrHoleDisc} renderOrder={order}>

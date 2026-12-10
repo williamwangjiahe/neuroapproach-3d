@@ -61,6 +61,7 @@ STYLES = {
     "arteries_posterior": ("arteries", "#C8302E", 1.0),
     "veins_dural_sinuses": ("veins", "#3B5BA9", 1.0),
     "veins_deep_galen": ("veins", "#3B5BA9", 1.0),
+    "cn1_olfactory": ("cranial_nerves", "#F1E4B8", 1.0),
     "cn2_optic": ("cranial_nerves", "#F1E4B8", 1.0),
     "cn3_4_6_ocular": ("cranial_nerves", "#F1E4B8", 1.0),
     "cn5_trigeminal": ("cranial_nerves", "#F1E4B8", 1.0),

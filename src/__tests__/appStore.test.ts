@@ -11,7 +11,8 @@ describe('application store', () => {
   it('tracks selections and depth without browser storage', () => {
     expect(useAppStore.getState()).toMatchObject({
       mode: 'study', showBilingual: true, selectedScenarioId: 'acoma-aneurysm',
-      selectedApproachId: 'pterional', depthStepIndex: 0, craniotomyOpen: true, showLandmarks: true,
+      selectedApproachId: 'pterional', depthStepIndex: 0,
+      craniotomyOpen: false, showIncision: false, showLandmarks: false, showCorridor: false,
       showGuideLines: false,
       selectedIncisionVariantId: 'pterional-standard', showReachEnvelope: false, compareApproachId: null,
     })
@@ -56,17 +57,17 @@ describe('application store', () => {
     const store = useAppStore.getState()
     const zero = { turnDeg: 0, extensionDeg: 0, tiltDeg: 0 }
     expect(store).toMatchObject({
-      positioningMode: 'anatomical', poseAdjust: zero, showCorridor: true,
+      positioningMode: 'anatomical', poseAdjust: zero, showCorridor: false,
       layerVisibility: { skin: true, cervical_spine: true }, layerOpacity: { skin: 0.30, cervical_spine: 0.90 },
     })
     store.setPoseAdjust({ turnDeg: 25, extensionDeg: -10 })
     store.setPoseAdjust({ tiltDeg: 5 })
-    store.setShowCorridor(false)
+    store.setShowCorridor(true)
     expect(useAppStore.getState()).toMatchObject({
-      positioningMode: 'surgical', poseAdjust: { turnDeg: 25, extensionDeg: -10, tiltDeg: 5 }, showCorridor: false,
+      positioningMode: 'surgical', poseAdjust: { turnDeg: 25, extensionDeg: -10, tiltDeg: 5 }, showCorridor: true,
     })
     store.selectApproach('orbitozygomatic')
-    expect(useAppStore.getState()).toMatchObject({ positioningMode: 'surgical', poseAdjust: zero, showCorridor: false })
+    expect(useAppStore.getState()).toMatchObject({ positioningMode: 'surgical', poseAdjust: zero, showCorridor: true })
     store.setPoseAdjust({ tiltDeg: 5 })
     store.selectScenario('sellar-tuberculum')
     expect(useAppStore.getState().poseAdjust).toEqual(zero)
@@ -75,6 +76,33 @@ describe('application store', () => {
     expect(useAppStore.getState().poseAdjust.turnDeg).toBe(7)
     store.resetPoseAdjust()
     expect(useAppStore.getState()).toMatchObject({ positioningMode: 'anatomical', poseAdjust: zero })
+  })
+
+  it('tracks neurovascular subpart focus/hover targets and clears selectedLandmarkId when hiding landmarks', () => {
+    const store = useAppStore.getState()
+    const opticLeft = { kind: 'part', structureId: 'cn2_optic', partId: 'cn2_optic::left-cn-ii-optic-nerve' } as const
+    const opticGroup = { kind: 'structure', structureId: 'cn2_optic' } as const
+
+    store.setHoveredTarget(opticLeft)
+    expect(useAppStore.getState()).toMatchObject({ hoveredTarget: opticLeft, hoveredStructureId: 'cn2_optic' })
+
+    store.setFocusedTarget(opticLeft)
+    expect(useAppStore.getState()).toMatchObject({ focusedTarget: opticLeft, focusedStructureId: 'cn2_optic' })
+
+    store.setFocusedTarget(opticGroup)
+    expect(useAppStore.getState()).toMatchObject({ focusedTarget: opticGroup, focusedStructureId: 'cn2_optic' })
+
+    store.setFocusedTarget(null)
+    store.setHoveredTarget(null)
+    expect(useAppStore.getState()).toMatchObject({
+      focusedTarget: null, focusedStructureId: null, hoveredTarget: null, hoveredStructureId: null,
+    })
+
+    store.setShowLandmarks(true)
+    store.setSelectedLandmarkId('pterion')
+    expect(useAppStore.getState()).toMatchObject({ showLandmarks: true, selectedLandmarkId: 'pterion' })
+    store.setShowLandmarks(false)
+    expect(useAppStore.getState()).toMatchObject({ showLandmarks: false, selectedLandmarkId: null })
   })
 
   it('persists only validated verification IDs and handles corrupted or blocked storage', async () => {

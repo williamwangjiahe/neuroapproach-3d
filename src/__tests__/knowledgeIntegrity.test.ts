@@ -2,7 +2,8 @@ import { Line3, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import manifest from '../../public/assets/atlas/manifest.json'
 import { ANATOMY_CATALOG, ANATOMY_LAYERS, CRANIOMETRIC_LANDMARKS, HAIRLINE_CONTOUR_RAS } from '../data/anatomyCatalog'
-import { SURGICAL_APPROACHES } from '../data/approaches'
+import { SURGICAL_APPROACHES, APPROACH_CATEGORIES } from '../data/approaches'
+import { NEUROVASCULAR_SUBPARTS, subpartsById, subpartsByParentId } from '../data/neurovascularSubparts'
 import { LESION_SCENARIOS } from '../data/scenarios'
 import { RIBAS_SULCAL_KEYPOINTS } from '../data/sulcalKeypoints'
 import type { BilingualText, RasPoint3D } from '../types/neuro'
@@ -56,10 +57,11 @@ function expectWithinBounds(point: RasPoint3D, bounds: { min: number[]; max: num
 }
 
 describe('clinical knowledge integrity', () => {
-  it('exactly covers all 30 atlas structures, 17 approaches, 18 scenarios, and 10 landmarks', () => {
+  it('exactly covers all 31 atlas structures, 17 approaches, 18 scenarios, and 10 landmarks', () => {
     expect(manifest.coordinateSystem).toBe('MNI152 RAS+ mm')
-    expect(manifest.structures).toHaveLength(30)
-    expect(structures.size).toBe(30)
+    expect(manifest.structures).toHaveLength(31)
+    expect(structures.size).toBe(31)
+    expect(structures.has('cn1_olfactory')).toBe(true)
     expect(ANATOMY_CATALOG.map(({ id }) => id).sort()).toEqual([...structures.keys()].sort())
     expect(SURGICAL_APPROACHES.map(({ id }) => id).sort()).toEqual([...expectedApproaches].sort())
     expect(LESION_SCENARIOS.map(({ id }) => id)).toEqual(expectedScenarios)
@@ -211,14 +213,16 @@ describe('clinical knowledge integrity', () => {
     expect(Math.max(...flapXs)).toBeGreaterThan(0)
   })
 
-  it('defines dedicated standard and extended five-hole hemispheric flaps', () => {
+  it('defines dedicated standard and extended five-hole hemispheric flaps bilaterally above the auricular root', () => {
     const trauma = SURGICAL_APPROACHES.find(({ id }) => id === 'trauma-hemispheric-flap')!
     const [standard, extended] = trauma.incisionVariants
     expect(standard).toMatchObject({ id: 'trauma-rqm', shape: 'question-mark', isDefault: true })
     expect(standard.craniotomyOverride).toBeUndefined()
+    expect(standard.leftSideGeometry).toBeDefined()
     expect(extended).toMatchObject({ id: 'trauma-extended-rqm', shape: 'question-mark' })
     const override = extended.craniotomyOverride!
     expect(override).toBeDefined()
+    expect(extended.leftSideGeometry).toBeDefined()
     expect(override.boneDrillingRas?.length).toBeGreaterThan(2)
     expectBilingual(override.boneDrillingLabel!)
     expect(override.sizeDescription).toBeTruthy()
@@ -229,6 +233,7 @@ describe('clinical knowledge integrity', () => {
       for (const [x, y, z] of boneFlapRas) {
         expect(x).toBeGreaterThanOrEqual(16)
         expect(y >= 45 && z <= -40).toBe(false)
+        if (y >= -33.65 && y <= 5.97) expect(z).toBeGreaterThanOrEqual(-29)
       }
       const ys = boneFlapRas.map(([, y]) => y)
       const zs = boneFlapRas.map(([, , z]) => z)
@@ -239,10 +244,33 @@ describe('clinical knowledge integrity', () => {
       }
     })
     const [baseSize, extendedSize] = extents
-    expect(baseSize.ap).toBeGreaterThanOrEqual(185)
+    expect(baseSize.ap).toBeGreaterThanOrEqual(160)
+    expect(baseSize.ap).toBeLessThanOrEqual(175)
+    expect(baseSize.vertical).toBeGreaterThanOrEqual(120)
     expect(extendedSize.ap - baseSize.ap).toBeGreaterThanOrEqual(12)
     expect(extendedSize.vertical - baseSize.vertical).toBeGreaterThanOrEqual(4)
     expect(baseSize.medialGap - extendedSize.medialGap).toBeGreaterThanOrEqual(4)
+
+    const closest = new Vector3()
+    for (const variant of [standard, extended]) {
+      const left = variant.leftSideGeometry!
+      expect(left.burrHolesRas).toHaveLength(5)
+      expect(left.pointsRas.length).toBeGreaterThanOrEqual(24)
+      expect(left.boneDrillingRas?.length).toBeGreaterThan(2)
+      const rim = left.boneFlapRas.map((point) => new Vector3(...point))
+      const segments = rim.map((start, index) => new Line3(start, rim[(index + 1) % rim.length]))
+      for (const [x, y, z] of left.boneFlapRas) {
+        expect(x).toBeLessThanOrEqual(-16)
+        if (y >= -33.65 && y <= 5.97) expect(z).toBeGreaterThanOrEqual(-29)
+      }
+      for (const point of left.burrHolesRas) {
+        const hole = new Vector3(...point)
+        const distance = Math.min(...segments.map((segment) => hole.distanceTo(
+          segment.start.equals(segment.end) ? segment.start : segment.closestPointToPoint(hole, true, closest),
+        )))
+        expect(distance).toBeLessThanOrEqual(0.5)
+      }
+    }
   })
 
   it('defines finite positive RAS reach volumes and anatomical limits for every approach', () => {
@@ -455,5 +483,49 @@ describe('clinical knowledge integrity', () => {
     const bicoronal = SURGICAL_APPROACHES.find(({ id }) => id === 'subfrontal')!
       .incisionVariants.find(({ id }) => id === 'subfrontal-bicoronal')!
     expect(bicoronal.variantDuralOpening).toContain('双侧')
+  })
+
+  it('covers all 99 neurovascular subparts and 12 standardized approach categories without parentheses', () => {
+    expect(NEUROVASCULAR_SUBPARTS).toHaveLength(99)
+    expect(subpartsById.size).toBe(99)
+    const neurovascularParents = new Set(
+      ANATOMY_CATALOG.filter(({ layer }) => ['arteries', 'veins', 'cranial_nerves'].includes(layer)).map(({ id }) => id),
+    )
+    expect(subpartsByParentId.size).toBe(neurovascularParents.size)
+    const rawKeys = new Set<string>()
+    for (const part of NEUROVASCULAR_SUBPARTS) {
+      expect(neurovascularParents.has(part.parentId), part.partId).toBe(true)
+      expect(structures.has(part.parentId), part.partId).toBe(true)
+      expectBilingual(part.name)
+      expect(part.clinicalNote.length).toBeGreaterThan(10)
+      const key = `${part.parentId}::${part.rawNodeName}`
+      expect(rawKeys.has(key), key).toBe(false)
+      rawKeys.add(key)
+      const mirror = subpartsById.get(part.mirrorPartId)
+      expect(mirror, part.partId).toBeDefined()
+      if (part.side === 'midline') {
+        expect(mirror!.partId).toBe(part.partId)
+      } else {
+        expect(mirror!.mirrorPartId).toBe(part.partId)
+        expect(mirror!.side).toBe(part.side === 'left' ? 'right' : 'left')
+      }
+    }
+
+    expect(Object.keys(APPROACH_CATEGORIES)).toHaveLength(12)
+    for (const meta of Object.values(APPROACH_CATEGORIES)) {
+      expectBilingual(meta.name)
+      for (const alias of meta.aliases ?? []) {
+        expect(alias).not.toMatch(/[()（）]/u)
+      }
+    }
+    for (const approach of SURGICAL_APPROACHES) {
+      expect(APPROACH_CATEGORIES[approach.category], approach.id).toBeDefined()
+      for (const alias of approach.aliases ?? []) {
+        expect(alias).not.toMatch(/[()（）]/u)
+      }
+    }
+    const insularScenario = LESION_SCENARIOS.find(({ id }) => id === 'insular-medial-temporal')!
+    expect(insularScenario.recommendations.some(({ approachId }) => approachId === 'subtemporal')).toBe(true)
+    expect(insularScenario.recommendations.some(({ approachId }) => approachId === 'subtemporal-kawase')).toBe(false)
   })
 })

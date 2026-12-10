@@ -23,7 +23,7 @@
 | 12 | `mvd-tn-hfs` | 三叉神经痛与面肌痉挛微血管减压 | 功能神外 | `(17, -34, -37)`（乙状窦后 MVD 亚型已校准至 V 根 REZ `20.5, -18.5, -29` 与 VII 根 REZ `21, -22.5, -39`） | `retrosigmoid` 乙状窦后（支持 V 根 / VII 根亚型切换） | `far-lateral` 远外侧 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 13 | `foramen-magnum-ventral` | 腹侧枕骨大孔脑膜瘤 | 肿瘤 | `(7, -35, -66)` | `far-lateral` 远外侧 | `midline-suboccipital` 枕下正中 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 14 | `ventricular-trigone-colloid` | 侧脑室三角区病变与第三脑室胶样囊肿 | 肿瘤 | `(26, -45, 15)`（Monro 孔对比靶点 `0, -2, 10`） | `transcortical-convexity` 凸面经皮质 | `anterior-interhemispheric` 前半球间 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
-| 15 | `insular-medial-temporal` | 岛叶与内侧颞叶肿瘤 | 肿瘤 | `(37, -13, -3)`（内侧颞叶对比靶点 `25, -16, -15`） | `transsylvian-insular` 经外侧裂岛叶 | `subtemporal-kawase` 颞下经岩前 Kawase | Neurosurgical Atlas / Rhoton | [x] 已校对 |
+| 15 | `insular-medial-temporal` | 岛叶与内侧颞叶肿瘤 | 肿瘤 | `(37, -13, -3)`（内侧颞叶对比靶点 `25, -16, -15`） | `transsylvian-insular` 经外侧裂岛叶 | `subtemporal` 经典颞下入路 | Neurosurgical Atlas / Rhoton | [x] 已校对 |
 | 16 | `medial-sphenoid-clinoid` | 蝶骨嵴内侧与前床突脑膜瘤 | 肿瘤 | `(17, 13, -21)` | `pterional` 翼点 | `modified-lateral-supraorbital` mLSO / `orbitozygomatic` 眶颧 / `lateral-supraorbital` LSO | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 17 | `basilar-apex-aneurysm` | 基底动脉顶端动脉瘤 | 动脉瘤 | `(0, -14, -15)` | `modified-subtemporal` 改良颞下 | `subtemporal` 经典颞下 / `orbitozygomatic` 眶颧 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 18 | `trigeminal-schwannoma` | 哑铃型三叉神经鞘瘤 | 肿瘤 | `(18, -14, -22)` | `modified-subtemporal` 改良颞下 | `subtemporal-kawase` Kawase / `subtemporal` 经典颞下 / `retrosigmoid` 乙状窦后 | Neurosurgical Atlas / Samii | [x] 已校对 |
@@ -44,13 +44,13 @@
 | 8 | `transcortical-convexity` | 凸面经皮质入路 | 凸面弧形切口 / 导航定位直切口 | 避开中央沟、语言区与视放射；优先经顶间沟或颞顶交界进入侧脑室三角区并保护直窦 |
 | 9 | `subtemporal` | 经典颞下入路 | 倒 U 马蹄形颞部切口 / 耳前垂直线性切口 / 前方蒂颞部问号切口 | 平中颅窝底颞骨低位窗，不截颧弓、不磨岩尖；严格保护 **Labbé 静脉**，操作角受限于颞叶牵拉与小脑幕缘 |
 | 10 | `modified-subtemporal` | 改良颞下入路 | 扩展前方蒂颞部问号切口 / 改良耳上大弧形切口 | 颧弓截骨降低底缘视角 + 小脑幕切开/Meckel 腔硬膜间入路；显著扩展至脚间窝、上斜坡及哑铃型骑跨病灶 |
-| 11 | `subtemporal-kawase` | 颞下经岩前 Kawase 入路 | 标准问号形切口 / 耳上倒 U 切口 | 外层颞骨开窗要求 **颞鳞下缘咬平至中颅窝底**；颅内深部叠加显示 **Kawase 岩前磨除三角**，以 **岩浅大神经 GSPN**、弓状隆起、三叉神经下颌支 V3 及岩嵴为界磨除岩尖进入桥前池 |
+| 11 | `subtemporal-kawase` | 颞下岩前 Kawase 入路 | 标准问号形切口 / 耳上倒 U 切口 | 外层颞骨开窗要求 **颞鳞下缘咬平至中颅窝底**；深部沿 **岩浅大神经 GSPN**、弓状隆起、三叉神经下颌支 V3 及岩嵴界定的岩前骨区磨除进入桥前池（已移除悬空三维贴片） |
 | 12 | `retrosigmoid` | 乙状窦后入路 | 经典直切口 / C 形切口 / 懒 S 形切口 | 星点定位横窦-乙状窦交界，保护岩上静脉（Dandy 静脉）与 CN VII/VIII；C 形及懒 S 形切口提供充分肌瓣外翻与操作角，术后需严密封闭乳突气房骨蜡并水密缝合硬膜以降低脑脊液漏风险 |
 | 13 | `midline-suboccipital` | 枕下正中入路 | 枕下正中直切口 / 枕下旁正中倒 U 切口 | 枕外粗隆至 C2；咬除枕骨大孔后缘及必要时 C1 后弓；旁正中倒 U 变式补充枕大神经保护与小脑扁桃体通道 |
-| 14 | `far-lateral` | 远外侧入路 | 倒曲棍球棒切口 / 乳突后微创弧形 / 马蹄形切口 | 显露椎动脉 V3 段与 **寰椎后弓椎动脉沟及枕下静脉丛**，磨除枕髁后内 1/3、保护舌下神经管 CN XII |
+| 14 | `far-lateral` | 远外侧入路 | 倒曲棍球棒切口 / 乳突后微创弧形 / 马蹄形切口 | 显露椎动脉 V3 段与 **寰椎后弓椎动脉沟及枕下静脉丛**，必要时部分磨除枕髁后内 1/3、保护舌下神经管 CN XII |
 | 15 | `supracerebellar-infratentorial` | 幕下小脑上入路 | 高位枕下旁正中直切口 / 高位枕下正中直切口 | 半坐位头颈前屈（`headExtensionDeg = -45°`，使小脑幕接近水平位），构建小脑上表面至天幕下的弧形自然重力下垂走廊，保护 Galen 静脉、大脑内静脉与滑车神经 |
 | 16 | `endoscopic-endonasal` | 内镜经鼻入路 | 鼻孔自然通道 | 真鼻孔中线起点的经蝶弯曲入路，鼻中隔黏膜瓣预制，识别海绵窦段颈内动脉隆起与视神经管，多层颅底重建防脑脊液漏 |
-| 17 | `trauma-hemispheric-flap` | 大骨瓣半球减压入路 | 标准大骨瓣大问号 / 扩大去大骨瓣大问号 | 骨瓣 ≥12×15 cm 且咬平蝶骨嵴至中颅窝底（`headTurnDeg = 45°`）；扩大去大骨瓣后延贴近颞顶枕交界，保证充分减压窗 |
+| 17 | `trauma-hemispheric-flap` | 大骨瓣半球减压入路 | 标准大骨瓣大问号 / 扩大去大骨瓣大问号 | 双侧标准型（右 `166.15 × 121.57 mm` / 左 `166.10 × 121.33 mm`）与扩大型（右 `182.42 × 127.68 mm` / 左 `182.17 × 127.45 mm`）闭合骨瓣及磨除区严格包络于切口+蒂部内（`insideFraction = 1.000`），耳周段下缘安全止于耳郭根上方（`earFlapMinZ ≥ -29 mm`），并提供左脑原生投影几何 `leftSideGeometry` |
 
 ---
 
@@ -62,7 +62,8 @@
    - `ASyP` 外侧裂前点 · `IFSp` 额下中央前沟交点 · `SFSp` 额上中央前沟交点 · `SRP` 中央沟上端 · `IRP` 中央沟下端 · `IPSp` 顶内中央后沟交点 · `PSqP` 顶乳鳞缝移行点（经 3D 视口「Ribas 脑沟点」一键开关可视化）。
 3. **三维渲染与引擎质控要点**：
    - **空间安全评估**：`spatialAdvisor.ts` 将血管（上矢状窦、直窦、横窦、乙状窦、海绵窦、双侧 Labbé 静脉、前后循环动脉）及脑神经升级为连续折线距离评估，并增设颅腔椭球越界检测。
-   - **包络可达性评估**：`reachEvaluator.ts` 在 240 个体积采样点外新增 26 个球面外缘探针，杜绝薄壳外溢导致的 `full / 100%` 假阳性判断。
-   - **辅助虚线与图层联动**：发际线、闭合骨窗轮廓及闭合磨除区/Kawase 虚线受右侧“辅助虚线”开关（默认关闭）及对应皮肤/颅骨图层实时可见性双重控制。
-   - **后颅窝血管与脑神经零穿透门禁**：`routes.py` 校准基底动脉、双侧椎动脉 V4 段、PICA/AICA/SCA、CN III–XII 与 Dandy 静脉至桥前池/桥小脑角池真实空隙，并纳入 `validate_atlas.py` 自动验证零穿入脑干、小脑与颅底颈椎。
-   - **双语术语红线**：全部 `BilingualText` 字段通过正交测试校验，零半角或全角括号。
+   - **包络可达性评估**：`reachEvaluator.ts` 在 240 个体积采样点外新增 26 个球面外缘探针，显著降低薄壳外溢导致的 `full / 100%` 假阳性判断。
+   - **辅助虚线与图层联动**：发际线、闭合骨窗轮廓及闭合磨除区虚线受右侧“辅助虚线”开关（默认关闭）及对应皮肤/颅骨图层实时可见性双重控制。
+   - **颅底神经血管细分与零穿透门禁**：全库 31 个 GLB 包含 99 个可单独选中与孤立的神经血管分支（含 `cn1_olfactory` 嗅神经、眼动脉颅内起始段、脑桥旁正中动脉池内段及顶叶上矢状窦旁桥静脉）；后颅窝血管与 CN III–XII、Dandy 静脉通过脑干、小脑及颅底/颈椎零穿透门禁，新增 10 处颅底微血管与嗅神经 CN I 另通过脑皮质、硬膜、颅骨及邻近神经血管零相交与锚定门禁。
+   - **首次视图默认整洁态**：初始化默认隐藏切口、骨窗开启、手术走廊及颅骨标志点（可通过面板点选开启，并支持 `overlays=` 与 `part=` URL Hash 参数共享）。
+   - **双语术语红线**：全部 `BilingualText` 字段及 `APPROACH_CATEGORIES` 别名通过正交测试校验，零半角或全角括号。

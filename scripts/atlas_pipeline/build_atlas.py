@@ -1,5 +1,6 @@
 """Build the NeuroApproach learning atlas. Run from the project's .venv."""
 
+import hashlib
 import json
 from pathlib import Path
 from shutil import copyfile
@@ -95,8 +96,10 @@ def _export(path, key, meshes, source, license_name):
         else:
             mesh.visual = trimesh.visual.TextureVisuals(material=material)
         scene.add_geometry(mesh, node_name=name, geom_name=name)
-    path.write_bytes(scene.export(file_type="glb", include_normals=True,
-                                  tree_postprocessor=vertex_color_material if ao else None))
+    raw_glb = scene.export(file_type="glb", include_normals=True,
+                           tree_postprocessor=vertex_color_material if ao else None)
+    path.write_bytes(raw_glb)
+    entry["sha256"] = hashlib.sha256(raw_glb).hexdigest()[:12]
     print(f"{path.name:<34} {entry['vertices']:>7,} vertices {entry['faces']:>7,} faces", flush=True)
     return entry
 
@@ -180,8 +183,10 @@ def _build(output: Path):
 
 
 CALIBRATED_NEUROVASCULAR_KEYS = (
+    "arteries_willis_anterior",
     "arteries_posterior",
     "veins_dural_sinuses",
+    "cn1_olfactory",
     "cn3_4_6_ocular",
     "cn5_trigeminal",
     "cn7_8_cpa",
@@ -198,10 +203,14 @@ def _build_neurovascular_only(output: Path):
         key: _export(output / f"{key}.glb", key, authored[key], AUTHORED, AUTHORED_TERMS)
         for key in CALIBRATED_NEUROVASCULAR_KEYS
     }
-    manifest["structures"] = [
-        updated[entry["id"]] if entry["id"] in updated else entry
-        for entry in manifest["structures"]
-    ]
+    existing = {entry["id"]: entry for entry in manifest["structures"]}
+    merged = []
+    for key in STYLES:
+        entry = updated.get(key) or existing[key]
+        if "sha256" not in entry:
+            entry = {**entry, "sha256": hashlib.sha256((output / entry["file"]).read_bytes()).hexdigest()[:12]}
+        merged.append(entry)
+    manifest["structures"] = merged
     (output / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                                          encoding="utf-8")
 

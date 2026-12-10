@@ -5,10 +5,25 @@ export type RasPoint3D = [number, number, number]
 
 export type AnatomyLayerId = 'skin' | 'skull' | 'cervical_spine' | 'dura' | 'cortex' | 'deep'
   | 'posterior_fossa' | 'arteries' | 'veins' | 'cranial_nerves'
+export type AnatomySide = 'left' | 'right' | 'midline'
 export type LesionCategory = 'tumor' | 'hemorrhage' | 'aneurysm' | 'avm' | 'trauma' | 'functional'
 export type CameraPreset = 'overview' | 'anterior' | 'lateral' | 'basal' | 'posterior' | 'surgeon-eye'
 export type AppMode = 'study' | 'free' | 'selftest'
 export type ReviewStatus = 'draft' | 'surgeon-verified'
+
+export interface NeurovascularSubpartMeta {
+  partId: string
+  parentId: string
+  rawNodeName: string
+  side: AnatomySide
+  mirrorPartId: string
+  name: BilingualText
+  clinicalNote: string
+}
+
+export type SelectionTarget =
+  | { kind: 'structure'; structureId: string }
+  | { kind: 'part'; structureId: string; partId: string }
 
 export interface AnatomyStructureMeta {
   id: string
@@ -78,6 +93,13 @@ export interface IncisionVariant {
     boneDrillingLabel?: BilingualText
     sizeDescription: string
   }
+  leftSideGeometry?: {
+    pointsRas: RasPoint3D[]
+    boneFlapRas: RasPoint3D[]
+    burrHolesRas: RasPoint3D[]
+    boneDrillingRas?: RasPoint3D[]
+    defaultEntryRas?: RasPoint3D
+  }
   variantCraniotomyPearls?: string[]
   variantDuralOpening?: string
   isDefault?: boolean
@@ -108,10 +130,17 @@ export interface CoverageEvaluation {
   summary: string
 }
 
+export interface ApproachCategoryMeta {
+  id: string
+  name: BilingualText
+  aliases?: string[]
+}
+
 export interface SurgicalApproach {
   id: string
   name: BilingualText
   shortName: BilingualText
+  aliases?: string[]
   category: string
   indications: string[]
   contraindications: string[]

@@ -11,8 +11,18 @@ function buildShareHash(): string {
   if (s.selectedIncisionVariantId) params.set('variant', s.selectedIncisionVariantId)
   if (s.depthStepIndex > 0) params.set('step', String(s.depthStepIndex))
   if (s.mirrorSide) params.set('side', 'left')
-  if (s.focusedStructureId) params.set('focus', s.focusedStructureId)
+  if (s.focusedTarget) {
+    params.set('focus', s.focusedTarget.structureId)
+    if (s.focusedTarget.kind === 'part') params.set('part', s.focusedTarget.partId)
+  }
   if (s.selectedScenarioId === 'mvd-tn-hfs' && s.mvdSubtype === 'hfs') params.set('mvd', 'hfs')
+  const overlays = [
+    s.showIncision && 'incision',
+    s.craniotomyOpen && 'bone',
+    s.showCorridor && 'corridor',
+    s.showLandmarks && 'landmarks',
+  ].filter(Boolean) as string[]
+  if (overlays.length > 0) params.set('overlays', overlays.join(','))
   return '#' + params.toString()
 }
 

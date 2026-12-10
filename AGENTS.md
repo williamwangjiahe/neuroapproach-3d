@@ -16,7 +16,7 @@
 - 所有前端/脚本改动完成后：
   - `npm.cmd run typecheck`
   - `npm.cmd run test`
-  - `npm.cmd run build`（自动完成 Vite 分包构建 + 30 个 `.glb` Meshopt 压缩 + `dist/sw.js` 生成）
+  - `npm.cmd run build`（自动完成 Vite 分包构建 + 31 个 `.glb` Meshopt 压缩 + `dist/sw.js` 生成）
   - 涉及桌面打包脚本改动时同步运行 `npm.cmd run build:exe`（输出并自检 `release/NeuroApproach3D.exe`，目录已忽略）
 
 ## 3. 文档与 GitHub 同步约定（强制）

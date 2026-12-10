@@ -12,7 +12,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript)
 
 > **在线体验 / Live Demo**：**[https://williamwangjiahe.github.io/neuroapproach-3d/](https://williamwangjiahe.github.io/neuroapproach-3d/)**  
-> **Windows 绿色单文件版下载**：**[NeuroApproach3D.exe（约 2.3 MB，免安装/离线可用）](https://github.com/williamwangjiahe/neuroapproach-3d/releases/latest/download/NeuroApproach3D.exe)**
+> **Windows 绿色单文件版下载**：**[NeuroApproach3D.exe（约 2.36 MB，免安装/离线可用）](https://github.com/williamwangjiahe/neuroapproach-3d/releases/latest/download/NeuroApproach3D.exe)**
 
 ![NeuroApproach 3D Preview](docs/preview_3d.png)
 
@@ -20,15 +20,16 @@
 
 ## 核心特性 / Key Features
 
-- **MNI152 RAS+ 标准化三维神经解剖图谱与脑沟 AO 立体着色**：30 个经几何与封闭性校验的 `.glb` 解剖网格（原始标准模型 `10.21 MB`，生产构建经 Meshopt + 量化压缩至 `2.15 MB`，体积减少 `79.0%`），涵盖头皮、发际线、颅骨穹窿与颅底、硬脑膜/大脑镰/小脑幕、脑室、深部核团、Willis 环及前后循环动脉、硬膜静脉窦/深静脉以及视神经至后组脑神经；在不改写原始 `.glb` 文件的前提下，PBR 渲染期对皮质、小脑、脑干及海马自动生成 Laplacian 曲率脑沟环境光遮蔽（Sulcal AO）顶点着色，还原 Rhoton 标本级沟回立体层次，并支持三平面（轴位/冠位/矢状位）四边标准影像方位标尺（`R/L/A/P/S/I`）。
-- **直接点击解剖聚焦与孤立虚化观察（Structure Isolation）**：点击任意三维解剖网格、右侧解剖术语或左侧 30 结构模糊检索下拉框，即可平滑飞跃聚焦并弹出结构说明浮卡；通过 `0–100%` 隔离虚化滑块将其余解剖结构渐隐为半透明幽灵轮廓，专注透视深部血管与脑神经关系；支持**左/右侧镜像学习模式**，一键左右镜像并同步切换体位与预设视角。
-- **紧凑拉丝黄铜数字标牌与 Ribas 2006 脑沟关键点**：借鉴 3D Atlas of Neurological Surgery 风格，将全库 10 个经典颅骨表面标志点中与当前入路相关的子集升级为紧凑黄铜数字标牌（`1–N`），配合右侧“标志点编号导览”列表一键点击飞跃聚焦与显隐切换；额外内置 7 个 **Ribas 2006 脑沟与颅底关键点**（`ASyP`、`IFSp`、`SFSp`、`SRP`、`IRP`、`IPSp`、`PSqP`），支持“Ribas 脑沟点”开关叠加。
-- **临床解剖级入路几何与空间引擎**：
-  - **连续解剖折线防碰撞与包络边界检验**：`spatialAdvisor.ts` 采用连续折线距离算法评估矢状窦、直窦、横/乙状窦、海绵窦、双侧 Labbé 静脉、前后循环主干及脑神经净距，并新增标准颅腔椭球越界警示；`reachEvaluator.ts` 在体积采样外增加 26 点球面外缘探针，杜绝包络边缘外溢的假阳性 `full` 评估。
-  - **高保真切口骨窗与深部解剖通路**：支持微创迷你翼点、眉弓锁孔等变体的专属骨窗要点与硬膜切开说明；「辅助虚线」开关默认隐藏闭合骨窗/发际线虚线并严格随皮肤/颅骨图层显隐联动；`subtemporal-kawase` 外层咬平颞鳞下缘并颅内叠加 **Kawase 岩前磨除三角**；`supracerebellar-infratentorial` 校准半坐位前屈（`-45°`）与小脑上弧形通道；`endoscopic-endonasal` 采用真鼻孔起点经蝶弯曲通道；动脉瘤场景按真实瘤顶朝向（`domeDirectionRas`）渲染 3D 瘤囊；支持 **MVD V 根/VII 根亚型**与 **MCA 分叉 / Monro 孔 / 内侧颞叶对比靶点**实时切换；顶部及走廊底栏通过 `getCorridorLengthMm` 按真实直/曲线弧长统一计算工作深度与动态显微镜放大倍数；后颅窝血管（基底动脉、椎动脉、PICA/AICA/SCA）与 CN III–XII、Dandy 静脉已通过脑干/小脑/颅底零穿透门禁校准。
-- **React 19 原生三维投影标注与教学工具栏**：全新原生 3D→2D 标签投影引擎（`ViewportLabels.tsx`）彻底替代 `@react-three/drei` `<Html>`，消除高频切换病例时的控制台与 WebGL 异常；视口右上角提供教学工具栏：**画笔批注**（3 色墨水笔与 `清画板`）、**高分辨率 PNG 一键截图导出**（`截图`）、**URL Hash 状态链接复制分享**（`分享`，含 MVD 亚型等完整状态）、**全屏演示**（`全屏`）及**清除结构聚焦**（`清聚焦`）。
-- **首屏分片加载、流畅模式与双模式离线可用**：主入口按功能拆包并懒加载 Three.js/R3F 引擎；30 个解剖模型分 3 级优先队列并发渐进渲染，并在 URL 中附加基于顶点/面片/质心的 `?v=...` 版本指纹（`atlasLoader.ts` 与 `sw.js` 严格同步），确保图谱校准后彻底绕过旧 PWA Service Worker 缓存；顶部“流畅模式”在检测到软件渲染/弱显卡时自动开启 lightweight Lambert 照明与 1× DPR；内置 PWA Service Worker（`sw.js`）及零依赖便携离线包（`2.20 MB` ZIP）。
-- **三种教学模式与全量表面投影红线**：包含**场景学习**（18 病例 × 17 入路 × 37 切口 × 27 骨窗）、**自由定位**（RAS 自定义靶点实时推荐）与**自测考核**；全库 36 个开颅变体的钻孔严格锁定闭合骨窗边缘（`burrRimMax ≤ 0.5 mm`，实测 `≤ 0.003 mm`），双语术语严格零括号。
+- **MNI152 RAS+ 标准化三维神经解剖图谱与脑沟 AO 立体着色**：31 个经几何与封闭性校验的 `.glb` 解剖网格（原始标准模型 `10.275 MB`，生产构建经 Meshopt + 量化压缩至 `2.173 MB`，体积减少 `78.8%`），涵盖头皮、发际线、颅骨穹窿与颅底、硬脑膜/大脑镰/小脑幕、脑室、深部核团、Willis 环及前后循环动脉（含眼动脉颅内起始段、脑桥旁正中动脉池内段）、硬膜静脉窦/深静脉（含顶叶上矢状窦旁桥静脉）以及嗅神经 `CN I` 至后组脑神经 `CN XII`；在不改写原始 `.glb` 文件的前提下，PBR 渲染期对皮质、小脑、脑干及海马自动生成 Laplacian 曲率脑沟环境光遮蔽（Sulcal AO）顶点着色，还原 Rhoton 标本级沟回立体层次，并支持三平面（轴位/冠位/矢状位）四边标准影像方位标尺（`R/L/A/P/S/I`）。
+- **单支显微血管/脑神经精确选中、聚焦与孤立观察**：支持在 3D 视口、左侧 31 结构及 99 细分神经血管分支模糊检索下拉框或右侧结构列表分支芯片中单独悬停、选中并聚焦孤立单根脑神经或单支血管（如左侧动眼神经、右侧小脑前下动脉、脑桥旁正中动脉池内段等），支持 `0–100%` 周边与同组兄弟分支幽灵虚化透视，一键切回“整个结构”，并支持**左/右侧镜像学习模式**同步切换体位与预设视角。
+- **紧凑拉丝黄铜数字标牌、Ribas 2006 脑沟点与整洁首次视图**：首次进入应用时默认**关闭**皮肤切口、骨窗开启、手术走廊及颅骨标志点四项叠加层，以纯净三维神经解剖模型迎候交互，用户可按需在控制面板/视口按钮开启，或通过 `overlays=` 与 `part=` URL Hash 参数精确分享；全库 10 个经典颅骨表面标志点按当前入路相关性以紧凑黄铜数字标牌（`1–N`）与右侧“标志点编号导览”呈现，另内置 7 个 **Ribas 2006 脑沟与颅底关键点**（`ASyP`、`IFSp`、`SFSp`、`SRP`、`IRP`、`IPSp`、`PSqP`）。
+- **经典入路术语规范与创伤大骨瓣双侧几何校准**：
+  - **12 大手术入路分类与统一术语检索**：导出 `APPROACH_CATEGORIES` 与统一别名检索引擎（`approachSearch.ts`），左侧检索框支持 **Kawase 入路**、**中颅底手术**、**颞下入路**、**远外侧入路**、**颞下岩前 Kawase 入路** 等经典表述及分类名直达对应临床场景与术式，`insular-medial-temporal` 备选推荐规范指向 `subtemporal` 经典颞下入路。
+  - **创伤急性硬膜下血肿双侧几何校准**：标准大骨瓣（右 `166.15 × 121.57 mm` / 左 `166.10 × 121.33 mm`）与扩大去大骨瓣（右 `182.42 × 127.68 mm` / 左 `182.17 × 127.45 mm`）大问号切口与骨窗严格收紧至切口+蒂部包络内部（`insideFraction = 1.000`、`crossings = 0`），耳周段下缘与骨瓣/磨除带安全限定于耳郭附着根部上方（`earFlapMinZ ≥ -29 mm`），并生成原生左脑实测几何（`leftSideGeometry`）。
+  - **连续解剖折线防碰撞与深部结构零穿透**：`spatialAdvisor.ts` 采用连续折线距离评估矢状窦、直窦、横/乙状窦、海绵窦、双侧 Labbé 静脉、前后循环主干及脑神经净距并检测颅腔越界；`reachEvaluator.ts` 增加 26 点球面外缘探针；`subtemporal-kawase` 移除悬空三维三角贴片，保留外层颞鳞下缘咬平与深部硬膜前区解剖标志描述；后颅窝血管与新增 10 处颅底微血管/脑神经均通过 `validate_atlas.py` 零穿透门禁。
+- **React 19 原生三维投影标注与教学工具栏**：原生 3D→2D 标签投影引擎（`ViewportLabels.tsx`）消除高频切换病例时的控制台异常；视口右上角提供**画笔批注**、**高分辨率 PNG 截图**、**URL Hash 分享**（含 `focus`/`part`/`overlays`/`mvd` 完整状态）、**全屏演示**及**清聚焦**。
+- **首屏分片加载、流畅模式与双模式离线可用**：按功能拆包并懒加载 Three.js/R3F；31 个解剖模型分 3 级优先队列并发渲染，在 URL 中附加清单 `sha256`（缺省回退几何指纹）`?v=...` 与 `sw.js` 严格同步；内置 PWA Service Worker（`sw.js`）及便携离线包。
+- **三种教学模式与全量表面投影红线**：包含**场景学习**（18 病例 × 17 入路 × 37 切口 × 27 骨窗）、**自由定位**与**自测考核**；全库 36 个开颅变体钻孔严格锁定闭合骨窗边缘（`burrRimMax ≤ 0.5 mm`，实测 `≤ 0.003 mm`），双语术语严格零括号。
 
 ---
 
@@ -57,7 +58,7 @@
 ## 本地启动、离线使用与开发 / Quick Start & Offline
 
 ### 0. Windows 单文件绿色版 `NeuroApproach3D.exe`（最省心，免装 Node / Python）
-- **直接下载运行**：前往 Releases 下载最新的 **[NeuroApproach3D.exe](https://github.com/williamwangjiahe/neuroapproach-3d/releases/latest/download/NeuroApproach3D.exe)**（约 `2.32 MB`），内置完整前端与 30 个三维模型，双击即以独立应用窗口运行（依赖系统 Edge / Chrome WebView，无需任何环境与网络连接，关闭窗口自动退出）。
+- **直接下载运行**：前往 Releases 下载最新的 **[NeuroApproach3D.exe](https://github.com/williamwangjiahe/neuroapproach-3d/releases/latest/download/NeuroApproach3D.exe)**（约 `2.36 MB`），内置完整前端与 31 个三维模型，双击即以独立应用窗口运行（依赖系统 Edge / Chrome WebView，无需任何环境与网络连接，关闭窗口自动退出）。
 - **本机自行打包**：
 ```bash
 npm run build
@@ -95,7 +96,7 @@ npm run build
 
 ### 4. 图谱与手术切口校验流水线
 ```bash
-# 校验 30 个解剖 GLB 网格完整性、皮质包绕与椎动脉/延髓通道
+# 校验 31 个解剖 GLB 网格完整性、皮质包绕及颅底神经血管零穿透门禁
 .venv/Scripts/python.exe scripts/atlas_pipeline/validate_atlas.py
 
 # 校验 17 入路 × 37 切口 × 27 骨窗的几何约束、耳廓/鼻窦净距与钻孔贴缘度
@@ -117,7 +118,7 @@ npm run build
 │   ├── overlay_charts/         # 37 张 2D 正射规划图、总览图与 metrics.md
 │   └── preview_3d.png          # 3D 视口预览图
 ├── public/
-│   ├── assets/atlas/           # 30 个 MNI152 RAS+ 未压缩基准 .glb 模型及 manifest.json
+│   ├── assets/atlas/           # 31 个 MNI152 RAS+ 未压缩基准 .glb 模型及 manifest.json
 │   ├── icon.png                # 512×512 应用图标
 │   └── manifest.webmanifest    # PWA 应用清单
 ├── scripts/
@@ -132,7 +133,7 @@ npm run build
     ├── components/
     │   ├── viewport/           # 3D 场景 (meshShading 脑沟 AO、ViewportLabels 投影、ViewportTools 教学工具栏、TriPlanarMiniView)
     │   └── ...                 # 临床左右面板与实验室风格控件
-    ├── data/                   # 18 病例、17 入路、30 解剖结构、Ribas 7 脑沟关键点与文献库
+    ├── data/                   # 18 病例、17 入路、12 分类、31 解剖组 / 99 神经血管分支、Ribas 7 脑沟关键点与文献库
     ├── engine/                 # 连续折线空间推荐与表面探针可达包络评估引擎
     ├── store/                  # Zustand 全局状态管理（含镜像、隔离、聚焦与标注状态）
     └── __tests__/              # 几何不变量、双语术语、临床完整性与 UI 集成测试

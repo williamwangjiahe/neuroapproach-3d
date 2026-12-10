@@ -20,10 +20,12 @@ it('uses and reflects the extended hemispheric geometry and falls back to the st
   expect(right.burrHoles).toEqual(override.burrHolesRas.map(world))
   expect(right.drillingZone).toEqual(override.boneDrillingRas!.map(world))
   expect(right.drillingLabel).toEqual(override.boneDrillingLabel)
-  expect(left.incision).toEqual(reflect(right.incision))
-  expect(left.flap).toEqual(reflect(right.flap))
-  expect(left.burrHoles).toEqual(reflect(right.burrHoles))
-  expect(left.drillingZone).toEqual(reflect(right.drillingZone))
+  const leftGeo = extended.leftSideGeometry!
+  expect(leftGeo).toBeDefined()
+  expect(left.incision).toEqual(leftGeo.pointsRas.map(world))
+  expect(left.flap).toEqual(leftGeo.boneFlapRas.map(world))
+  expect(left.burrHoles).toEqual(leftGeo.burrHolesRas.map(world))
+  expect(left.drillingZone).toEqual(leftGeo.boneDrillingRas!.map(world))
 
   const secondaryPointsRas = [[29, 12, 70], [9, 12, 88]] satisfies RasPoint3D[]
   const fixture = { ...approach, incisionVariants: [{ ...extended, secondaryPointsRas }] }
@@ -140,4 +142,17 @@ it('derives active entry from override flap centroid and routes SCIT above cereb
   const pterional = SURGICAL_APPROACHES.find(({ id }) => id === 'pterional')!
   expect(getCorridorLengthMm(pterional, pterional.defaultEntryRas, [1, 19, -3], false))
     .toBeCloseTo(distanceRasMm(pterional.defaultEntryRas, [1, 19, -3]), 8)
+
+  const trauma = SURGICAL_APPROACHES.find(({ id }) => id === 'trauma-hemispheric-flap')!
+  for (const variantId of ['trauma-rqm', 'trauma-extended-rqm'] as const) {
+    const variant = trauma.incisionVariants.find(({ id }) => id === variantId)!
+    const rightEntry = getActiveEntryRas(trauma, variantId, false)
+    const leftEntry = getActiveEntryRas(trauma, variantId, true)
+    expect(rightEntry).toEqual(trauma.defaultEntryRas)
+    expect(leftEntry).toEqual(variant.leftSideGeometry!.defaultEntryRas)
+    const rightLen = getCorridorLengthMm(trauma, rightEntry, [58, -11, 29], false)
+    const leftLen = getCorridorLengthMm(trauma, leftEntry, [-58, -11, 29], true)
+    expect(rightLen).toBeGreaterThan(44)
+    expect(Math.abs(rightLen - leftLen)).toBeLessThan(3)
+  }
 })

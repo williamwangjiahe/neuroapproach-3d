@@ -1,13 +1,16 @@
-import { BadgeCheck, Crosshair, X } from 'lucide-react'
-import { useMemo } from 'react'
+import { BadgeCheck, ChevronRight, Crosshair, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { CRANIOMETRIC_LANDMARKS } from '../data/anatomyCatalog'
+import { APPROACH_CATEGORIES } from '../data/approaches'
+import { subpartsByParentId } from '../data/neurovascularSubparts'
 import { RIBAS_SULCAL_KEYPOINTS } from '../data/sulcalKeypoints'
 import { compareApproachCoverage, evaluateApproachCoverage } from '../engine/reachEvaluator'
 import { selectIncisionVariantId, useAppStore } from '../store/useAppStore'
 import type {
   ApproachRecommendation, BilingualText, CorridorStep, CoverageEvaluation, CustomLesion, LesionScenario, PoseAdjust,
-  ReferenceCitation, SpatialEvaluationResult, SurgicalApproach, SurgicalReachEnvelope,
+  ReferenceCitation, SelectionTarget, SpatialEvaluationResult, SurgicalApproach, SurgicalReachEnvelope,
 } from '../types/neuro'
+import { useAtlasLoadState } from './viewport/atlasLoader'
 import { approachesById, getIncisionVariant, mirrorStructureId, structuresById } from './labData'
 import { reflectRas } from './labData'
 import { SelfTestOverlay } from './SelfTestOverlay'
@@ -261,9 +264,12 @@ function Craniotomy({ approach, reflected, allowMirror }: {
   const pearls = variant?.variantCraniotomyPearls ?? craniotomy.pearls
   const duralOpening = variant?.variantDuralOpening ?? craniotomy.duralOpening
 
+  const categoryMeta = APPROACH_CATEGORIES[approach.category]
+
   return (
     <>
       <h2><Term text={approach.name} /></h2>
+      {categoryMeta && <p className="approach-category-badge"><Term text={categoryMeta.name} /></p>}
       <div className="overlay-controls">
         <label><input type="checkbox" checked={showIncision} disabled={!hasIncision}
           onChange={(event) => setShowIncision(event.target.checked)} />{isEndonasal ? '显示经鼻入口' : '显示切口'}</label>
@@ -293,10 +299,7 @@ function Craniotomy({ approach, reflected, allowMirror }: {
           <div className="incision-variants" role="group" aria-label="皮肤切口变式">
             {approach.incisionVariants.map((item) => (
               <button key={item.id} type="button" className="chip incision-variant" aria-pressed={variant?.id === item.id}
-                onClick={() => {
-                  setSelectedIncisionVariantId(item.id, approach.id)
-                  if (item.pointsRas.length >= 2 || (item.secondaryPointsRas?.length ?? 0) >= 2) setShowIncision(true)
-                }}><Term text={item.name} /></button>
+                onClick={() => setSelectedIncisionVariantId(item.id, approach.id)}><Term text={item.name} /></button>
             ))}
           </div>
         )}
@@ -330,7 +333,7 @@ function Craniotomy({ approach, reflected, allowMirror }: {
               const active = selectedLandmarkId === lm.id
               return (
                 <li key={lm.id}>
-                  <button type="button" className="tour-item" aria-pressed={active}
+                  <button type="button" className="tour-item" aria-pressed={active} aria-label={`显示并定位到 ${lm.name.zh}`}
                     onClick={() => {
                       setSelectedLandmarkId(active ? null : lm.id)
                       if (!active) {
@@ -352,7 +355,7 @@ function Craniotomy({ approach, reflected, allowMirror }: {
               const active = selectedLandmarkId === kp.id
               return (
                 <li key={kp.id}>
-                  <button type="button" className="tour-item" aria-pressed={active}
+                  <button type="button" className="tour-item" aria-pressed={active} aria-label={`显示并定位到 ${kp.name.zh}`}
                     onClick={() => {
                       setSelectedLandmarkId(active ? null : kp.id)
                       if (!active) focusCameraOn(reflectRas(kp.ras, reflected), 150)
@@ -375,29 +378,76 @@ function Craniotomy({ approach, reflected, allowMirror }: {
 }
 
 function StructureList({ ids, risk = false, reflected = false }: { ids: string[]; risk?: boolean; reflected?: boolean }) {
-  const setHovered = useAppStore((state) => state.setHoveredStructureId)
-  const focusedStructureId = useAppStore((state) => state.focusedStructureId)
-  const setFocused = useAppStore((state) => state.setFocusedStructureId)
+  const setHoveredTarget = useAppStore((state) => state.setHoveredTarget)
+  const focusedTarget = useAppStore((state) => state.focusedTarget)
+  const setFocusedTarget = useAppStore((state) => state.setFocusedTarget)
   const focusCameraOn = useAppStore((state) => state.focusCameraOn)
+  const { partBounds } = useAtlasLoadState(false)
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   if (!ids.length) return null
+  const preferredSide = reflected ? 'left' : 'right'
   return (
     <div className="structure-section">
       <h4>{risk ? '风险结构' : '可见结构'}</h4>
       <ul>{ids.map((rawId) => {
         const id = mirrorStructureId(rawId, reflected)
         const item = structuresById.get(id)
-        const isFocused = focusedStructureId === id
+        const rawParts = subpartsByParentId.get(id) ?? []
+        const parts = [...rawParts].sort((a, b) => (a.side === preferredSide ? 0 : 1) - (b.side === preferredSide ? 0 : 1))
+        const isGroupFocused = focusedTarget?.kind === 'structure' && focusedTarget.structureId === id
+        const isAnyFocused = focusedTarget?.structureId === id
+        const showBranches = parts.length > 0 && (expanded[id] || isAnyFocused)
         return item && (
-          <li key={id}><button className={'structure-term' + (risk ? ' at-risk' : '') + (isFocused ? ' is-focused' : '')}
-            onPointerEnter={() => setHovered(id)} onPointerLeave={() => setHovered(null)}
-            onFocus={() => setHovered(id)} onBlur={() => setHovered(null)}
-            onClick={() => {
-              const next = isFocused ? null : id
-              setFocused(next)
-              if (next) focusCameraOn(item.centroidRas, 185)
-            }}>
-            <span className="dot" /><Term text={item.name} />
-          </button></li>
+          <li key={id}>
+            <div className="structure-term-row">
+              <button type="button" className={'structure-term' + (risk ? ' at-risk' : '') + (isAnyFocused ? ' is-focused' : '')}
+                onPointerEnter={() => setHoveredTarget({ kind: 'structure', structureId: id })}
+                onPointerLeave={() => setHoveredTarget(null)}
+                onFocus={() => setHoveredTarget({ kind: 'structure', structureId: id })}
+                onBlur={() => setHoveredTarget(null)}
+                onClick={() => {
+                  const next: SelectionTarget | null = isGroupFocused ? null : { kind: 'structure', structureId: id }
+                  setFocusedTarget(next)
+                  if (next) focusCameraOn(item.centroidRas, 185)
+                }}>
+                <span className="dot" /><Term text={item.name} />
+              </button>
+              {parts.length > 0 && (
+                <button type="button" className="branch-toggle" aria-expanded={showBranches}
+                  aria-label={`展开${item.name.zh}分支`}
+                  onClick={() => setExpanded((prev) => ({ ...prev, [id]: !showBranches }))}>
+                  <ChevronRight size={12} />分支
+                </button>
+              )}
+            </div>
+            {showBranches && (
+              <div className="branch-chips structure-branch-chips">
+                {parts.map((part) => {
+                  const active = focusedTarget?.kind === 'part' && focusedTarget.partId === part.partId
+                  return (
+                    <button key={part.partId} type="button" className="chip branch-chip" aria-pressed={active}
+                      onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: id, partId: part.partId })}
+                      onPointerLeave={() => setHoveredTarget(null)}
+                      onClick={() => {
+                        const next: SelectionTarget | null = active ? null : { kind: 'part', structureId: id, partId: part.partId }
+                        setFocusedTarget(next)
+                        if (next) {
+                          const bounds = partBounds.get(part.partId)
+                          if (bounds) {
+                            const dist = Math.min(185, Math.max(55, (Math.max(bounds.radiusMm, 4) * 1.2) / Math.tan((37 * Math.PI / 180) / 2)))
+                            focusCameraOn(bounds.centroidRas, dist)
+                          } else {
+                            focusCameraOn(item.centroidRas, 185)
+                          }
+                        }
+                      }}>
+                      <Term text={part.name} />
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </li>
         )
       })}</ul>
     </div>
@@ -430,9 +480,12 @@ function Corridor({ scenario, approach, steps, free, reflected }: {
   const verified = reviewItem.reviewStatus === 'surgeon-verified' || verifiedIds.includes(reviewItem.id)
   const active = steps[depthStepIndex]
 
+  const categoryMeta = APPROACH_CATEGORIES[approach.category]
+
   return (
     <>
       <h2><Term text={approach.name} /></h2>
+      {categoryMeta && <p className="approach-category-badge"><Term text={categoryMeta.name} /></p>}
       <ol className="step-list">
         {steps.map((step, index) => (
           <li key={step.stepNumber}><button aria-pressed={depthStepIndex === index} className="step-card"

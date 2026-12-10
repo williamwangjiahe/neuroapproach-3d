@@ -1,0 +1,184 @@
+import type { AnatomySide, BilingualText, NeurovascularSubpartMeta } from '../types/neuro'
+
+type SubpartSeed = readonly [rawSuffix: string, zh: string, en: string, clinicalNote: string]
+
+function slugify(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+}
+
+function makePartId(parentId: string, rawNodeName: string): string {
+  return `${parentId}::${slugify(rawNodeName)}`
+}
+
+function makeEntry(
+  parentId: string,
+  rawNodeName: string,
+  side: AnatomySide,
+  mirrorPartId: string,
+  name: BilingualText,
+  clinicalNote: string,
+): NeurovascularSubpartMeta {
+  return {
+    partId: makePartId(parentId, rawNodeName),
+    parentId,
+    rawNodeName,
+    side,
+    mirrorPartId,
+    name,
+    clinicalNote,
+  }
+}
+
+function bilateral(parentId: string, seeds: readonly SubpartSeed[]): NeurovascularSubpartMeta[] {
+  return seeds.flatMap(([rawSuffix, zh, en, clinicalNote]) => {
+    const leftRaw = `Left ${rawSuffix}`
+    const rightRaw = `Right ${rawSuffix}`
+    const leftId = makePartId(parentId, leftRaw)
+    const rightId = makePartId(parentId, rightRaw)
+    return [
+      makeEntry(parentId, leftRaw, 'left', rightId, { zh: `左侧${zh}`, en: `Left ${en}` }, clinicalNote),
+      makeEntry(parentId, rightRaw, 'right', leftId, { zh: `右侧${zh}`, en: `Right ${en}` }, clinicalNote),
+    ]
+  })
+}
+
+function bilateralSplitParents(
+  leftParentId: string,
+  rightParentId: string,
+  seeds: readonly SubpartSeed[],
+): NeurovascularSubpartMeta[] {
+  return seeds.flatMap(([rawSuffix, zh, en, clinicalNote]) => {
+    const leftRaw = `Left ${rawSuffix}`
+    const rightRaw = `Right ${rawSuffix}`
+    const leftId = makePartId(leftParentId, leftRaw)
+    const rightId = makePartId(rightParentId, rightRaw)
+    return [
+      makeEntry(leftParentId, leftRaw, 'left', rightId, { zh: `左侧${zh}`, en: `Left ${en}` }, clinicalNote),
+      makeEntry(rightParentId, rightRaw, 'right', leftId, { zh: `右侧${zh}`, en: `Right ${en}` }, clinicalNote),
+    ]
+  })
+}
+
+function midline(parentId: string, seeds: readonly SubpartSeed[]): NeurovascularSubpartMeta[] {
+  return seeds.map(([rawName, zh, en, clinicalNote]) => {
+    const id = makePartId(parentId, rawName)
+    return makeEntry(parentId, rawName, 'midline', id, { zh, en }, clinicalNote)
+  })
+}
+
+const mcaSeeds: readonly SubpartSeed[] = [
+  ['MCA M1', '大脑中动脉 M1 蝶段', 'sphenoidal M1 segment', '外侧裂深部水平段主干，豆纹动脉常起自此段并向内上穿入前穿质。'],
+  ['MCA superior M2', '大脑中动脉 M2 岛段上干', 'superior M2 division', '沿岛叶表面向上干额顶岛盖方向走行，显露前岛病灶时需重点识别。'],
+  ['MCA inferior M2', '大脑中动脉 M2 岛段下干', 'inferior M2 division', '沿岛叶下干颞侧岛盖方向走行，与上干共同包绕岛阈及环岛沟分支。'],
+  ['MCA M3 frontal opercular', '大脑中动脉 M3 额岛盖支', 'frontal opercular M3 branch', '贴附额叶岛盖内侧面向外侧裂浅出，经外侧裂分离时注意区分跨行支与供血支。'],
+  ['MCA M3 rolandic opercular', '大脑中动脉 M3 中央岛盖支', 'rolandic opercular M3 branch', '邻近中央沟下端感觉运动区皮质，损伤可导致对侧运动或感觉障碍。'],
+  ['MCA M3 temporal opercular', '大脑中动脉 M3 颞岛盖支', 'temporal opercular M3 branch', '邻近颞上回岛盖内侧面，经外侧裂分离颞盖时易受牵拉或热损伤。'],
+  ['MCA M3 parietal opercular', '大脑中动脉 M3 顶岛盖支', 'parietal opercular M3 branch', '贴附顶叶岛盖向外侧裂后上缘行走，优势半球侧邻近角回及缘上回语言网络。'],
+]
+
+export const NEUROVASCULAR_SUBPARTS: NeurovascularSubpartMeta[] = [
+  ...bilateral('arteries_willis_anterior', [
+    ['ICA cavernous, clinoid and supraclinoid', '颈内动脉海绵窦段、床突段及床突上段', 'cavernous, clinoid and supraclinoid internal carotid artery', '单个复合网格，涵盖海绵窦旁、床突段与床突上段，近端与远端硬膜环构成本段控制边界。'],
+    ['ACA A1', '大脑前动脉 A1 交通前段', 'precommunicating A1 segment', '自颈内动脉分叉向内前方越过视神经与视交叉上方走向前交通复合体。'],
+    ['ACA A2', '大脑前动脉 A2 交通后段', 'postcommunicating A2 segment', '自前交通动脉起在终板前方沿纵裂向胼胝体膝部升行，前交通夹闭需保护双侧 A2。'],
+    ['ACA A3 pericallosal', '大脑前动脉 A3 胼周段', 'pericallosal A3 segment', '绕行胼胝体膝部与体部，前纵裂入路分离大脑镰下缘及扣带回时常首先显露。'],
+    ['PComA', '后交通动脉', 'posterior communicating artery', '连接颈内动脉与大脑后动脉 P1/P2 交界，沿同侧动眼神经上方及内侧走行。'],
+    ['Proximal intracranial ophthalmic artery', '眼动脉颅内起始段', 'proximal intracranial ophthalmic artery', '起自床突上段颈内动脉前内侧壁并位于视神经下方，前床突切除及管内减压需重点保护。'],
+  ]),
+  ...midline('arteries_willis_anterior', [
+    ['AComA', '前交通动脉', 'anterior communicating artery', '连接双侧 A1/A2 交界，背面发出细小下丘脑及视交叉穿支，动脉瘤夹闭需避开后方穿支。'],
+  ]),
+  ...bilateralSplitParents('arteries_mca_left', 'arteries_mca_right', mcaSeeds),
+  ...bilateral('arteries_posterior', [
+    ['PICA', '小脑后下动脉', 'posterior inferior cerebellar artery', '绕延髓外侧与小脑扁桃体形成尾侧袢和脉络膜袢，与后组脑神经及延髓穿支关系密切。'],
+    ['AICA', '小脑前下动脉', 'anterior inferior cerebellar artery', '经桥小脑角常形成内听道袢，紧邻面神经与前庭蜗神经并可发出迷路动脉。'],
+    ['SCA', '小脑上动脉', 'superior cerebellar artery', '在动眼神经下方、三叉神经上方绕中脑与上脑桥外侧走行，是三叉神经痛常见责任血管。'],
+    ['PCA P1', '大脑后动脉 P1 交通前段', 'precommunicating P1 segment', '自基底动脉顶端延伸至后交通动脉汇合处，向背侧发出脚间池丘脑穿支。'],
+    ['PCA P2', '大脑后动脉 P2 交通后段', 'postcommunicating P2 segment', '经脚池、环池绕中脑外侧与海马旁回之间向后走行，位于小脑幕游离缘内侧。'],
+    ['Paramedian pontine artery, cisternal segment', '脑桥旁正中动脉池内段', 'paramedian pontine artery cisternal segment', '自基底动脉背外侧发出并在脑桥腹侧蛛网膜下腔短暂走行后入脑，岩斜与颞下入路牵拉分离时严禁损及。'],
+    ['Vertebral V3 to V4', '椎动脉 V3 至 V4 段', 'vertebral artery V3 to V4 segment', 'V3 段绕寰椎侧块与后弓椎动脉沟穿入硬膜，V4 段沿延髓腹外侧上行汇合成基底动脉。'],
+  ]),
+  ...midline('arteries_posterior', [
+    ['Basilar artery', '基底动脉', 'basilar artery', '沿脑桥基底沟上行至脚间池顶端分叉，两侧发出小脑支与大量脑干穿支。'],
+  ]),
+  ...bilateral('veins_dural_sinuses', [
+    ['Transverse sinus', '横窦', 'transverse sinus', '自窦汇沿小脑幕附着缘向外侧走行至岩骨移行处，双侧优势回流常存在解剖差异。'],
+    ['Sigmoid sinus', '乙状窦', 'sigmoid sinus', '在岩骨乙状窦沟内呈 S 形下行至颈静脉孔续为颈内静脉，界定乙状窦后骨窗前外侧边界。'],
+    ['Cavernous sinus', '海绵窦', 'cavernous sinus', '鞍旁两侧硬膜静脉腔，内有颈内动脉海绵窦段与展神经穿行，外侧壁含动眼、滑车及三叉神经眼支、上颌支。'],
+    ['Vein of Labbe', '拉贝静脉', 'inferior anastomotic vein of Labbé', '颞叶外下方重要吻合静脉常汇入横窦前外侧段，颞下与前岩骨入路抬高颞叶时损伤可致颞叶静脉性梗死。'],
+    ['Superior petrosal sinus', '岩上窦', 'superior petrosal sinus', '沿岩骨嵴走行并连接海绵窦与横窦乙状窦交界，接纳岩上静脉复合体回流。'],
+    ['Dandy vein', '岩上静脉', 'superior petrosal vein of Dandy', '桥小脑角常见多支汇合成的静脉干，汇入岩上窦，乙状窦后及小脑上内侧分离时需优先保留。'],
+    ['Parietal parasagittal bridging vein', '顶部矢状窦旁桥静脉', 'parietal parasagittal bridging vein', '皮质回流静脉跨越硬膜下间隙汇入上矢状窦，纵裂与窦旁入路牺牲可引起邻近运动区静脉性水肿或梗死。'],
+  ]),
+  ...midline('veins_dural_sinuses', [
+    ['Superior sagittal sinus', '上矢状窦', 'superior sagittal sinus', '位于大脑镰上附着缘，中线及旁正中开颅须依据静脉成像定位窦边缘及旁窦静脉湖。'],
+    ['Torcula', '窦汇', 'confluence of sinuses', '上矢状窦、直窦、枕窦与双侧横窦交汇处，构型常偏向一侧优势横窦。'],
+    ['Straight sinus', '直窦', 'straight sinus', '沿大脑镰与小脑幕交界脊线向后下行至窦汇，接纳大脑大静脉及下矢状窦。'],
+  ]),
+  ...bilateral('veins_deep_galen', [
+    ['Internal cerebral vein', '大脑内静脉', 'internal cerebral vein', '沿第三脑室顶脉络组织并排向后行，前方由丘纹静脉与透明隔静脉在室间孔后缘汇成。'],
+    ['Basal vein of Rosenthal', '罗森塔尔基底静脉', 'basal vein of Rosenthal', '起自前穿质下方经环池绕中脑向上后方汇入大脑大静脉，幕切迹与后第三脑室手术需注意保护。'],
+  ]),
+  ...midline('veins_deep_galen', [
+    ['Vein of Galen', '大脑大静脉', 'great cerebral vein of Galen', '位于四叠体池松果体后上方，接纳双侧大脑内静脉与基底静脉后续入直窦，松果体手术常被推向上方。'],
+  ]),
+  ...bilateral('cn1_olfactory', [
+    ['Olfactory bulb', '嗅球', 'olfactory bulb', '贴附于前颅底筛板鸡冠外侧方，接收嗅丝一级感觉传入并由僧帽细胞与簇状细胞向嗅束投射，是额底最低位定位参照。'],
+    ['Olfactory tract', '嗅束', 'olfactory tract', '沿额叶直回与眶回之间的嗅沟向后走行分出嗅纹，额下及眶上外侧抬高额底需锐性保留蛛网膜界面。'],
+  ]),
+  ...bilateral('cn2_optic', [
+    ['CN II optic nerve', '视神经', 'optic nerve', '自眶内经视神经管入颅池向后内行至视交叉，前床突与鞍结节病变可压迫其管内段与血供。'],
+    ['Optic tract', '视束', 'optic tract', '自视交叉后外侧角向后绕大脑脚投射至外侧膝状体，承载对侧半视野视觉纤维。'],
+  ]),
+  ...midline('cn2_optic', [
+    ['Optic chiasm', '视交叉', 'optic chiasm', '位于鞍上池垂体柄前上方，经鼻及经额鞍区手术需识别前移或后移型变异及垂体上动脉穿支。'],
+  ]),
+  ...bilateral('cn3_4_6_ocular', [
+    ['CN III oculomotor', '动眼神经', 'oculomotor nerve', '自脚间窝出中脑后穿行于大脑后动脉与小脑上动脉之间，紧邻后交通动脉经海绵窦顶缘走向眶上裂。'],
+    ['CN IV trochlear', '滑车神经', 'trochlear nerve', '唯一自中脑背侧发出且最纤细的脑神经，绕大脑脚外侧经小脑幕游离缘下方入海绵窦并经眶上裂入眶，切幕时极易受损。'],
+    ['CN VI abducens', '展神经', 'abducens nerve', '自脑桥延髓沟内侧上行经斜坡硬膜及 Dorello 管穿入海绵窦内，岩尖磨除与斜坡手术需重点辨认。'],
+  ]),
+  ...bilateral('cn5_trigeminal', [
+    ['CN V root and Meckel cave', '三叉神经根及梅克尔腔区域', 'trigeminal root and Meckel cave region', '示脑桥外侧三叉神经感觉运动根经三叉神经孔进入 Meckel 腔及半月神经节的复合结构。'],
+    ['CN V1 ophthalmic', '三叉神经眼支', 'ophthalmic division of the trigeminal nerve', '沿海绵窦外侧壁前上行经眶上裂出颅，传导前额角膜感觉，手术保留有助于预防神经源性角膜炎。'],
+    ['CN V2 maxillary', '三叉神经上颌支', 'maxillary division of the trigeminal nerve', '经圆孔出中颅窝，构成中颅窝外侧硬膜间分离的重要下边界标志之一。'],
+    ['CN V3 mandibular', '三叉神经下颌支', 'mandibular division of the trigeminal nerve', '经卵圆孔出颅含咀嚼运动支，后外侧邻棘孔与脑膜中动脉，后缘界定 Kawase 前岩骨磨除三角前界。'],
+  ]),
+  ...bilateral('cn7_8_cpa', [
+    ['CN VII facial', '面神经', 'facial nerve', '出脑干区位于前庭蜗神经内前下方并在内听道居前上方，前庭神经鞘瘤可将其牵压移位至包膜前方。'],
+    ['CN VIII vestibulocochlear', '前庭蜗神经', 'vestibulocochlear nerve', '由耳蜗神经与前庭上下神经组成穿行桥小脑角入内听道，听力保留手术需保护内听动脉并避免过度牵拉。'],
+  ]),
+  ...bilateral('cn9_12_lower', [
+    ['CN IX glossopharyngeal', '舌咽神经', 'glossopharyngeal nerve', '自橄榄后沟最上端发出经颈静脉孔神经部出颅，受损可影响咽感觉与吞咽反射。'],
+    ['CN X vagus', '迷走神经', 'vagus nerve', '自橄榄后沟中段多束根丝发出经颈静脉孔出颅，损伤可导致声嘶、吞咽困难及误吸风险。'],
+    ['CN XI accessory', '副神经', 'accessory nerve', '脊髓根经枕骨大孔上行与颅根伴行经颈静脉孔出颅，远外侧入路在椎动脉周围易遇及。'],
+    ['CN XII hypoglossal', '舌下神经', 'hypoglossal nerve', '自延髓前外侧沟发出经舌下神经管出颅，远外侧经髁或髁上扩展时须明确其在椎动脉后上方的走行。'],
+  ]),
+]
+
+export const subpartsById: ReadonlyMap<string, NeurovascularSubpartMeta> = new Map(
+  NEUROVASCULAR_SUBPARTS.map((item) => [item.partId, item]),
+)
+
+export const subpartsByParentId: ReadonlyMap<string, readonly NeurovascularSubpartMeta[]> = (() => {
+  const grouped = new Map<string, NeurovascularSubpartMeta[]>()
+  for (const item of NEUROVASCULAR_SUBPARTS) {
+    const list = grouped.get(item.parentId) ?? []
+    list.push(item)
+    grouped.set(item.parentId, list)
+  }
+  return grouped
+})()
+
+const rawLookup = new Map<string, NeurovascularSubpartMeta>(
+  NEUROVASCULAR_SUBPARTS.map((item) => [`${item.parentId}::${item.rawNodeName}`, item]),
+)
+
+export function subpartByRawNode(parentId: string, rawNodeName: string): NeurovascularSubpartMeta | undefined {
+  return rawLookup.get(`${parentId}::${rawNodeName}`)
+}
+
+export function mirrorSubpartId(partId: string, reflected: boolean): string {
+  if (!reflected) return partId
+  return subpartsById.get(partId)?.mirrorPartId ?? partId
+}

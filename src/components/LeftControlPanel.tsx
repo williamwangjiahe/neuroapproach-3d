@@ -1,11 +1,14 @@
 import { BadgeCheck, Crosshair, Layers3, ListFilter, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react'
 import { useState } from 'react'
 import { ANATOMY_CATALOG, ANATOMY_LAYERS } from '../data/anatomyCatalog'
+import { subpartsById, subpartsByParentId } from '../data/neurovascularSubparts'
 import { LESION_SCENARIOS } from '../data/scenarios'
 import { useAppStore } from '../store/useAppStore'
-import type { AnatomyLayerId, LesionCategory, SpatialEvaluationResult } from '../types/neuro'
+import type { AnatomyLayerId, ApproachRecommendation, LesionCategory, SelectionTarget, SpatialEvaluationResult } from '../types/neuro'
+import { searchApproachesAndCategories } from '../utils/approachSearch'
 import { matchesBilingualQuery } from '../utils/bilingual'
-import { categoryLabels, lesionCategories, rasLimits } from './labData'
+import { useAtlasLoadState } from './viewport/atlasLoader'
+import { categoryLabels, lesionCategories, rasLimits, structuresById } from './labData'
 import { Term } from './Term'
 
 const presets: { label: string; layers?: AnatomyLayerId[]; opacities?: Record<AnatomyLayerId, number> }[] = [
@@ -24,36 +27,84 @@ const presets: { label: string; layers?: AnatomyLayerId[]; opacities?: Record<An
 function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) => void }) {
   const {
     layerVisibility, layerOpacity, setLayerVisibility, setLayerOpacity,
-    focusedStructureId, setFocusedStructureId, focusCameraOn, showBilingual,
+    focusedTarget, setFocusedTarget, focusCameraOn, showBilingual,
   } = useAppStore()
+  const { partBounds } = useAtlasLoadState(false)
+  const [finderQuery, setFinderQuery] = useState('')
+  const trimmedFinder = finderQuery.trim()
+  const selectedValue = focusedTarget?.kind === 'part' ? focusedTarget.partId : focusedTarget?.structureId ?? ''
+
+  const filteredCatalog = ANATOMY_CATALOG.filter((item) => matchesBilingualQuery(item.name, trimmedFinder))
+  const neurovascularGroups = ANATOMY_CATALOG
+    .filter((item) => subpartsByParentId.has(item.id))
+    .map((parent) => ({
+      parent,
+      parts: (subpartsByParentId.get(parent.id) ?? []).filter(
+        (part) => !trimmedFinder || matchesBilingualQuery(part.name, trimmedFinder) || matchesBilingualQuery(parent.name, trimmedFinder),
+      ),
+    }))
+    .filter((group) => group.parts.length > 0)
+
   return (
     <details className="layers" open={open} onToggle={(event) => onToggle(event.currentTarget.open)}>
       <summary><Layers3 size={15} />图谱图层与结构检索</summary>
       <div className="layer-settings">
-        <label className="structure-finder">
+        <div className="structure-finder">
           <span>定位解剖结构</span>
+          <input
+            type="search"
+            aria-label="筛选结构与神经血管分支"
+            placeholder="筛选结构或单支神经血管"
+            value={finderQuery}
+            onChange={(event) => setFinderQuery(event.target.value)}
+          />
           <select
             aria-label="定位解剖结构"
-            value={focusedStructureId ?? ''}
+            value={selectedValue}
             onChange={(event) => {
-              const id = event.target.value || null
-              setFocusedStructureId(id)
-              if (id) {
-                const target = ANATOMY_CATALOG.find((item) => item.id === id)
-                if (target) focusCameraOn(target.centroidRas, 185)
+              const value = event.target.value
+              if (!value) {
+                setFocusedTarget(null)
+                return
               }
+              const part = subpartsById.get(value)
+              if (part) {
+                const target: SelectionTarget = { kind: 'part', structureId: part.parentId, partId: part.partId }
+                setFocusedTarget(target)
+                const bounds = partBounds.get(part.partId)
+                const parent = structuresById.get(part.parentId)
+                if (bounds) {
+                  const distance = Math.min(185, Math.max(55, (Math.max(bounds.radiusMm, 4) * 1.2) / Math.tan((37 * Math.PI / 180) / 2)))
+                  focusCameraOn(bounds.centroidRas, distance)
+                } else if (parent) {
+                  focusCameraOn(parent.centroidRas, 185)
+                }
+                return
+              }
+              setFocusedTarget({ kind: 'structure', structureId: value })
+              const target = structuresById.get(value)
+              if (target) focusCameraOn(target.centroidRas, 185)
             }}
           >
             <option value="">{showBilingual ? '全部显示 · All structures' : '全部显示'}</option>
-            {ANATOMY_CATALOG.map((item) => (
+            {filteredCatalog.map((item) => (
               <option key={item.id} value={item.id}>
                 {showBilingual ? `${item.name.zh} · ${item.name.en}` : item.name.zh}
               </option>
             ))}
+            {neurovascularGroups.map(({ parent, parts }) => (
+              <optgroup key={'group-' + parent.id} label={showBilingual ? `${parent.name.zh} · 分支` : `${parent.name.zh}分支`}>
+                {parts.map((part) => (
+                  <option key={part.partId} value={part.partId}>
+                    {showBilingual ? `${part.name.zh} · ${part.name.en}` : part.name.zh}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
           </select>
-        </label>
-        {focusedStructureId && (
-          <button type="button" className="chip reset-focus-chip" onClick={() => setFocusedStructureId(null)}>
+        </div>
+        {focusedTarget && (
+          <button type="button" className="chip reset-focus-chip" onClick={() => setFocusedTarget(null)}>
             <Crosshair size={12} />恢复全脑透明度
           </button>
         )}
@@ -128,20 +179,34 @@ function FreeControls({ evaluation }: { evaluation: SpatialEvaluationResult }) {
   )
 }
 
+const rankLabels: Record<ApproachRecommendation['rank'], string> = {
+  primary: '首选', alternative: '备选', conditional: '条件性',
+}
+
 export function LeftControlPanel({ collapsed, onToggle, evaluation }: {
   collapsed: boolean
   onToggle: () => void
   evaluation: SpatialEvaluationResult | null
 }) {
-  const { mode, selectedScenarioId, selectScenario, verifiedIds } = useAppStore()
+  const { mode, selectedScenarioId, selectedApproachId, selectScenario, selectApproach, verifiedIds } = useAppStore()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<LesionCategory | null>(null)
   const [layersOpen, setLayersOpen] = useState(false)
   const testing = mode === 'selftest'
+  const trimmedQuery = query.trim()
   const results = LESION_SCENARIOS.filter((scenario) => (
     testing || ((!category || category === scenario.category) && [scenario.name, scenario.region, lesionCategories[scenario.category]]
-      .some((term) => matchesBilingualQuery(term, query.trim())))
+      .some((term) => matchesBilingualQuery(term, trimmedQuery)))
   ))
+  const approachMatches = !testing && trimmedQuery
+    ? searchApproachesAndCategories(trimmedQuery)
+    : { categories: [], approaches: [] }
+  const hasApproachHits = approachMatches.categories.length > 0 || approachMatches.approaches.length > 0
+
+  function openScenarioApproach(scenarioId: string, approachId: string) {
+    selectScenario(scenarioId)
+    selectApproach(approachId)
+  }
 
   return (
     <aside className={'left-panel dock' + (collapsed ? ' is-collapsed' : '')} aria-label="病例与图层">
@@ -165,7 +230,7 @@ export function LeftControlPanel({ collapsed, onToggle, evaluation }: {
               {!testing && (
                 <div className="scenario-filters">
                   <label className="search-field"><Search size={15} /><input type="search" aria-label="搜索病例"
-                    placeholder="搜索病例或解剖区域" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
+                    placeholder="搜索病例、入路或解剖区域" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
                   <div className="filter-chips" aria-label="病灶筛选">
                     <button className="chip" aria-pressed={!category} onClick={() => setCategory(null)}>全部</button>
                     {categoryLabels.map(([id, label]) => (
@@ -177,20 +242,62 @@ export function LeftControlPanel({ collapsed, onToggle, evaluation }: {
               )}
               <div className="left-scroll">
                 <p className="list-count">{results.length} 个病例</p>
-                <ul className="scenario-list">{results.map((scenario, index) => (
-                  <li key={scenario.id}>
-                    <button aria-current={scenario.id === selectedScenarioId ? 'true' : undefined}
-                      onClick={() => selectScenario(scenario.id)}>
-                      {testing ? '病例 ' + String(index + 1).padStart(2, '0') : <>
-                        <strong><Term text={scenario.name} /></strong>
-                        <small><Term text={scenario.region} /></small>
-                        {(scenario.reviewStatus === 'surgeon-verified' || verifiedIds.includes(scenario.id)) &&
-                          <span className="verified"><BadgeCheck size={13} />已复核</span>}
-                      </>}
-                    </button>
-                  </li>
-                ))}</ul>
-                {!results.length && <p className="empty-state">没有匹配的病例。</p>}
+                {results.length > 0 && (
+                  <ul className="scenario-list">{results.map((scenario, index) => (
+                    <li key={scenario.id}>
+                      <button aria-current={scenario.id === selectedScenarioId ? 'true' : undefined}
+                        onClick={() => selectScenario(scenario.id)}>
+                        {testing ? '病例 ' + String(index + 1).padStart(2, '0') : <>
+                          <strong><Term text={scenario.name} /></strong>
+                          <small><Term text={scenario.region} /></small>
+                          {(scenario.reviewStatus === 'surgeon-verified' || verifiedIds.includes(scenario.id)) &&
+                            <span className="verified"><BadgeCheck size={13} />已复核</span>}
+                        </>}
+                      </button>
+                    </li>
+                  ))}</ul>
+                )}
+                {hasApproachHits && (
+                  <section className="approach-search-results" aria-label="匹配经典入路">
+                    {approachMatches.categories.map(({ category: cat, approaches: catApproaches, scenarios: catScenarios }) => (
+                      <div key={'cat-' + cat.id} className="approach-hit-card">
+                        <div className="approach-hit-head">
+                          <strong><Term text={cat.name} /></strong>
+                          <span className="approach-category-badge">入路分类 · {catApproaches.length} 条</span>
+                        </div>
+                        <div className="approach-scenario-links">
+                          {catScenarios.map(({ scenario, recommendation }) => (
+                            <button key={`cat-${cat.id}-${scenario.id}-${recommendation.approachId}`} type="button"
+                              className="chip approach-link-chip"
+                              aria-pressed={selectedScenarioId === scenario.id && selectedApproachId === recommendation.approachId}
+                              onClick={() => openScenarioApproach(scenario.id, recommendation.approachId)}>
+                              <Term text={scenario.name} /> · {rankLabels[recommendation.rank]}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                    {approachMatches.approaches.map(({ approach, category: cat, scenarios }) => (
+                      <div key={approach.id} className="approach-hit-card">
+                        <div className="approach-hit-head">
+                          <strong><Term text={approach.name} /></strong>
+                          {cat && <span className="approach-category-badge"><Term text={cat.name} /></span>}
+                        </div>
+                        <div className="approach-scenario-links">
+                          {scenarios.map(({ scenario, recommendation }) => (
+                            <button key={`${approach.id}-${scenario.id}`} type="button"
+                              className="chip approach-link-chip"
+                              aria-pressed={selectedScenarioId === scenario.id && selectedApproachId === approach.id}
+                              onClick={() => openScenarioApproach(scenario.id, approach.id)}>
+                              <Term text={scenario.name} /> · {rankLabels[recommendation.rank]}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </section>
+                )}
+                {!results.length && !hasApproachHits && <p className="empty-state">没有匹配的病例或入路。</p>}
               </div>
             </>
           )}

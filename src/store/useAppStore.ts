@@ -3,8 +3,9 @@ import { persist } from 'zustand/middleware'
 import type { PersistStorage } from 'zustand/middleware'
 import { ANATOMY_CATALOG, ANATOMY_LAYERS } from '../data/anatomyCatalog'
 import { SURGICAL_APPROACHES } from '../data/approaches'
+import { subpartsById } from '../data/neurovascularSubparts'
 import { CORRIDOR_DEPTH_RATIOS, LESION_SCENARIOS } from '../data/scenarios'
-import type { AnatomyLayerId, AppMode, CameraPreset, CustomLesion, PoseAdjust, PositioningMode, RasPoint3D } from '../types/neuro'
+import type { AnatomyLayerId, AppMode, CameraPreset, CustomLesion, PoseAdjust, PositioningMode, RasPoint3D, SelectionTarget } from '../types/neuro'
 
 type RightTab = 'comparison' | 'craniotomy' | 'corridor'
 type DepthStepIndex = 0 | 1 | 2 | 3
@@ -48,6 +49,8 @@ interface AppState extends VerificationState {
   cameraPreset: CameraPreset
   hoveredStructureId: string | null
   focusedStructureId: string | null
+  hoveredTarget: SelectionTarget | null
+  focusedTarget: SelectionTarget | null
   isolationLevel: number
   mirrorSide: boolean
   showSulcalKeypoints: boolean
@@ -81,6 +84,8 @@ interface AppState extends VerificationState {
   setCameraPreset: (preset: CameraPreset) => void
   setHoveredStructureId: (id: string | null) => void
   setFocusedStructureId: (id: string | null) => void
+  setHoveredTarget: (target: SelectionTarget | null) => void
+  setFocusedTarget: (target: SelectionTarget | null) => void
   setIsolationLevel: (level: number) => void
   setMirrorSide: (mirrored: boolean) => void
   setShowSulcalKeypoints: (visible: boolean) => void
@@ -118,6 +123,18 @@ function readPerformanceMode() {
   } catch {
     return { performanceMode: false, performanceModeManual: false }
   }
+}
+
+export function sameSelectionTarget(a: SelectionTarget | null, b: SelectionTarget | null): boolean {
+  if (a === b) return true
+  if (!a || !b || a.kind !== b.kind || a.structureId !== b.structureId) return false
+  return a.kind === 'structure' || (b.kind === 'part' && a.partId === b.partId)
+}
+
+function isValidSelectionTarget(target: SelectionTarget): boolean {
+  if (!structureIds.has(target.structureId)) return false
+  if (target.kind === 'structure') return true
+  return subpartsById.get(target.partId)?.parentId === target.structureId
 }
 
 export function selectIncisionVariantId(state: AppState) {
@@ -185,13 +202,13 @@ export const useAppStore = create<AppState>()(persist(
     compareApproachId: null,
     activeRightTab: 'comparison',
     ...initialDepth,
-    craniotomyOpen: true,
-    showIncision: true,
-    showLandmarks: true,
+    craniotomyOpen: false,
+    showIncision: false,
+    showLandmarks: false,
     showGuideLines: false,
     positioningMode: 'anatomical',
     poseAdjust: initialPoseAdjust,
-    showCorridor: true,
+    showCorridor: false,
     customLesion: {
       centerRas: [...defaultScenario.lesionCenterRas],
       radiusMm: defaultScenario.lesionRadiusMm,
@@ -202,6 +219,8 @@ export const useAppStore = create<AppState>()(persist(
     cameraPreset: 'overview',
     hoveredStructureId: null,
     focusedStructureId: null,
+    hoveredTarget: null,
+    focusedTarget: null,
     isolationLevel: 0,
     mirrorSide: false,
     showSulcalKeypoints: false,
@@ -266,7 +285,7 @@ export const useAppStore = create<AppState>()(persist(
     },
     setCraniotomyOpen: (craniotomyOpen) => set({ craniotomyOpen }),
     setShowIncision: (showIncision) => set({ showIncision }),
-    setShowLandmarks: (showLandmarks) => set({ showLandmarks }),
+    setShowLandmarks: (showLandmarks) => set(showLandmarks ? { showLandmarks } : { showLandmarks, selectedLandmarkId: null }),
     setShowGuideLines: (showGuideLines) => set({ showGuideLines }),
     setPositioningMode: (positioningMode) => set({ positioningMode }),
     setPoseAdjust: (changes) => {
@@ -290,16 +309,25 @@ export const useAppStore = create<AppState>()(persist(
       }
     },
     setCameraPreset: (cameraPreset) => set({ cameraPreset }),
+    setHoveredTarget: (target) => {
+      if (target !== null && !isValidSelectionTarget(target)) return
+      if (sameSelectionTarget(get().hoveredTarget, target)) return
+      set({ hoveredTarget: target, hoveredStructureId: target?.structureId ?? null })
+    },
+    setFocusedTarget: (target) => {
+      if (target !== null && !isValidSelectionTarget(target)) return
+      if (sameSelectionTarget(get().focusedTarget, target)) return
+      set((state) => ({
+        focusedTarget: target,
+        focusedStructureId: target?.structureId ?? null,
+        isolationLevel: target === null ? 0 : state.isolationLevel,
+      }))
+    },
     setHoveredStructureId: (id) => {
-      if (id === null || structureIds.has(id)) set({ hoveredStructureId: id })
+      get().setHoveredTarget(id === null ? null : { kind: 'structure', structureId: id })
     },
     setFocusedStructureId: (id) => {
-      if (id === null || structureIds.has(id)) {
-        set((state) => ({
-          focusedStructureId: id,
-          isolationLevel: id === null ? 0 : state.isolationLevel,
-        }))
-      }
+      get().setFocusedTarget(id === null ? null : { kind: 'structure', structureId: id })
     },
     setIsolationLevel: (level) => {
       if (Number.isFinite(level)) set({ isolationLevel: clampUnit(level) })

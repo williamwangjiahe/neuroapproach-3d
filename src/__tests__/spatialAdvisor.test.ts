@@ -120,5 +120,9 @@ describe('free lesion spatial advisor', () => {
     const outside = evaluateFreeLesion([80, 85, 90], 5, 'tumor')
     expect(outside.isOutsideCranium).toBe(true)
     expect(outside.interpretation).toContain('标准图谱颅腔外')
+
+    const olfactory = evaluateFreeLesion([9, 24, -26], 4, 'tumor')
+    expect(olfactory.nearestStructures[0].structureId).toBe('cn1_olfactory')
+    expect(olfactory.nearestStructures[0].distanceMm).toBeLessThan(0.5)
   })
 })

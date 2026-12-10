@@ -41,6 +41,11 @@ WILLIS = {
     "ACA A3 pericallosal": route((.8, .75, .6, .5, .32),
                                 (4, 35, 20), (4, 28, 29), (5, 14, 35), (5, -8, 34), (5, -27, 31)),
     "PComA": route((.85, .75, .7), PCOM_ORIGIN, (13, -7, -14), PCA_JUNCTION),
+    "Proximal intracranial ophthalmic artery": route(
+        (.75, .75, .73, .70, .68, .65, .65),
+        (13, 8, -19), (12.4, 9, -19.4), (12.1, 10, -19.6), (12.1, 12, -19.4),
+        (12.4, 13.5, -19.1), (13, 15, -18.5), (13.3, 15.55, -18.45),
+    ),
 }
 
 MCA = {
@@ -66,6 +71,10 @@ POSTERIOR = {
     "PCA P1": route((1.38, 1.28, 1.16), BASILAR_TIP, (6.0, -13.2, -14.0), PCA_JUNCTION),
     "PCA P2": route((1.16, 1.05, .91, .73, .56),
                     PCA_JUNCTION, (19, -18, -14), (23, -27, -12), (23, -37, -9), (21, -50, -6)),
+    "Paramedian pontine artery, cisternal segment": route(
+        (.25, .24, .20, .16),
+        (.78, -9.39, -27), (1.3, -9.62, -27.2), (2, -10.3, -27.5), (2.2, -10.95, -27.6),
+    ),
 }
 
 # Each side follows the lumen of its own BodyParts3D transverse foramina and
@@ -103,6 +112,44 @@ DURAL = {
                                     (15.4, -12, -27.6), (17, -15, -32), (22, -21, -35),
                                     (30, -26, -29), (40, -32, -34), (54, -39, -36), PETROSAL_SIGMOID),
     "Dandy vein": route((.65, .85, 1.05), (24.0, -25.2, -28.0), (27.5, -25.5, -28.5), (30.0, -26.0, -29.0)),
+}
+
+PARASAGITTAL_VEINS = {
+    "Right Parietal parasagittal bridging vein": route(
+        (.33, .34, .38, .44, .50, .55),
+        (14, -36, 80.73), (12, -36, 80.82), (10, -35.5, 80.45),
+        (8, -35.3, 79.85), (5, -34.7, 79.35), (1.9, -34, 78.6),
+    ),
+    "Left Parietal parasagittal bridging vein": route(
+        (.33, .34, .38, .44, .50, .55),
+        (-14, -36, 79.05), (-12, -36, 80.00), (-10, -35.5, 79.75),
+        (-8, -35.3, 79.25), (-5, -34.7, 79.05), (-1.9, -34, 78.6),
+    ),
+}
+
+OLFACTORY = {
+    "Right Olfactory bulb": route(
+        (.28, 1.05, 1.30, .94, .60),
+        (8, 46, -28.2), (8, 44, -28.4), (8, 41, -28.5), (8, 38.3, -28.3), (8, 37, -27.9),
+        aspect=.8,
+    ),
+    "Left Olfactory bulb": route(
+        (.28, 1.05, 1.30, .94, .60),
+        (-10, 46, -28.2), (-10, 44, -28.4), (-10, 41, -28.5), (-10, 38.3, -28.3), (-10, 37, -27.9),
+        aspect=.8,
+    ),
+    "Right Olfactory tract": route(
+        (.60, .72, .70, .68, .62, .55, .35),
+        (8, 37, -27.9), (8.3, 33, -26.55), (8.7, 28, -26.2), (9, 24, -26),
+        (9.4, 20, -24.7), (10.1, 16, -22.5), (11, 12, -19),
+        aspect=.8,
+    ),
+    "Left Olfactory tract": route(
+        (.60, .72, .70, .68, .62, .55, .35),
+        (-10, 37, -27.9), (-10.4, 33, -26.4), (-10.5, 28, -25.6), (-11, 24, -24),
+        (-11.9, 20, -21.7), (-13.4, 16, -21.3), (-14.2, 12, -18.9),
+        aspect=.8,
+    ),
 }
 
 DEEP_VEINS = {
@@ -176,6 +223,7 @@ def neurovascular():
         },
         "veins_dural_sinuses": {
             **bilateral(DURAL),
+            **path_meshes(PARASAGITTAL_VEINS),
             **path_meshes({
                 "Superior sagittal sinus": route((1.65, 2.1, 2.8, 3.1, 3.2, 3.25, 3.3, 3.35, 3.4, 3.4, 3.45, 3.45),
                                                 *SAGITTAL_PATH, aspect=.78),
@@ -187,6 +235,7 @@ def neurovascular():
             **bilateral(DEEP_VEINS),
             "Vein of Galen": tube([(0, -35, 9), (0, -38, 7), GALEN], (1.25, 1.4, 1.65)),
         },
+        "cn1_olfactory": path_meshes(OLFACTORY),
         "cn2_optic": {
             **bilateral(OPTIC),
             "Optic chiasm": tube([(-4, 10, -13), (0, 9, -13), (4, 10, -13)], 1.65),

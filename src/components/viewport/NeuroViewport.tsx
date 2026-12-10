@@ -1,12 +1,14 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Crosshair, MonitorOff, X } from 'lucide-react'
-import { useAppStore } from '../../store/useAppStore'
-import type { CameraPreset, CorridorStep, CustomLesion, RasPoint3D, SurgicalApproach } from '../../types/neuro'
+import { subpartsById, subpartsByParentId } from '../../data/neurovascularSubparts'
+import { sameSelectionTarget, useAppStore } from '../../store/useAppStore'
+import type { CameraPreset, CorridorStep, CustomLesion, RasPoint3D, SelectionTarget, SurgicalApproach } from '../../types/neuro'
 import { computeSurgeonCameraPose } from '../../utils/cameraCoordinates'
 import { reflectRas, structuresById } from '../labData'
 import { Term } from '../Term'
 import { useAtlasLoadState } from './atlasLoader'
+import type { SubpartBoundsRas } from './atlasLoader'
 import { DepthScrubberBar } from './DepthScrubberBar'
 import { getCorridorLengthMm } from './surgicalGeometry'
 import { TriPlanarMiniView } from './TriPlanarMiniView'
@@ -14,6 +16,25 @@ import { LabelRegistry, ViewportLabelLayer } from './ViewportLabels'
 import { AnnotationCanvas, ViewportTools } from './ViewportTools'
 
 const NeuroCanvas = lazy(() => import('./NeuroCanvas'))
+
+function computePartFocusDistance(bounds: SubpartBoundsRas | undefined, aspect = 16 / 9): number {
+  if (!bounds) return 155
+  const halfVFovRad = (37 * Math.PI / 180) / 2
+  const halfHFovRad = Math.atan(Math.tan(halfVFovRad) * Math.max(aspect, 0.25))
+  const effectiveHalfFov = Math.min(halfVFovRad, halfHFovRad)
+  const fitted = (Math.max(bounds.radiusMm, 4) * 1.2) / Math.tan(effectiveHalfFov)
+  return Math.min(360, Math.max(55, fitted))
+}
+
+function resolveTargetDisplay(target: SelectionTarget | null) {
+  if (!target) return undefined
+  if (target.kind === 'part') {
+    const part = subpartsById.get(target.partId)
+    if (part) return { ...part, parent: structuresById.get(part.parentId) }
+  }
+  const structure = structuresById.get(target.structureId)
+  return structure ? { ...structure, parent: undefined } : undefined
+}
 
 function ViewportMessage({ children }: { children: ReactNode }) {
   return <div className="viewport-message" role="status">{children}</div>
@@ -44,13 +65,13 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
   cameraRevision: number
 }) {
   const {
-    mode, cameraPreset, depthStepIndex, depthRatio, hoveredStructureId, setHoveredStructureId,
-    focusedStructureId, setFocusedStructureId, isolationLevel, setIsolationLevel,
-    positioningMode, annotateMode, focusCameraOn,
+    mode, cameraPreset, depthStepIndex, depthRatio, hoveredTarget, setHoveredTarget,
+    focusedTarget, setFocusedTarget, isolationLevel, setIsolationLevel,
+    positioningMode, annotateMode, showCorridor, focusCameraOn,
   } = useAppStore()
   const [reducedMotion, setReducedMotion] = useState(false)
   const [webgl, setWebgl] = useState<boolean | null>(null)
-  const { loaded, total, failed, retryFailed } = useAtlasLoadState(webgl === true)
+  const { loaded, total, failed, partBounds, retryFailed } = useAtlasLoadState(webgl === true)
   const [rollNonce, setRollNonce] = useState(0)
   const rollDeltaRef = useRef(0)
   const viewportRef = useRef<HTMLElement | null>(null)
@@ -98,8 +119,33 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     return () => preference.removeEventListener('change', update)
   }, [])
 
-  const hovered = hoveredStructureId ? structuresById.get(hoveredStructureId) : undefined
-  const focused = focusedStructureId ? structuresById.get(focusedStructureId) : undefined
+  const lastFramedPartRef = useRef<string | null>(null)
+  const getViewportAspect = useCallback(() => {
+    const el = viewportRef.current
+    if (!el || el.clientHeight <= 0) return 16 / 9
+    return el.clientWidth / el.clientHeight
+  }, [])
+  useEffect(() => {
+    if (focusedTarget?.kind !== 'part') {
+      lastFramedPartRef.current = null
+      return
+    }
+    if (lastFramedPartRef.current === focusedTarget.partId) return
+    const bounds = partBounds.get(focusedTarget.partId)
+    if (!bounds) {
+      lastFramedPartRef.current = null
+      return
+    }
+    lastFramedPartRef.current = focusedTarget.partId
+    focusCameraOn(bounds.centroidRas, computePartFocusDistance(bounds, getViewportAspect()))
+  }, [partBounds, focusedTarget, focusCameraOn, getViewportAspect])
+
+  const hovered = useMemo(() => resolveTargetDisplay(hoveredTarget), [hoveredTarget])
+  const focused = useMemo(() => resolveTargetDisplay(focusedTarget), [focusedTarget])
+  const siblingParts = useMemo(
+    () => (focusedTarget ? subpartsByParentId.get(focusedTarget.structureId) ?? [] : []),
+    [focusedTarget],
+  )
   const surgeon = !!entry && cameraPreset === 'surgeon-eye'
   const depthMm = entry ? getCorridorLengthMm(approach, entry, lesion.centerRas, reflected) * depthRatio : 0
   const magnificationLabel = useMemo(() => {
@@ -107,8 +153,26 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     return computeSurgeonCameraPose(entry, lesion.centerRas, reflectRas(approach.defaultCameraUpRas, reflected), depthRatio, lesion.radiusMm).magnificationLabel
   }, [approach.defaultCameraUpRas, depthRatio, entry, lesion.centerRas, lesion.radiusMm, reflected, surgeon])
 
+  function focusSelectionCamera(target: SelectionTarget) {
+    if (target.kind === 'part') {
+      const bounds = partBounds.get(target.partId)
+      if (bounds) {
+        lastFramedPartRef.current = target.partId
+        focusCameraOn(bounds.centroidRas, computePartFocusDistance(bounds, getViewportAspect()))
+      } else {
+        lastFramedPartRef.current = null
+        const parent = structuresById.get(target.structureId)
+        if (parent) focusCameraOn(parent.centroidRas, 185)
+      }
+      return
+    }
+    lastFramedPartRef.current = null
+    const structure = structuresById.get(target.structureId)
+    if (structure) focusCameraOn(structure.centroidRas, 185)
+  }
+
   return (
-    <main ref={viewportRef} className="neuro-viewport" aria-label="三维解剖视窗" onPointerLeave={() => setHoveredStructureId(null)}>
+    <main ref={viewportRef} className="neuro-viewport" aria-label="三维解剖视窗" onPointerLeave={() => setHoveredTarget(null)}>
       {webgl === true && (
         <ViewportBoundary>
           <Suspense fallback={null}>
@@ -147,15 +211,22 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
           </div>
         )}
         {surgeon && <div className="ocular-readout"><span>{magnificationLabel}</span><span>D {Math.round(depthMm)} mm</span></div>}
-        {focused && (
+        {focused && focusedTarget && (
           <div className="focus-card viewport-glass" role="region" aria-label="解剖结构聚焦控制">
             <div className="focus-card-head">
-              <strong><Term text={focused.name} /></strong>
+              <div>
+                <strong><Term text={focused.name} /></strong>
+                {focused.parent && <small className="focus-card-parent"><Term text={focused.parent.name} /></small>}
+              </div>
               <div className="focus-card-actions">
+                {focusedTarget.kind === 'part' && (
+                  <button type="button" className="chip focus-parent-chip" title="聚焦整个父级解剖组"
+                    onClick={() => setFocusedTarget({ kind: 'structure', structureId: focusedTarget.structureId })}>整个结构</button>
+                )}
                 <button type="button" className="icon-button" title="镜头聚焦到此结构"
-                  onClick={() => focusCameraOn(focused.centroidRas, 185)}><Crosshair size={13} /></button>
+                  onClick={() => focusSelectionCamera(focusedTarget)}><Crosshair size={13} /></button>
                 <button type="button" className="icon-button" aria-label="退出结构聚焦"
-                  onClick={() => setFocusedStructureId(null)}><X size={13} /></button>
+                  onClick={() => setFocusedTarget(null)}><X size={13} /></button>
               </div>
             </div>
             <p>{focused.clinicalNote}</p>
@@ -165,13 +236,39 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                 aria-label="结构孤立度" onChange={(event) => setIsolationLevel(event.target.valueAsNumber)} />
               <output>{Math.round(isolationLevel * 100)}%</output>
             </label>
+            {siblingParts.length > 0 && (
+              <div className="focus-branch-list" aria-label="同组细分分支">
+                <span>同组分支</span>
+                <div className="branch-chips">
+                  {siblingParts.map((part) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip" aria-pressed={active}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => {
+                          const next: SelectionTarget = active
+                            ? { kind: 'structure', structureId: part.parentId }
+                            : { kind: 'part', structureId: part.parentId, partId: part.partId }
+                          setFocusedTarget(next)
+                          focusSelectionCamera(next)
+                        }}>
+                        <Term text={part.name} />
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
-        {hovered && (!focused || hovered.id !== focused.id) && <div role="tooltip" className="structure-tooltip viewport-glass">
-          <strong><Term text={hovered.name} /></strong><p>{hovered.clinicalNote}</p>
+        {hovered && !sameSelectionTarget(hoveredTarget, focusedTarget) && <div role="tooltip" className="structure-tooltip viewport-glass">
+          <strong><Term text={hovered.name} /></strong>
+          {hovered.parent && <small className="focus-card-parent"><Term text={hovered.parent.name} /></small>}
+          <p>{hovered.clinicalNote}</p>
         </div>}
       </div>
-      <TriPlanarMiniView center={lesion.centerRas} entry={entry} />
+      <TriPlanarMiniView center={lesion.centerRas} entry={showCorridor ? entry : null} />
       <div className="viewport-toolbar">
         <DepthScrubberBar {...{ steps, depthMm, onCamera, recenterSurgeonView }}
           showMirror={mode === 'study'} mirrored={reflected}
