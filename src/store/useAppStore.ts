@@ -56,6 +56,8 @@ interface AppState extends VerificationState {
   interactionMode: InteractionMode
   hiddenTargets: SelectionTarget[]
   multiSelectedTargets: SelectionTarget[]
+  depthCueEnabled: boolean
+  showMultiSelectRulers: boolean
   isolationLevel: number
   mirrorSide: boolean
   showSulcalKeypoints: boolean
@@ -98,6 +100,9 @@ interface AppState extends VerificationState {
   toggleMultiSelectTarget: (target: SelectionTarget) => void
   removeMultiSelectTarget: (target: SelectionTarget) => void
   clearMultiSelectTargets: () => void
+  setMultiSelectAnchor: (target: SelectionTarget) => void
+  setDepthCueEnabled: (enabled: boolean) => void
+  setShowMultiSelectRulers: (visible: boolean) => void
   setIsolationLevel: (level: number) => void
   setMirrorSide: (mirrored: boolean) => void
   setShowSulcalKeypoints: (visible: boolean) => void
@@ -265,6 +270,8 @@ export const useAppStore = create<AppState>()(persist(
     interactionMode: 'focus',
     hiddenTargets: [],
     multiSelectedTargets: [],
+    depthCueEnabled: true,
+    showMultiSelectRulers: true,
     isolationLevel: 0,
     mirrorSide: false,
     showSulcalKeypoints: false,
@@ -432,6 +439,18 @@ export const useAppStore = create<AppState>()(persist(
         isolationLevel: state.focusedTarget === null ? 0 : state.isolationLevel,
       }))
     },
+    setMultiSelectAnchor: (target) => {
+      set((state) => {
+        const index = state.multiSelectedTargets.findIndex((item) => sameSelectionTarget(item, target))
+        if (index <= 0) return state
+        const next = [...state.multiSelectedTargets]
+        const [picked] = next.splice(index, 1)
+        next.unshift(picked)
+        return { multiSelectedTargets: next }
+      })
+    },
+    setDepthCueEnabled: (depthCueEnabled) => set({ depthCueEnabled }),
+    setShowMultiSelectRulers: (showMultiSelectRulers) => set({ showMultiSelectRulers }),
     setHoveredStructureId: (id) => {
       get().setHoveredTarget(id === null ? null : { kind: 'structure', structureId: id })
     },

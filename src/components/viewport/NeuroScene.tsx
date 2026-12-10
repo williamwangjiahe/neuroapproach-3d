@@ -9,7 +9,9 @@ import type { CameraPreset, CorridorStep, CustomLesion, RasPoint3D, SurgicalAppr
 import { computeSpecimenQuaternion, computeSurgeonCameraPose } from '../../utils/cameraCoordinates'
 import { reflectRas } from '../labData'
 import { AtlasMeshes } from './AtlasMeshes'
+import { MultiSelectSpatialOverlay } from './MultiSelectSpatialOverlay'
 import { LesionMesh, ReachEnvelopeOverlay, SurgicalOverlay } from './SurgicalOverlay'
+import type { CameraDepthBridge } from '../../utils/spatialRelation'
 import { getSurgicalGeometry, world } from './surgicalGeometry'
 import { LabelRegistry, LabelRegistryContext, ProjectedLabel, ViewportLabelProjector } from './ViewportLabels'
 
@@ -386,7 +388,7 @@ function OperatingTable() {
   )
 }
 
-export function NeuroScene({ approach, compareApproach, lesion, entry, step, reflected, reducedMotion, cameraRevision, rollNonce, rollDeltaRef, captureRef, labelRegistry }: {
+export function NeuroScene({ approach, compareApproach, lesion, entry, step, reflected, reducedMotion, cameraRevision, rollNonce, rollDeltaRef, captureRef, labelRegistry, cameraDepthBridge }: {
   approach: SurgicalApproach
   compareApproach: SurgicalApproach | null
   lesion: CustomLesion
@@ -399,6 +401,7 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
   rollDeltaRef: RefObject<number>
   captureRef?: RefObject<(() => string | null) | null>
   labelRegistry: LabelRegistry
+  cameraDepthBridge: CameraDepthBridge
 }) {
   const {
     cameraPreset, depthRatio, showLandmarks, showSulcalKeypoints, showIncision, craniotomyOpen, showGuideLines,
@@ -462,6 +465,7 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
           opening={entry && craniotomyOpen && skullDrawn ? geometry.opening : null}
           drillingOpening={entry && craniotomyOpen && skullDrawn ? geometry.drillingOpening : null} />
         <LesionMesh lesion={lesion} reflected={reflected} />
+        <MultiSelectSpatialOverlay specimenGroupRef={specimenGroupRef} cameraDepthBridge={cameraDepthBridge} />
         {entry && (showReachEnvelope || compareApproach) && <ReachEnvelopeOverlay {...{ approach, compareApproach, reflected }} />}
         {entry && (
           <SurgicalOverlay {...{ approach, geometry, lesion, entry, reflected, depthRatio, showCorridor }}

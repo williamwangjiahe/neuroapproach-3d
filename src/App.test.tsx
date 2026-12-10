@@ -212,9 +212,25 @@ it('supports side mirroring, structure isolation focus, MVD subtypes, and compar
 
   fireEvent.change(finder, { target: { value: 'arteries_willis_anterior::right-ica-c6-ophthalmic' } })
   fireEvent.click(screen.getByRole('button', { name: '加入对比' }))
-  fireEvent.change(finder, { target: { value: 'arteries_willis_anterior::right-anterior-choroidal-artery' } })
+  fireEvent.change(finder, { target: { value: 'brainstem' } })
   fireEvent.click(screen.getByRole('button', { name: '加入对比' }))
-  expect(viewport.getByRole('region', { name: '多选结构对比' })).toBeDefined()
+  const multiCard = viewport.getByRole('region', { name: '多选结构对比' })
+  expect(multiCard).toBeDefined()
+  expect(within(multiCard).getByText('基准')).toBeDefined()
+  expect(within(multiCard).getByLabelText('多选结构相对方位差')).toBeDefined()
+
+  const depthCueBtn = viewport.getByRole('button', { name: '景深着色' })
+  expect(depthCueBtn.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(depthCueBtn)
+  expect(useAppStore.getState().depthCueEnabled).toBe(false)
+  fireEvent.click(depthCueBtn)
+  expect(useAppStore.getState().depthCueEnabled).toBe(true)
+
+  const rulerBtn = within(multiCard).getByRole('button', { name: /标尺/ })
+  expect(rulerBtn.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(rulerBtn)
+  expect(useAppStore.getState().showMultiSelectRulers).toBe(false)
+
   fireEvent.click(viewport.getByRole('button', { name: '仅显已选' }))
   expect(useAppStore.getState().isolationLevel).toBe(1)
 

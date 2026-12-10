@@ -177,6 +177,17 @@ describe('application store', () => {
     expect(useAppStore.getState().multiSelectedTargets).toEqual([icaC6Right, achaRight])
     expect(useAppStore.getState().isolationLevel).toBeGreaterThan(0)
 
+    store.setMultiSelectAnchor(achaRight)
+    expect(useAppStore.getState().multiSelectedTargets).toEqual([achaRight, icaC6Right])
+
+    expect(useAppStore.getState().depthCueEnabled).toBe(true)
+    store.setDepthCueEnabled(false)
+    expect(useAppStore.getState().depthCueEnabled).toBe(false)
+
+    expect(useAppStore.getState().showMultiSelectRulers).toBe(true)
+    store.setShowMultiSelectRulers(false)
+    expect(useAppStore.getState().showMultiSelectRulers).toBe(false)
+
     store.removeMultiSelectTarget(icaC6Right)
     expect(useAppStore.getState().multiSelectedTargets).toEqual([achaRight])
 

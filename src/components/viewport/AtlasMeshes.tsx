@@ -10,6 +10,8 @@ import type { AnatomyStructureMeta, CorridorStep, SelectionTarget } from '../../
 import type { BoneOpening } from './surgicalGeometry'
 import { useAtlasLoadState } from './atlasLoader'
 import { applyOrganicSulcalShading } from './meshShading'
+import { attachAtlasMaterialShader, computeDepthCueRange, createSharedDepthCueUniforms } from './depthCueShader'
+import type { SharedDepthCueUniforms } from './depthCueShader'
 import { applyMvdDeformationToGeometry, getMvdPartIds } from './mvdDeformation'
 import type { MvdSide, MvdSubtype } from './mvdDeformation'
 
@@ -207,9 +209,19 @@ function MvdDeformationDriver({
   return null
 }
 
+function DepthCueUniformSync({ uniforms, enabled }: { uniforms: SharedDepthCueUniforms; enabled: boolean }) {
+  useFrame(({ camera }) => {
+    uniforms.uDepthEnabled.value = enabled ? 1 : 0
+    const { near, far } = computeDepthCueRange(camera.position.length())
+    uniforms.uDepthNear.value = near
+    uniforms.uDepthFar.value = far
+  })
+  return null
+}
+
 function AtlasStructure({
   meta, model, focused, risk, attenuated, focusedTarget, hiddenTargets, multiSelectedTargets,
-  anyIsolated, isolationLevel, surgeon, reducedMotion, performanceMode, activeMvd, opening, drillingOpening, worldToSpecimen,
+  anyIsolated, isolationLevel, surgeon, reducedMotion, performanceMode, activeMvd, opening, drillingOpening, worldToSpecimen, sharedDepthUniforms,
 }: {
   meta: AnatomyStructureMeta
   model: THREE.Object3D
@@ -228,6 +240,7 @@ function AtlasStructure({
   opening: BoneOpening | null
   drillingOpening: BoneOpening | null
   worldToSpecimen: THREE.Matrix4
+  sharedDepthUniforms: SharedDepthCueUniforms
 }) {
   const { layer, id } = meta
   const visible = useAppStore((state) => state.layerVisibility[layer])
@@ -283,12 +296,12 @@ function AtlasStructure({
       const material = performanceMode
         ? new THREE.MeshLambertMaterial(common)
         : new THREE.MeshStandardMaterial({ ...common, roughness, metalness })
-      if (compileCutaway) material.onBeforeCompile = compileCutaway
+      attachAtlasMaterialShader(material, { layer, sharedDepthUniforms, boneCutawayCompile: compileCutaway })
       map.set(key, material)
     }
     return map
     // Visual states (alpha, emissive, depthWrite) update existing material instances before the next frame.
-  }, [parts, params, meta.defaultColor, performanceMode, compileCutaway, hasSubparts])
+  }, [parts, params, meta.defaultColor, performanceMode, compileCutaway, hasSubparts, layer, sharedDepthUniforms])
 
   useEffect(() => () => {
     for (const material of materials.values()) material.dispose()
@@ -473,6 +486,8 @@ export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performan
   const mode = useAppStore((state) => state.mode)
   const selectedScenarioId = useAppStore((state) => state.selectedScenarioId)
   const mvdSubtype = useAppStore((state) => state.mvdSubtype)
+  const depthCueEnabled = useAppStore((state) => state.depthCueEnabled)
+  const sharedDepthUniforms = useMemo(() => createSharedDepthCueUniforms(), [])
   const activeMvd = useMemo<{ subtype: MvdSubtype; side: MvdSide } | null>(
     () => (mode === 'study' && selectedScenarioId === 'mvd-tn-hfs'
       ? { subtype: mvdSubtype, side: reflected ? 'left' : 'right' }
@@ -486,12 +501,13 @@ export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performan
     || multiSelectedTargets.some((target) => models.has(target.structureId))
   return (
     <group>
+      <DepthCueUniformSync uniforms={sharedDepthUniforms} enabled={depthCueEnabled} />
       {ANATOMY_CATALOG.map((meta) => {
         const model = models.get(meta.id)
         return model && <AtlasStructure key={meta.id} meta={meta} model={model} surgeon={surgeon}
           focused={focus.has(meta.id)} risk={risks.has(meta.id)} attenuated={hasFocus && !focus.has(meta.id) && !risks.has(meta.id)}
           focusedTarget={focusedTarget} hiddenTargets={hiddenTargets} multiSelectedTargets={multiSelectedTargets}
-          anyIsolated={anyIsolated} isolationLevel={isolationLevel} activeMvd={activeMvd}
+          anyIsolated={anyIsolated} isolationLevel={isolationLevel} activeMvd={activeMvd} sharedDepthUniforms={sharedDepthUniforms}
           {...{ reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen }} />
       })}
     </group>

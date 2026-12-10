@@ -1,6 +1,6 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { CheckSquare, Crosshair, EyeOff, MonitorOff, RotateCcw, X } from 'lucide-react'
+import { CheckSquare, Crosshair, EyeOff, MonitorOff, RotateCcw, Ruler, X } from 'lucide-react'
 import { subpartsById, subpartsByParentId } from '../../data/neurovascularSubparts'
 import {
   isTargetMultiSelected, sameSelectionTarget, selectionTargetKey, useAppStore,
@@ -13,6 +13,11 @@ import { useAtlasLoadState } from './atlasLoader'
 import type { SubpartBoundsRas } from './atlasLoader'
 import { DepthScrubberBar } from './DepthScrubberBar'
 import { getCorridorLengthMm } from './surgicalGeometry'
+import {
+  CameraDepthBridge,
+  computeRelativeSpatialDelta,
+  resolveSelectionTargetRas,
+} from '../../utils/spatialRelation'
 import { TriPlanarMiniView } from './TriPlanarMiniView'
 import { LabelRegistry, ViewportLabelLayer } from './ViewportLabels'
 import { AnnotationCanvas, ViewportTools } from './ViewportTools'
@@ -70,6 +75,7 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     mode, cameraPreset, depthStepIndex, depthRatio, hoveredTarget, setHoveredTarget,
     focusedTarget, setFocusedTarget, hiddenTargets, multiSelectedTargets,
     hideTarget, unhideTarget, unhideAllTargets, toggleMultiSelectTarget, removeMultiSelectTarget, clearMultiSelectTargets,
+    setMultiSelectAnchor, showMultiSelectRulers, setShowMultiSelectRulers,
     isolationLevel, setIsolationLevel, positioningMode, annotateMode, showCorridor, focusCameraOn,
   } = useAppStore()
   const [reducedMotion, setReducedMotion] = useState(false)
@@ -81,8 +87,12 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
   const annotationRef = useRef<HTMLCanvasElement | null>(null)
   const captureRef = useRef<(() => string | null) | null>(null)
   const labelRegistry = useMemo(() => new LabelRegistry(), [])
+  const cameraDepthBridge = useMemo(() => new CameraDepthBridge(), [])
+  const [, setDepthBridgeVersion] = useState(0)
   const [strokeColor, setStrokeColor] = useState('#C9A46A')
   const [clearNonce, setClearNonce] = useState(0)
+
+  useEffect(() => cameraDepthBridge.subscribe(() => setDepthBridgeVersion((v) => v + 1)), [cameraDepthBridge])
 
   const rollView = useCallback((degrees: number) => {
     rollDeltaRef.current += degrees
@@ -150,6 +160,24 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     [focusedTarget],
   )
   const surgeon = !!entry && cameraPreset === 'surgeon-eye'
+  const spatialComparisons = useMemo(() => {
+    if (multiSelectedTargets.length < 2) return []
+    const anchorTarget = multiSelectedTargets[0]
+    const anchorRas = resolveSelectionTargetRas(anchorTarget, partBounds)
+    if (!anchorRas) return []
+    const anchorKey = selectionTargetKey(anchorTarget)
+    return multiSelectedTargets.slice(1).flatMap((target) => {
+      const display = resolveTargetDisplay(target)
+      const targetRas = resolveSelectionTargetRas(target, partBounds)
+      if (!display || !targetRas) return []
+      return [{
+        target,
+        pairKey: `${anchorKey}::${selectionTargetKey(target)}`,
+        display,
+        delta: computeRelativeSpatialDelta(anchorRas, targetRas),
+      }]
+    })
+  }, [multiSelectedTargets, partBounds])
   const depthMm = entry ? getCorridorLengthMm(approach, entry, lesion.centerRas, reflected) * depthRatio : 0
   const magnificationLabel = useMemo(() => {
     if (!entry || !surgeon) return '1.0×'
@@ -179,7 +207,7 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
       {webgl === true && (
         <ViewportBoundary>
           <Suspense fallback={null}>
-            <NeuroCanvas {...{ approach, compareApproach, lesion, entry, reflected, reducedMotion, cameraRevision, rollNonce, rollDeltaRef, captureRef, labelRegistry }}
+            <NeuroCanvas {...{ approach, compareApproach, lesion, entry, reflected, reducedMotion, cameraRevision, rollNonce, rollDeltaRef, captureRef, labelRegistry, cameraDepthBridge }}
               step={steps[depthStepIndex]}
               fallback={<ViewportMessage><MonitorOff size={20} />浏览器无法显示三维图谱。</ViewportMessage>} />
           </Suspense>
@@ -275,6 +303,11 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
             <div className="focus-card-head">
               <strong>多选对比 · {multiSelectedTargets.length} 项</strong>
               <div className="focus-card-actions">
+                <button type="button" className="chip focus-parent-chip" title="显示或隐藏三维空间连线与方位差标尺"
+                  aria-pressed={showMultiSelectRulers}
+                  onClick={() => setShowMultiSelectRulers(!showMultiSelectRulers)}>
+                  <Ruler size={11} /> 标尺
+                </button>
                 <button type="button" className="chip focus-parent-chip" title="隐藏非选中干扰结构"
                   onClick={() => setIsolationLevel(1)}>仅显已选</button>
                 <button type="button" className="chip focus-parent-chip"
@@ -288,23 +321,59 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
               <output>{Math.round(isolationLevel * 100)}%</output>
             </label>
             <div className="branch-chips">
-              {multiSelectedTargets.map((target) => {
+              {multiSelectedTargets.map((target, index) => {
                 const display = resolveTargetDisplay(target)
                 if (!display) return null
                 return (
-                  <span key={selectionTargetKey(target)} className="selected-target-pill">
+                  <span key={selectionTargetKey(target)} className={'selected-target-pill' + (index === 0 ? ' is-anchor' : '')}>
+                    {index === 0 && <span className="anchor-badge">基准</span>}
                     <button type="button" className="chip branch-chip" aria-pressed="true"
                       onPointerEnter={() => setHoveredTarget(target)}
                       onPointerLeave={() => setHoveredTarget(null)}
                       onClick={() => focusSelectionCamera(target)}>
                       <Term text={display.name} />
                     </button>
+                    {index > 0 && (
+                      <button type="button" className="pill-anchor-btn" title="设为空间对比基准"
+                        onClick={() => setMultiSelectAnchor(target)}>设基准</button>
+                    )}
                     <button type="button" className="icon-button pill-remove" aria-label={`移出对比 ${display.name.zh}`}
                       onClick={() => removeMultiSelectTarget(target)}><X size={11} /></button>
                   </span>
                 )
               })}
             </div>
+            {spatialComparisons.length > 0 && (
+              <div className="spatial-relation-list" aria-label="多选结构相对方位差">
+                {spatialComparisons.map((item) => {
+                  const camDepth = cameraDepthBridge.get(item.pairKey)
+                  return (
+                    <div key={item.pairKey} className="spatial-relation-row">
+                      <div className="spatial-relation-head">
+                        <span>{item.display.name.zh}</span>
+                        <output>间距 {item.delta.distanceMm.toFixed(1)} mm</output>
+                      </div>
+                      <div className="spatial-relation-chips">
+                        {item.delta.axes.length > 0 ? (
+                          item.delta.axes.map((axis) => (
+                            <span key={axis.axis} className="spatial-axis-chip">
+                              {axis.directionLabel} {axis.deltaMm.toFixed(1)} mm
+                            </span>
+                          ))
+                        ) : (
+                          <span className="spatial-axis-chip">基本重合</span>
+                        )}
+                        {camDepth && (
+                          <span className={`spatial-depth-badge is-${camDepth.relation}`}>
+                            {camDepth.label}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )}
         {hiddenTargets.length > 0 && (

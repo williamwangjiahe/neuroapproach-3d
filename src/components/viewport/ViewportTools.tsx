@@ -1,4 +1,4 @@
-import { Camera, CheckSquare, Crosshair, Eraser, EyeOff, Link2, Maximize2, Minimize2, Pencil, RotateCcw } from 'lucide-react'
+import { Camera, CheckSquare, Contrast, Crosshair, Eraser, EyeOff, Link2, Maximize2, Minimize2, Pencil, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useAppStore } from '../../store/useAppStore'
@@ -134,6 +134,7 @@ export function ViewportTools({
 }) {
   const {
     annotateMode, setAnnotateMode, interactionMode, setInteractionMode, hiddenTargets, multiSelectedTargets,
+    depthCueEnabled, setDepthCueEnabled,
   } = useAppStore()
   const [copied, setCopied] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
@@ -221,6 +222,10 @@ export function ViewportTools({
           </button>
         ))}
       </div>
+      <button type="button" className="tool-chip" aria-pressed={depthCueEnabled}
+        title="开启或关闭视角景深衰减与边缘轮廓增强" onClick={() => setDepthCueEnabled(!depthCueEnabled)}>
+        <Contrast size={13} /><span>景深着色</span>
+      </button>
       <button type="button" className="tool-chip" aria-pressed={annotateMode}
         title="画笔批注模式" onClick={() => setAnnotateMode(!annotateMode)}>
         <Pencil size={13} /><span>{annotateMode ? '退出画笔' : '画笔批注'}</span>
