@@ -20,7 +20,7 @@
 | 9 | `pineal-posterior-3v` | 松果体区与第三脑室后部肿瘤 | 肿瘤 | `(0, -32, 3)` | `supracerebellar-infratentorial` 幕下小脑上 | `midline-suboccipital` 枕下正中 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 10 | `cortical-sylvian-avm` | 皮质与外侧裂动静脉畸形 | AVM | `(49, -11, 13)` | `transsylvian-insular` 经外侧裂岛叶 | `transcortical-convexity` 凸面经皮质 | Neurosurgical Atlas / Rhoton | [x] 已校对 |
 | 11 | `trauma-sdh-malignant-mca` | 急性硬膜下血肿与恶性大脑中动脉梗死减压 | 创伤急诊 | `(58, -11, 29)` | `trauma-hemispheric-flap` 大骨瓣半球减压 | `transcortical-convexity` 凸面经皮质 | Neurosurgical Atlas / BTF Guidelines | [x] 已校对 |
-| 12 | `mvd-tn-hfs` | 三叉神经痛与面肌痉挛微血管减压 | 功能神外 | `(17, -34, -37)` | `retrosigmoid` 乙状窦后（支持 V 根 / VII 根亚型切换） | `far-lateral` 远外侧 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
+| 12 | `mvd-tn-hfs` | 三叉神经痛与面肌痉挛微血管减压 | 功能神外 | `(17, -34, -37)`（乙状窦后 MVD 亚型已校准至 V 根 REZ `20.5, -18.5, -29` 与 VII 根 REZ `21, -22.5, -39`） | `retrosigmoid` 乙状窦后（支持 V 根 / VII 根亚型切换） | `far-lateral` 远外侧 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 13 | `foramen-magnum-ventral` | 腹侧枕骨大孔脑膜瘤 | 肿瘤 | `(7, -35, -66)` | `far-lateral` 远外侧 | `midline-suboccipital` 枕下正中 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 14 | `ventricular-trigone-colloid` | 侧脑室三角区病变与第三脑室胶样囊肿 | 肿瘤 | `(26, -45, 15)`（Monro 孔对比靶点 `0, -2, 10`） | `transcortical-convexity` 凸面经皮质 | `anterior-interhemispheric` 前半球间 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 15 | `insular-medial-temporal` | 岛叶与内侧颞叶肿瘤 | 肿瘤 | `(37, -13, -3)`（内侧颞叶对比靶点 `25, -16, -15`） | `transsylvian-insular` 经外侧裂岛叶 | `subtemporal-kawase` 颞下经岩前 Kawase | Neurosurgical Atlas / Rhoton | [x] 已校对 |
@@ -56,10 +56,10 @@
 
 ## 三、10 个经典颅骨标志点与 7 个 Ribas (2006) 脑沟关键点核对
 
-1. **颅骨表面标志点（`CRANIOMETRIC_LANDMARKS`，`1–10` 号黄铜数字标牌 + 导览跳转）**：
-   - `1` Nasion 鼻根点 · `2` Bregma 前囟 · `3` Lambda 人字点 · `4` Inion 枕外粗隆 · `5` Right Pterion 右侧翼点 · `6` Keyhole McCarty 关键孔 · `7` Right Asterion 右侧星点 · `8` Right Zygomatic Root 右侧颧弓根 · `9` Right Mastoid Tip 右侧乳突尖 · `10` Opisthion 枕骨大孔后缘。
+1. **颅骨表面标志点（`CRANIOMETRIC_LANDMARKS`，全库 10 点按各入路相关性以 `1–N` 号黄铜数字标牌 + 导览跳转呈现）**：
+   - `pterion` 翼点 · `mccarty-keyhole` 麦卡蒂关键孔 · `asterion` 星点 · `inion` 枕外隆凸 · `nasion` 鼻根点 · `ts-junction` 横窦乙状窦交界 · `mastoid-tip` 乳突尖 · `zygomatic-root` 颧弓根 · `supraorbital-notch` 眶上切迹 · `bregma` 前囟点。
 2. **Ribas 脑沟与颅底关键点（`src/data/sulcalKeypoints.ts`，`Ribas et al., Neurosurgery 2006`）**：
-   - `ASyP` 前外侧裂点 · `IPP` 额下沟前点 · `SRP` 上中央前点 · `PcoP` 顶间沟后点 · `IRP` 额下缘脑沟对应点 · `Oph` 眼动脉翼点投射基准 · `PmSq` 岩乳鳞交界（经 3D 视口「Ribas 脑沟点」一键开关可视化）。
+   - `ASyP` 外侧裂前点 · `IFSp` 额下中央前沟交点 · `SFSp` 额上中央前沟交点 · `SRP` 中央沟上端 · `IRP` 中央沟下端 · `IPSp` 顶内中央后沟交点 · `PSqP` 顶乳鳞缝移行点（经 3D 视口「Ribas 脑沟点」一键开关可视化）。
 3. **三维渲染与引擎质控要点**：
    - **空间安全评估**：`spatialAdvisor.ts` 将血管（上矢状窦、直窦、横窦、乙状窦、海绵窦、双侧 Labbé 静脉、前后循环动脉）及脑神经升级为连续折线距离评估，并增设颅腔椭球越界检测。
    - **包络可达性评估**：`reachEvaluator.ts` 在 240 个体积采样点外新增 26 个球面外缘探针，杜绝薄壳外溢导致的 `full / 100%` 假阳性判断。

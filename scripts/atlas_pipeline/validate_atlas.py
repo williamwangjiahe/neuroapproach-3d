@@ -143,20 +143,36 @@ def _check_registration(geometry, registration):
         ]),
     ]
     obstacles = (("brainstem", brainstem), ("cerebellum", cerebellum), ("skull_base+cervical_spine", lower_bone))
-    for group_id, items in check_groups:
-        for part_name, part_mesh in items:
-            verts = part_mesh.vertices
-            for obs_name, obs_mesh in obstacles:
-                if np.any(part_mesh.bounds[1] < obs_mesh.bounds[0]) or np.any(part_mesh.bounds[0] > obs_mesh.bounds[1]):
+    for obs_name, obs_mesh in obstacles:
+        obs_min, obs_max = obs_mesh.bounds
+        batches = []
+        slices = []
+        offset = 0
+        for group_id, items in check_groups:
+            for part_name, part_mesh in items:
+                if np.any(part_mesh.bounds[1] < obs_min) or np.any(part_mesh.bounds[0] > obs_max):
                     continue
-                mask = np.all((verts >= obs_mesh.bounds[0]) & (verts <= obs_mesh.bounds[1]), axis=1)
+                verts = part_mesh.vertices
+                mask = np.all((verts >= obs_min) & (verts <= obs_max), axis=1)
                 if not mask.any():
                     continue
-                inside = obs_mesh.contains(verts[mask])
-                if inside.any():
-                    raise ValueError(
-                        f"{group_id}/{part_name} penetrates {obs_name} ({int(inside.sum())}/{len(verts)} vertices inside)"
-                    )
+                filtered = verts[mask]
+                batches.append(filtered)
+                end = offset + len(filtered)
+                slices.append((group_id, part_name, len(verts), offset, end))
+                offset = end
+        if not batches:
+            continue
+        stacked = np.vstack(batches)
+        inside_all = np.concatenate([
+            obs_mesh.contains(stacked[i:i + 256]) for i in range(0, len(stacked), 256)
+        ])
+        for group_id, part_name, total_verts, start, end in slices:
+            hits = int(inside_all[start:end].sum())
+            if hits:
+                raise ValueError(
+                    f"{group_id}/{part_name} penetrates {obs_name} ({hits}/{total_verts} vertices inside)"
+                )
     print("PASS posterior-fossa neurovascular clearance against brainstem, cerebellum, and skull base/cervical spine.")
 
 

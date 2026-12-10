@@ -1,6 +1,6 @@
-import { Euler, MathUtils, Matrix4, Vector2, Vector3 } from 'three'
+import { CatmullRomCurve3, Euler, MathUtils, Matrix4, Vector2, Vector3 } from 'three'
 import type { RasPoint3D, ReachRegionPrimitive, SurgicalApproach } from '../../types/neuro'
-import { rasToThree } from '../../utils/coordinates'
+import { distanceRasMm, rasToThree } from '../../utils/coordinates'
 import { getIncisionVariant, reflectRas } from '../labData'
 
 export function world(point: RasPoint3D) {
@@ -78,6 +78,17 @@ export function getCorridorWaypointsRas(
     ]
   }
   return [entryRas, targetRas]
+}
+
+export function getCorridorLengthMm(
+  approach: SurgicalApproach,
+  entryRas: RasPoint3D,
+  targetRas: RasPoint3D,
+  reflected = false,
+): number {
+  const waypoints = getCorridorWaypointsRas(approach, entryRas, targetRas, reflected)
+  if (waypoints.length <= 2) return distanceRasMm(entryRas, targetRas)
+  return new CatmullRomCurve3(waypoints.map(world), false, 'centripetal').getLength() * 100
 }
 
 export function getSurgicalGeometry(approach: SurgicalApproach, reflected: boolean, selectedIncisionVariantId: string | null = null) {

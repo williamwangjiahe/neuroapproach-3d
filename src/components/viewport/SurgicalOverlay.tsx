@@ -131,7 +131,7 @@ function KawaseTriangleZone({ open, reflected, showLandmarks, showGuideLines }: 
       )}
       {showLandmarks && (
         <ProjectedLabel position={center.clone().add(new THREE.Vector3(0, 0.025, 0))} zIndex={7}>
-          <span className="landmark-label">Kawase 前岩骨磨除三角</span>
+          <span className="landmark-label"><Term text={{ zh: 'Kawase 前岩骨磨除三角', en: 'Kawase anterior petrosectomy triangle' }} /></span>
         </ProjectedLabel>
       )}
     </>

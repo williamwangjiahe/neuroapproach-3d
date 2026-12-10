@@ -23,7 +23,7 @@ export default function App() {
     mode, showBilingual, performanceMode, selectedScenarioId, selectedApproachId, customLesion, selfTest,
     mirrorSide, mvdSubtype, focusedStructureId, annotateMode,
     setMode, setShowBilingual, setCameraPreset, setHoveredStructureId, setFocusedStructureId, setAnnotateMode,
-    selectScenario, selectApproach, setSelectedIncisionVariantId, setDepthStepIndex, setMirrorSide,
+    selectScenario, selectApproach, setSelectedIncisionVariantId, setDepthStepIndex, setMirrorSide, setMvdSubtype,
     resetPoseAdjust, compareApproachId, setCompareApproachId, setPerformanceMode,
   } = useAppStore()
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
@@ -42,12 +42,14 @@ export default function App() {
     const st = params.get('step')
     const side = params.get('side')
     const focus = params.get('focus')
+    const mvd = params.get('mvd')
     if (s) selectScenario(s)
     if (a) selectApproach(a)
     if (v) setSelectedIncisionVariantId(v)
     if (st && ['0', '1', '2', '3'].includes(st)) setDepthStepIndex(Number(st) as 0 | 1 | 2 | 3)
     if (side === 'left') setMirrorSide(true)
     if (focus) setFocusedStructureId(focus)
+    if (mvd === 'tn' || mvd === 'hfs') setMvdSubtype(mvd)
     // Run once on initial mount to restore shared URL hash state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])

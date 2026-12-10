@@ -87,10 +87,8 @@ const transverseSigmoidPolylines: Polyline[] = bilateralLines(
   [[16, 16, -23], [16, 7, -24], [16, -4, -25], [16, -15, -27]],
 )
 const sinusPolylines: Polyline[] = [sssPolyline, straightSinusPolyline, ...transverseSigmoidPolylines]
-const sinusAnchors: RasPoint3D[] = sinusPolylines.flat()
 const opticChiasm: RasPoint3D = [0, 10, -13]
 const brainstemPolyline: Polyline = [[0, -24, -13], [0, -30, -30], [0, -39, -51], [0, -42, -64], [0, -43, -92]]
-const brainstemAnchors: RasPoint3D[] = brainstemPolyline
 const structurePolylines: Partial<Record<string, Polyline[]>> = {
   brainstem: [brainstemPolyline],
   ventricles: [[[0, -11, 1], [0, -27, -14], [0, -42, -30]], ...bilateralLines([[8, 16, 14], [14, -15, 16], [22, -45, 13]], [[22, -45, 13], [28, -32, -8], [26, -21, -17]])],

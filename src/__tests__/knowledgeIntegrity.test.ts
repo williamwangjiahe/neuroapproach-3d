@@ -289,10 +289,18 @@ describe('clinical knowledge integrity', () => {
       expectBilingual(name)
       expectBilingual(description)
     })
-    LESION_SCENARIOS.forEach(({ region }) => expectBilingual(region))
-    SURGICAL_APPROACHES.forEach(({ shortName, positioning }) => {
+    LESION_SCENARIOS.forEach(({ region, recommendations }) => {
+      expectBilingual(region)
+      recommendations.forEach(({ targetOverrideLabel }) => {
+        if (targetOverrideLabel) expectBilingual(targetOverrideLabel)
+      })
+    })
+    SURGICAL_APPROACHES.forEach(({ shortName, positioning, reachEnvelope }) => {
       expectBilingual(shortName)
       expectBilingual(positioning.position)
+      for (const region of [...reachEnvelope.coreRegions, ...reachEnvelope.extendedRegions]) {
+        if (region.label) expectBilingual(region.label)
+      }
     })
   })
 
@@ -432,6 +440,8 @@ describe('clinical knowledge integrity', () => {
 
   it('validates Ribas sulcal keypoints, aneurysm dome axes, and bilingual rules without parentheses', () => {
     expect(RIBAS_SULCAL_KEYPOINTS).toHaveLength(7)
+    expect(RIBAS_SULCAL_KEYPOINTS.map(({ code }) => code)).toEqual(['ASyP', 'IFSp', 'SFSp', 'SRP', 'IRP', 'IPSp', 'PSqP'])
+    expect(RIBAS_SULCAL_KEYPOINTS.find(({ code }) => code === 'SRP')?.name.en).toBe('Superior Rolandic point')
     const cortexRight = structures.get('cortex_right')!.boundsRas
     for (const kp of RIBAS_SULCAL_KEYPOINTS) {
       expectBilingual(kp.name)

@@ -2,10 +2,10 @@
 import { Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { SURGICAL_APPROACHES } from '../data/approaches'
-import { getActiveEntryRas, getCorridorWaypointsRas, getReachRegionMatrix, getSurgicalGeometry, world } from '../components/viewport/surgicalGeometry'
+import { getActiveEntryRas, getCorridorLengthMm, getCorridorWaypointsRas, getReachRegionMatrix, getSurgicalGeometry, world } from '../components/viewport/surgicalGeometry'
 import { evaluateApproachCoverage } from '../engine/reachEvaluator'
 import type { RasPoint3D, ReachRegionPrimitive } from '../types/neuro'
-import { threeToRas } from '../utils/coordinates'
+import { distanceRasMm, threeToRas } from '../utils/coordinates'
 
 it('uses and reflects the extended hemispheric geometry and falls back to the standard incision', () => {
   const approach = SURGICAL_APPROACHES.find(({ id }) => id === 'trauma-hemispheric-flap')!
@@ -132,4 +132,12 @@ it('derives active entry from override flap centroid and routes SCIT above cereb
   const endonasal = SURGICAL_APPROACHES.find(({ id }) => id === 'endoscopic-endonasal')!
   const nostrilEntry = getActiveEntryRas(endonasal, null, false)
   expect(nostrilEntry[1]).toBeGreaterThan(120)
+  expect(getCorridorLengthMm(scit, scit.defaultEntryRas, [0, -32, 3], false))
+    .toBeGreaterThan(distanceRasMm(scit.defaultEntryRas, [0, -32, 3]))
+  expect(getCorridorLengthMm(endonasal, nostrilEntry, [0, 12, -15], false))
+    .toBeGreaterThan(distanceRasMm(nostrilEntry, [0, 12, -15]))
+
+  const pterional = SURGICAL_APPROACHES.find(({ id }) => id === 'pterional')!
+  expect(getCorridorLengthMm(pterional, pterional.defaultEntryRas, [1, 19, -3], false))
+    .toBeCloseTo(distanceRasMm(pterional.defaultEntryRas, [1, 19, -3]), 8)
 })

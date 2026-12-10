@@ -12,6 +12,7 @@ function buildShareHash(): string {
   if (s.depthStepIndex > 0) params.set('step', String(s.depthStepIndex))
   if (s.mirrorSide) params.set('side', 'left')
   if (s.focusedStructureId) params.set('focus', s.focusedStructureId)
+  if (s.selectedScenarioId === 'mvd-tn-hfs' && s.mvdSubtype === 'hfs') params.set('mvd', 'hfs')
   return '#' + params.toString()
 }
 

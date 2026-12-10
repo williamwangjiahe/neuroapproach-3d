@@ -4,11 +4,11 @@ import { Crosshair, MonitorOff, X } from 'lucide-react'
 import { useAppStore } from '../../store/useAppStore'
 import type { CameraPreset, CorridorStep, CustomLesion, RasPoint3D, SurgicalApproach } from '../../types/neuro'
 import { computeSurgeonCameraPose } from '../../utils/cameraCoordinates'
-import { distanceRasMm } from '../../utils/coordinates'
 import { reflectRas, structuresById } from '../labData'
 import { Term } from '../Term'
 import { useAtlasLoadState } from './atlasLoader'
 import { DepthScrubberBar } from './DepthScrubberBar'
+import { getCorridorLengthMm } from './surgicalGeometry'
 import { TriPlanarMiniView } from './TriPlanarMiniView'
 import { LabelRegistry, ViewportLabelLayer } from './ViewportLabels'
 import { AnnotationCanvas, ViewportTools } from './ViewportTools'
@@ -101,7 +101,7 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
   const hovered = hoveredStructureId ? structuresById.get(hoveredStructureId) : undefined
   const focused = focusedStructureId ? structuresById.get(focusedStructureId) : undefined
   const surgeon = !!entry && cameraPreset === 'surgeon-eye'
-  const depthMm = entry ? distanceRasMm(entry, lesion.centerRas) * depthRatio : 0
+  const depthMm = entry ? getCorridorLengthMm(approach, entry, lesion.centerRas, reflected) * depthRatio : 0
   const magnificationLabel = useMemo(() => {
     if (!entry || !surgeon) return '1.0×'
     return computeSurgeonCameraPose(entry, lesion.centerRas, reflectRas(approach.defaultCameraUpRas, reflected), depthRatio, lesion.radiusMm).magnificationLabel
