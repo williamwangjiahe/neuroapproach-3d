@@ -35,20 +35,32 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $false
           $title = 'NeuroApproach 3D — Windows 绿色单文件版'
           $notes = '下载 NeuroApproach3D.exe 后双击运行。程序内置三维图谱和网页资源，支持离线使用。'
-          try {
-            $ErrorActionPreference = 'Continue'
-            $release = gh release view latest 2>&1
-            $viewExitCode = $LASTEXITCODE
-          } finally {
-            $ErrorActionPreference = 'Stop'
+          $published = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            try {
+              try {
+                $ErrorActionPreference = 'Continue'
+                $release = gh release view latest 2>&1
+                $viewExitCode = $LASTEXITCODE
+              } finally {
+                $ErrorActionPreference = 'Stop'
+              }
+              if ($viewExitCode -eq 0) {
+                gh release upload latest release/NeuroApproach3D.exe --clobber
+                if ($LASTEXITCODE -ne 0) { throw 'Failed to upload the Windows EXE.' }
+                gh release edit latest --title $title --notes $notes
+              } elseif (($release | Out-String) -match 'release not found|HTTP 404') {
+                gh release create latest release/NeuroApproach3D.exe --title $title --notes $notes --latest
+              } else {
+                throw "Failed to check the latest release: $release"
+              }
+              if ($LASTEXITCODE -ne 0) { throw 'Failed to publish the Windows release.' }
+              $published = $true
+              break
+            } catch {
+              Write-Warning "Attempt $attempt failed: $_"
+              if ($attempt -lt 3) { Start-Sleep -Seconds 5 }
+              else { throw }
+            }
           }
-          if ($viewExitCode -eq 0) {
-            gh release upload latest release/NeuroApproach3D.exe --clobber
-            if ($LASTEXITCODE -ne 0) { throw 'Failed to upload the Windows EXE.' }
-            gh release edit latest --title $title --notes $notes
-          } elseif (($release | Out-String) -match 'release not found|HTTP 404') {
-            gh release create latest release/NeuroApproach3D.exe --title $title --notes $notes --latest
-          } else {
-            throw "Failed to check the latest release: $release"
-          }
-          if ($LASTEXITCODE -ne 0) { throw 'Failed to publish the Windows release.' }
+          if (-not $published) { throw 'Failed to publish the Windows release.' }
