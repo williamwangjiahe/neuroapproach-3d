@@ -202,7 +202,16 @@ it('supports side mirroring, structure isolation focus, MVD subtypes, and compar
   expect(useAppStore.getState().mvdSubtype).toBe('hfs')
   expect(screen.getByText(/AICA 压迫 VII 根 REZ/)).toBeDefined()
 
-  // Verify interaction modes (hide / multi-select) and HUD management trays
+  fireEvent.click(screen.getByRole('button', { name: /^侧脑室三角区病变与第三脑室胶样囊肿/ }))
+  fireEvent.click(screen.getByRole('button', { name: /前半球间入路/ }))
+  expect(screen.getByText(/室间孔胶样囊肿对照靶点/)).toBeDefined()
+})
+
+it('supports click-to-hide layer stripping and multi-select comparison trays', () => {
+  render(<App />)
+  const viewport = within(screen.getByRole('main', { name: '三维解剖视窗' }))
+  const finder = screen.getByRole('combobox', { name: '定位解剖结构' })
+
   const hideBtn = viewport.getByRole('button', { name: /^隐藏/ })
   const multiBtn = viewport.getByRole('button', { name: /^多选/ })
   fireEvent.click(hideBtn)
@@ -214,8 +223,38 @@ it('supports side mirroring, structure isolation focus, MVD subtypes, and compar
   fireEvent.click(screen.getByRole('button', { name: '加入对比' }))
   fireEvent.change(finder, { target: { value: 'brainstem' } })
   fireEvent.click(screen.getByRole('button', { name: '加入对比' }))
+  expect(viewport.getByRole('region', { name: '多选结构对比' })).toBeDefined()
+  fireEvent.click(viewport.getByRole('button', { name: '仅显已选' }))
+  expect(useAppStore.getState().isolationLevel).toBe(1)
+
+  fireEvent.click(viewport.getByRole('button', { name: '隐藏此解剖结构' }))
+  expect(viewport.getByRole('region', { name: '已隐藏结构管理' })).toBeDefined()
+  expect(useAppStore.getState().multiSelectedTargets).toHaveLength(1)
+  fireEvent.click(viewport.getByRole('button', { name: /全部恢复/ }))
+  expect(useAppStore.getState().hiddenTargets).toEqual([])
+  fireEvent.click(viewport.getByRole('button', { name: '清空' }))
+  expect(useAppStore.getState().multiSelectedTargets).toEqual([])
+})
+
+it('navigates continuous ICA C1-C7 segments, toggles depth cueing, and operates clipping plane controls', () => {
+  render(<App />)
+  const viewport = within(screen.getByRole('main', { name: '三维解剖视窗' }))
+  const finder = screen.getByRole('combobox', { name: '定位解剖结构' })
+
+  fireEvent.change(finder, { target: { value: 'arteries_willis_anterior::right-ica-c4-cavernous' } })
+  const icaSegGroup = viewport.getByRole('group', { name: '颈内动脉分段切换' })
+  expect(within(icaSegGroup).getAllByRole('button')).toHaveLength(7)
+  expect(within(icaSegGroup).getByRole('button', { name: 'C4' }).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(within(icaSegGroup).getByRole('button', { name: 'C6' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'arteries_willis_anterior',
+    partId: 'arteries_willis_anterior::right-ica-c6-ophthalmic',
+  })
+  fireEvent.click(viewport.getByRole('button', { name: '整条颈内动脉' }))
+  expect(useAppStore.getState().multiSelectedTargets).toHaveLength(7)
+
   const multiCard = viewport.getByRole('region', { name: '多选结构对比' })
-  expect(multiCard).toBeDefined()
   expect(within(multiCard).getByText('基准')).toBeDefined()
   expect(within(multiCard).getByLabelText('多选结构相对方位差')).toBeDefined()
 
@@ -243,21 +282,6 @@ it('supports side mirroring, structure isolation focus, MVD subtypes, and compar
   expect(useAppStore.getState().clipPlaneFlipped).toBe(true)
   fireEvent.click(within(clipCard).getByRole('button', { name: '关闭剖面切片' }))
   expect(useAppStore.getState().clipPlaneMode).toBe('off')
-
-  fireEvent.click(viewport.getByRole('button', { name: '仅显已选' }))
-  expect(useAppStore.getState().isolationLevel).toBe(1)
-
-  fireEvent.click(viewport.getByRole('button', { name: '隐藏此解剖结构' }))
-  expect(viewport.getByRole('region', { name: '已隐藏结构管理' })).toBeDefined()
-  expect(useAppStore.getState().multiSelectedTargets).toHaveLength(1)
-  fireEvent.click(viewport.getByRole('button', { name: /全部恢复/ }))
-  expect(useAppStore.getState().hiddenTargets).toEqual([])
-  fireEvent.click(viewport.getByRole('button', { name: '清空' }))
-  expect(useAppStore.getState().multiSelectedTargets).toEqual([])
-
-  fireEvent.click(screen.getByRole('button', { name: /^侧脑室三角区病变与第三脑室胶样囊肿/ }))
-  fireEvent.click(screen.getByRole('button', { name: /前半球间入路/ }))
-  expect(screen.getByText(/室间孔胶样囊肿对照靶点/)).toBeDefined()
 })
 
 it('starts with overlays hidden and keeps them off across variant changes, presets, and surgeon eye', () => {

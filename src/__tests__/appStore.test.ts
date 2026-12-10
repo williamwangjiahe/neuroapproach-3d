@@ -220,6 +220,11 @@ describe('application store', () => {
     store.clearMultiSelectTargets()
     expect(useAppStore.getState()).toMatchObject({ multiSelectedTargets: [], isolationLevel: 0 })
 
+    store.selectMultiTargets([icaC6Right, achaRight, icaC6Right])
+    expect(useAppStore.getState().multiSelectedTargets).toEqual([icaC6Right, achaRight])
+    expect(useAppStore.getState().isolationLevel).toBe(0.55)
+    store.clearMultiSelectTargets()
+
     store.hideTarget(icaC6Right)
     store.hideTarget(achaRight)
     store.unhideAllTargets()

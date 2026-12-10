@@ -445,6 +445,75 @@ def _check_new_neurovascular(geometry):
     if to_dist.min() < 0.30:
         raise ValueError(f"Left olfactory tract to ophthalmic artery clearance {to_dist.min():.3f} mm < 0.30 mm")
     print("PASS segmented ICA C1–C7, AChA, MCA M4, optic/PCoA & AICA/ICA clearance gates (36 nodes).")
+    _check_ica_continuity(geometry, ica_segments)
+
+
+def _cap_ring_indices(mesh, cap_vertex_index):
+    ring = set()
+    for face in mesh.faces:
+        if cap_vertex_index in face:
+            for vid in face:
+                if vid != cap_vertex_index:
+                    ring.add(int(vid))
+    return sorted(ring)
+
+
+def _plane_normal(points, center):
+    centered = points - center
+    _, _, vh = np.linalg.svd(centered, full_matrices=False)
+    return vh[-1]
+
+
+def _check_ica_continuity(geometry, ica_segments):
+    willis_parts = geometry["arteries_willis_anterior"][1]
+    for side in ("Left", "Right"):
+        seg_meshes = [willis_parts[f"{side} {seg}"] for seg in ica_segments]
+        for idx in range(len(seg_meshes) - 1):
+            a_name = f"{side} {ica_segments[idx]}"
+            b_name = f"{side} {ica_segments[idx + 1]}"
+            ma, mb = seg_meshes[idx], seg_meshes[idx + 1]
+            cap_idx_a = len(ma.vertices) - 1
+            cap_idx_b = len(mb.vertices) - 2
+            cap_a = ma.vertices[cap_idx_a]
+            cap_b = mb.vertices[cap_idx_b]
+            center_gap = float(np.linalg.norm(cap_a - cap_b))
+            if center_gap > 0.001:
+                raise ValueError(f"{a_name}->{b_name} center gap {center_gap:.4f} mm > 0.001 mm")
+
+            idx_ring_a = _cap_ring_indices(ma, cap_idx_a)
+            idx_ring_b = _cap_ring_indices(mb, cap_idx_b)
+            if len(idx_ring_a) < 12 or len(idx_ring_a) != len(idx_ring_b):
+                raise ValueError(f"{a_name}->{b_name} boundary ring counts mismatch ({len(idx_ring_a)} vs {len(idx_ring_b)})")
+
+            ring_a = ma.vertices[idx_ring_a]
+            ring_b = mb.vertices[idx_ring_b]
+            dists = np.linalg.norm(ring_a[:, None, :] - ring_b[None, :, :], axis=2)
+            perm = np.argmin(dists, axis=1)
+            if len(set(perm.tolist())) != len(idx_ring_a):
+                raise ValueError(f"{a_name}->{b_name} boundary ring vertices fail 1-to-1 bijection")
+            max_vert_gap = float(dists[np.arange(len(idx_ring_a)), perm].max())
+            if max_vert_gap > 0.002:
+                raise ValueError(f"{a_name}->{b_name} ring vertex mismatch {max_vert_gap:.4f} mm > 0.002 mm")
+
+            plane_a = _plane_normal(ring_a, cap_a)
+            plane_b = _plane_normal(ring_b, cap_b)
+            tangent_jump = float(np.rad2deg(np.arccos(np.clip(abs(np.dot(plane_a, plane_b)), 0.0, 1.0))))
+            if tangent_jump > 0.5:
+                raise ValueError(f"{a_name}->{b_name} tangent jump {tangent_jump:.2f} deg > 0.5 deg")
+
+            norm_a = ma.vertex_normals[idx_ring_a]
+            norm_b = mb.vertex_normals[[idx_ring_b[j] for j in perm]]
+            dot = np.clip(np.einsum("ij,ij->i", norm_a, norm_b), -1.0, 1.0)
+            norm_jump = float(np.rad2deg(np.arccos(dot)).max())
+            if norm_jump > 1.5:
+                raise ValueError(f"{a_name}->{b_name} outward normal crease {norm_jump:.2f} deg > 1.5 deg")
+
+        for i in range(len(seg_meshes)):
+            for j in range(i + 2, len(seg_meshes)):
+                if _meshes_intersect(seg_meshes[i], seg_meshes[j]):
+                    raise ValueError(f"Non-adjacent {side} {ica_segments[i]} intersects {ica_segments[j]}")
+
+    print("PASS bilateral ICA C1–C7 mesh, tangent, and normal continuity gates (12 junctions).")
 
 
 def validate(directory: Path) -> bool:

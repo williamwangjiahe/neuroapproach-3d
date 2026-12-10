@@ -75,7 +75,7 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
   const {
     mode, cameraPreset, depthStepIndex, depthRatio, hoveredTarget, setHoveredTarget,
     focusedTarget, setFocusedTarget, hiddenTargets, multiSelectedTargets,
-    hideTarget, unhideTarget, unhideAllTargets, toggleMultiSelectTarget, removeMultiSelectTarget, clearMultiSelectTargets,
+    hideTarget, unhideTarget, unhideAllTargets, toggleMultiSelectTarget, selectMultiTargets, removeMultiSelectTarget, clearMultiSelectTargets,
     setMultiSelectAnchor, showMultiSelectRulers, setShowMultiSelectRulers,
     clipPlaneMode, clipPlanePosition, clipPlaneFlipped, clipKeepNeurovascular,
     setClipPlaneMode, setClipPlanePosition, setClipPlaneFlipped, setClipKeepNeurovascular, resetClipPlane,
@@ -162,6 +162,16 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     () => (focusedTarget ? subpartsByParentId.get(focusedTarget.structureId) ?? [] : []),
     [focusedTarget],
   )
+  const icaChainParts = useMemo(() => {
+    if (focusedTarget?.kind !== 'part') return []
+    const match = /^arteries_willis_anterior::(left|right)-ica-c[1-7]-/.exec(focusedTarget.partId)
+    if (!match) return []
+    const side = match[1]
+    const allWillis = subpartsByParentId.get('arteries_willis_anterior') ?? []
+    return allWillis
+      .filter((part) => part.partId.startsWith(`arteries_willis_anterior::${side}-ica-c`))
+      .sort((a, b) => a.partId.localeCompare(b.partId))
+  }, [focusedTarget])
   const surgeon = !!entry && cameraPreset === 'surgeon-eye'
   const spatialComparisons = useMemo(() => {
     if (multiSelectedTargets.length < 2) return []
@@ -326,6 +336,35 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                 aria-label="结构孤立度" onChange={(event) => setIsolationLevel(event.target.valueAsNumber)} />
               <output>{Math.round(isolationLevel * 100)}%</output>
             </label>
+            {icaChainParts.length === 7 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>颈内动脉 C1–C7 连续分段</span>
+                  <button type="button" className="chip focus-parent-chip" title="高亮整条同侧颈内动脉"
+                    onClick={() => selectMultiTargets(icaChainParts.map((part) => ({
+                      kind: 'part' as const, structureId: part.parentId, partId: part.partId,
+                    })))}>整条颈内动脉</button>
+                </div>
+                <div className="ica-segment-chips" role="group" aria-label="颈内动脉分段切换">
+                  {icaChainParts.map((part, idx) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip ica-seg-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => {
+                          const next: SelectionTarget = { kind: 'part', structureId: part.parentId, partId: part.partId }
+                          setFocusedTarget(next)
+                          focusSelectionCamera(next)
+                        }}>
+                        C{idx + 1}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
             {siblingParts.length > 0 && (
               <div className="focus-branch-list" aria-label="同组细分分支">
                 <span>同组分支</span>

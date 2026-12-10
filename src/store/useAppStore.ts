@@ -103,6 +103,7 @@ interface AppState extends VerificationState {
   unhideTarget: (target: SelectionTarget) => void
   unhideAllTargets: () => void
   toggleMultiSelectTarget: (target: SelectionTarget) => void
+  selectMultiTargets: (targets: SelectionTarget[]) => void
   removeMultiSelectTarget: (target: SelectionTarget) => void
   clearMultiSelectTargets: () => void
   setMultiSelectAnchor: (target: SelectionTarget) => void
@@ -439,6 +440,19 @@ export const useAppStore = create<AppState>()(persist(
           isolationLevel: state.isolationLevel === 0 ? 0.55 : state.isolationLevel,
         }
       })
+    },
+    selectMultiTargets: (targets) => {
+      const unique: SelectionTarget[] = []
+      for (const target of targets) {
+        if (!isValidSelectionTarget(target)) continue
+        if (!unique.some((item) => sameSelectionTarget(item, target))) unique.push(target)
+      }
+      if (unique.length === 0) return
+      set((state) => ({
+        multiSelectedTargets: unique,
+        hiddenTargets: state.hiddenTargets.filter((hiddenItem) => !unique.some((picked) => targetCovers(hiddenItem, picked))),
+        isolationLevel: state.isolationLevel < 0.55 ? 0.55 : state.isolationLevel,
+      }))
     },
     removeMultiSelectTarget: (target) => {
       set((state) => {

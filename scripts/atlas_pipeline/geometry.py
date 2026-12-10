@@ -45,8 +45,17 @@ def load_ras_meshes(path):
     parts = {}
     for node in scene.graph.nodes_geometry:
         transform, geometry = scene.graph[node]
-        mesh = scene.geometry[geometry].copy()
-        mesh.apply_transform(to_ras @ transform)
+        orig = scene.geometry[geometry]
+        cached_normals = orig._cache.cache.get("vertex_normals")
+        stored_normals = np.array(cached_normals, dtype=float) if cached_normals is not None else None
+        mesh = orig.copy()
+        mat = to_ras @ transform
+        mesh.apply_transform(mat)
+        if stored_normals is not None and len(stored_normals) == len(mesh.vertices):
+            inv_mat3 = np.linalg.inv(mat[:3, :3])
+            transformed = stored_normals @ inv_mat3
+            transformed /= np.maximum(np.linalg.norm(transformed, axis=1, keepdims=True), 1e-12)
+            mesh.vertex_normals = transformed
         parts[node] = mesh
     return parts
 
@@ -115,6 +124,118 @@ def tube(points, radii, *, sides=12, aspect=1.0, closed=False):
                            np.column_stack((np.full(sides, last), rings[-1], following[-1]))))
         vertices = np.vstack((vertices, centers[0], centers[-1]))
     return _mesh(vertices, faces)
+
+
+def segmented_tube(segment_defs, *, sides=16, aspect=1.0):
+    """Sweep one C2-continuous master spline and split into vertex-matched closed segments.
+
+    Each entry in `segment_defs` is `(name, radii, points)`, where adjacent segments share
+    their exact junction point and boundary radius. Every exported segment shares identical
+    junction ring vertices and smooth outward boundary normals across the seam.
+    """
+    all_points = []
+    all_radii = []
+    junc_ctrl = [0]
+    for name, radii, points in segment_defs:
+        pts_arr = np.asarray(points, dtype=float)
+        rad_arr = np.broadcast_to(np.asarray(radii, dtype=float), (len(pts_arr),)).astype(float)
+        if not all_points:
+            all_points.extend(pts_arr.tolist())
+            all_radii.extend(rad_arr.tolist())
+        else:
+            if not np.allclose(all_points[-1], pts_arr[0], atol=1e-6):
+                raise ValueError(f"{name}: start point {pts_arr[0]} does not match previous end {all_points[-1]}")
+            all_points.extend(pts_arr[1:].tolist())
+            all_radii.extend(rad_arr[1:].tolist())
+        junc_ctrl.append(len(all_points) - 1)
+
+    all_points = np.asarray(all_points, dtype=float)
+    all_radii = np.asarray(all_radii, dtype=float)
+    distance = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(all_points, axis=0), axis=1))]
+    path = CubicSpline(distance, all_points, bc_type="natural")
+    radius_spline = PchipInterpolator(distance, all_radii)
+
+    samples = []
+    ring_bounds = [0]
+    for seg_i in range(len(segment_defs)):
+        s0, s1 = distance[junc_ctrl[seg_i]], distance[junc_ctrl[seg_i + 1]]
+        n = max(6, int(np.ceil((s1 - s0) / 1.1)))
+        seg_s = np.linspace(s0, s1, n + 1)
+        samples.extend(seg_s.tolist() if seg_i == 0 else seg_s[1:].tolist())
+        ring_bounds.append(len(samples) - 1)
+
+    samples = np.asarray(samples, dtype=float)
+    centers = path(samples)
+    d1 = path(samples, 1)
+    d2 = path(samples, 2)
+    speed = np.linalg.norm(d1, axis=1)
+    tangents = d1 / speed[:, None]
+    kappa = np.linalg.norm(np.cross(d1, d2), axis=1) / np.maximum(speed ** 3, 1e-9)
+    radii = radius_spline(samples)
+    if np.any(kappa * radii >= 0.99):
+        worst = int(np.argmax(kappa * radii))
+        raise ValueError(f"segmented_tube self-fold risk at s={samples[worst]:.2f}mm (R={1/kappa[worst]:.2f} < r={radii[worst]:.2f})")
+
+    normal = np.eye(3)[np.argmin(np.abs(tangents[0]))]
+    normals = []
+    for tangent in tangents:
+        normal = normal - np.dot(normal, tangent) * tangent
+        normal /= np.linalg.norm(normal)
+        normals.append(normal)
+    normals = np.asarray(normals)
+    binormals = np.cross(tangents, normals)
+
+    angles = np.arange(sides) * (2 * np.pi / sides)
+    unit_offsets = normals[:, None] * np.cos(angles)[None, :, None]
+    unit_offsets += aspect * binormals[:, None] * np.sin(angles)[None, :, None]
+    ring_verts = centers[:, None] + radii[:, None, None] * unit_offsets
+
+    # Compute smooth outward normals along the unified open sleeve so end-cap seams never crease.
+    n_all = len(samples)
+    all_rings = np.arange(n_all * sides).reshape(n_all, sides)
+    all_follow = np.roll(all_rings, -1, axis=1)
+    sleeve_faces = _quads(
+        all_rings[:-1].ravel(),
+        all_rings[1:].ravel(),
+        all_follow[1:].ravel(),
+        all_follow[:-1].ravel(),
+    )
+    sleeve = _mesh(ring_verts.reshape(-1, 3), sleeve_faces)
+    sleeve_normals = np.asarray(sleeve.vertex_normals, dtype=float)
+    if np.sum(sleeve_normals * unit_offsets.reshape(-1, 3)) < 0:
+        sleeve_normals = -sleeve_normals
+    sleeve_normals = sleeve_normals.reshape(n_all, sides, 3)
+
+    meshes = {}
+    for seg_i, (name, _, _) in enumerate(segment_defs):
+        r0, r1 = ring_bounds[seg_i], ring_bounds[seg_i + 1]
+        seg_count = r1 - r0 + 1
+        sub_ring_verts = ring_verts[r0:r1 + 1].reshape(-1, 3)
+        rings = np.arange(seg_count * sides).reshape(seg_count, sides)
+        following = np.roll(rings, -1, axis=1)
+        faces = _quads(
+            rings[:-1].ravel(),
+            following[:-1].ravel(),
+            following[1:].ravel(),
+            rings[1:].ravel(),
+        )
+        first, last = len(sub_ring_verts), len(sub_ring_verts) + 1
+        faces = np.vstack((
+            faces,
+            np.column_stack((np.full(sides, first), following[0], rings[0])),
+            np.column_stack((np.full(sides, last), rings[-1], following[-1])),
+        ))
+        vertices = np.vstack((sub_ring_verts, centers[r0], centers[r1]))
+        seg_mesh = _mesh(vertices, faces)
+        trimesh.repair.fix_normals(seg_mesh, multibody=True)
+        seg_normals = np.vstack((
+            sleeve_normals[r0:r1 + 1].reshape(-1, 3),
+            -tangents[r0],
+            tangents[r1],
+        ))
+        seg_mesh.metadata["smooth_vertex_normals"] = seg_normals
+        meshes[name] = seg_mesh
+    return meshes
 
 
 def loft_sheet(surface, thickness, axis):

@@ -69,7 +69,11 @@ def _export(path, key, meshes, source, license_name):
     ras = {}
     for name, mesh in meshes.items():
         try:
-            ras[name] = mesh if key in BODY_PARTS_FACES else _prepared(mesh, budget)
+            smooth_normals = mesh.metadata.get("smooth_vertex_normals")
+            prepared = mesh if key in BODY_PARTS_FACES else _prepared(mesh, budget)
+            if smooth_normals is not None and len(smooth_normals) == len(prepared.vertices):
+                prepared.metadata["smooth_vertex_normals"] = smooth_normals
+            ras[name] = prepared
         except ValueError as error:
             raise ValueError(f"{key}/{name}: {error}") from error
     all_ras = trimesh.util.concatenate(list(ras.values()))
@@ -86,11 +90,17 @@ def _export(path, key, meshes, source, license_name):
         "defaultColor": color,
         "defaultOpacity": opacity,
     }
+    rot_norm = np.asarray(RAS_TO_THREE, dtype=float)[:3, :3] * 100.0
     for name, mesh in ras.items():
+        smooth_normals = mesh.metadata.pop("smooth_vertex_normals", None)
         mesh.apply_transform(RAS_TO_THREE)
         trimesh.repair.fix_normals(mesh, multibody=True)
         if not mesh.is_volume:
             raise ValueError(f"{key}/{name}: exported mesh failed outward-normal check")
+        if smooth_normals is not None and len(smooth_normals) == len(mesh.vertices):
+            transformed = smooth_normals @ rot_norm.T
+            transformed /= np.maximum(np.linalg.norm(transformed, axis=1, keepdims=True), 1e-12)
+            mesh.vertex_normals = transformed
         if ao:
             bake_vertex_ao(mesh, *ao)
         else:

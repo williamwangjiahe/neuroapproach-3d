@@ -4,7 +4,7 @@ Coordinates are representative landmarks for a typical branching pattern.
 They are authored paths, without individual vascular or nerve segmentation.
 """
 
-from geometry import tube
+from geometry import segmented_tube, tube
 
 
 def route(radii, *points, aspect=1):
@@ -24,9 +24,20 @@ def bilateral(routes):
     return {**path_meshes(routes, "left"), **path_meshes(routes, "right")}
 
 
+def bilateral_segmented(segment_defs, *, sides=16):
+    out = {}
+    for side, sign in (("Left", -1), ("Right", 1)):
+        mirrored = [
+            (f"{side} {name}", radii, [(sign * x, y, z) for x, y, z in points])
+            for name, radii, points in segment_defs
+        ]
+        out.update(segmented_tube(mirrored, sides=sides))
+    return out
+
+
 ICA_TIP = (13.0, 6.0, -9.0)
-PCOM_ORIGIN = (14.0, 1.5, -15.5)
-ACHA_ORIGIN = (13.7, 3.2, -13.0)
+PCOM_ORIGIN = (13.6, 5.1, -15.4)
+ACHA_ORIGIN = (13.4, 5.4, -12.6)
 PCA_JUNCTION = (12.0, -14.0, -13.5)
 BASILAR_TIP = (0.0, -14.5, -15.5)
 ACOM = (1.5, 19.0, -3.0)
@@ -45,48 +56,58 @@ SAGITTAL_PATH = (
     (0, -88, 52), (0, -105, 36), (0, -118, 19), (0, -123, 2), (0, -123, -19), TORCULA,
 )
 
-# Bilateral Bouthillier ICA C1–C7 segmentation + Anterior choroidal artery (AChA).
+# Bilateral Bouthillier ICA C1–C7 continuous master-spline segmentation + Willis branches.
+ICA_SEGMENTS = [
+    (
+        "ICA C1 cervical",
+        (2.40, 2.35, 2.32, 2.30),
+        ((26.0, -7.5, -112.0), (26.0, -8.0, -96.0), (25.5, -10.5, -83.0), (25.5, -12.8, -73.5)),
+    ),
+    (
+        "ICA C2 petrous",
+        (2.30, 2.20, 2.10, 2.05),
+        ((25.5, -12.8, -73.5), (25.0, -14.0, -56.0), (22.5, -10.5, -42.5), (18.0, -6.5, -38.0)),
+    ),
+    (
+        "ICA C3 lacerum",
+        (2.05, 2.00, 1.95),
+        ((18.0, -6.5, -38.0), (16.0, -4.5, -33.5), (15.5, -2.5, -29.5)),
+    ),
+    (
+        "ICA C4 cavernous",
+        (1.95, 1.90, 1.85, 1.80),
+        ((15.5, -2.5, -29.5), (15.2, 4.0, -27.5), (14.2, 9.5, -25.9), (13.6, 10.9, -24.0)),
+    ),
+    (
+        "ICA C5 clinoid",
+        (1.80, 1.75, 1.70),
+        ((13.6, 10.9, -24.0), (13.4, 10.8, -21.8), (13.4, 9.5, -20.3)),
+    ),
+    (
+        "ICA C6 ophthalmic",
+        (1.70, 1.66, 1.63, 1.60),
+        ((13.4, 9.5, -20.3), (13.5, 7.9, -19.4), (13.6, 6.3, -17.6), PCOM_ORIGIN),
+    ),
+    (
+        "ICA C7 communicating",
+        (1.60, 1.58, 1.56, 1.55),
+        (PCOM_ORIGIN, ACHA_ORIGIN, (13.2, 5.7, -10.8), ICA_TIP),
+    ),
+]
+
 WILLIS = {
-    "ICA C1 cervical": route(
-        (2.4, 2.35, 2.32, 2.3),
-        (26.0, -7.5, -112.0), (26.0, -8.0, -96.0), (25.5, -10.5, -83.0), (25.5, -12.8, -73.5),
-    ),
-    "ICA C2 petrous": route(
-        (2.3, 2.2, 2.1, 2.05),
-        (25.5, -12.8, -73.5), (25.0, -14.0, -56.0), (22.5, -10.5, -42.5), (18.0, -6.5, -38.0),
-    ),
-    "ICA C3 lacerum": route(
-        (2.05, 2.0, 1.95),
-        (18.0, -6.5, -38.0), (16.0, -4.5, -33.5), (15.5, -2.5, -29.5),
-    ),
-    "ICA C4 cavernous": route(
-        (1.95, 1.9, 1.85, 1.8),
-        (15.5, -2.5, -29.5), (15.5, 3.0, -26.5), (14.0, 9.2, -24.5), (13.2, 10.5, -22.5),
-    ),
-    "ICA C5 clinoid": route(
-        (1.8, 1.75, 1.7),
-        (13.2, 10.5, -22.5), (13.0, 9.9, -21.4), (13.1, 9.1, -20.1),
-    ),
-    "ICA C6 ophthalmic": route(
-        (1.7, 1.68, 1.65, 1.6),
-        (13.1, 9.1, -20.1), (13.4, 6.2, -18.0), (13.8, 4.0, -16.8), PCOM_ORIGIN,
-    ),
-    "ICA C7 communicating": route(
-        (1.6, 1.59, 1.57, 1.55),
-        PCOM_ORIGIN, ACHA_ORIGIN, (13.5, 4.4, -11.6), ICA_TIP,
-    ),
     "ACA A1": route((1.25, 1.15, 1.0), ICA_TIP, (8, 11, -7), ACOM),
     "ACA A2": route((1.0, .95, .85, .8), ACOM, (3, 28, 3), (4, 34, 11), (4, 35, 20)),
     "ACA A3 pericallosal": route((.8, .75, .6, .5, .32),
                                 (4, 35, 20), (4, 28, 29), (5, 14, 35), (5, -8, 34), (5, -27, 31)),
-    "PComA": route((.85, .75, .7), PCOM_ORIGIN, (13.2, -6.5, -15.0), PCA_JUNCTION),
+    "PComA": route((.85, .75, .7), (13.55, 5.25, -14.7), (13.2, -5.5, -15.0), PCA_JUNCTION),
     "Anterior choroidal artery": route(
         (.48, .44, .38, .31, .25),
         ACHA_ORIGIN, (15.0, -2.5, -14.2), (17.8, -9.5, -14.5), (20.5, -16.5, -14.0), (23.0, -22.5, -13.0),
     ),
     "Proximal intracranial ophthalmic artery": route(
         (.75, .75, .73, .70, .68, .65, .65),
-        (13.8, 4.8, -17.3), (11.5, 6.6, -17.9), (10.5, 9.2, -18.7), (11.8, 12.0, -20.6),
+        (13.55, 6.7, -18.0), (11.0, 7.2, -18.3), (9.9, 9.3, -18.9), (11.3, 12.0, -20.7),
         (12.6, 13.6, -19.8), (13.1, 15.0, -18.9), (13.3, 15.55, -18.45),
     ),
 }
@@ -329,6 +350,7 @@ LOWER = {
 def neurovascular():
     return {
         "arteries_willis_anterior": {
+            **bilateral_segmented(ICA_SEGMENTS, sides=16),
             **bilateral(WILLIS),
             "AComA": tube([(-ACOM[0], *ACOM[1:]), ACOM], .85),
         },
