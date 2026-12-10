@@ -329,7 +329,7 @@ export function LesionMesh({ lesion, reflected = false }: { lesion: CustomLesion
             ([x, y, z, scale], index) => (
               <mesh position={[x, y, z]} scale={scale} renderOrder={order} key={index}>
                 <sphereGeometry args={[1, 30, 24]} />
-                <meshStandardMaterial color="#B49AC7" roughness={0.45} opacity={0.9} transparent depthWrite={false} />
+                <meshStandardMaterial color="#B49AC7" roughness={0.45} />
               </mesh>
             ),
           )}
@@ -342,7 +342,7 @@ export function LesionMesh({ lesion, reflected = false }: { lesion: CustomLesion
         <>
           <mesh position={[0, 0, 0.17]} scale={[0.91, 0.84, 0.83]} renderOrder={order}>
             <sphereGeometry args={[1, 32, 24]} />
-            <meshStandardMaterial color="#C8302E" roughness={0.28} opacity={0.85} transparent depthWrite={false} />
+            <meshStandardMaterial color="#C8302E" roughness={0.28} />
           </mesh>
           <mesh position={[0, 0, -0.58]} renderOrder={order}>
             <torusGeometry args={[0.37, 0.033, 10, 40]} />

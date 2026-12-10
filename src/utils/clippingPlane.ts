@@ -12,14 +12,24 @@ export interface ClipPlaneSpec {
 }
 
 const NEUROVASCULAR_LAYERS = new Set<AnatomyLayerId>(['arteries', 'veins', 'cranial_nerves'])
-const DUAL_PASS_SHELL_LAYERS = new Set<AnatomyLayerId>(['skin', 'skull', 'dura', 'cortex', 'posterior_fossa'])
+const DUAL_PASS_SHELL_LAYERS = new Set<AnatomyLayerId>([
+  'skin',
+  'skull',
+  'cervical_spine',
+  'dura',
+  'cortex',
+  'posterior_fossa',
+  'deep',
+])
 
 const BACK_PASS_FACTORS: Partial<Record<AnatomyLayerId, number>> = {
-  skin: 0.40,
-  skull: 0.52,
-  dura: 0.58,
-  cortex: 0.62,
-  posterior_fossa: 0.62,
+  skin: 0.22,
+  skull: 0.28,
+  cervical_spine: 0.34,
+  dura: 0.34,
+  cortex: 0.36,
+  posterior_fossa: 0.42,
+  deep: 0.45,
 }
 
 export function isNeurovascularLayer(layer: AnatomyLayerId): boolean {
@@ -32,6 +42,31 @@ export function isDualPassShellLayer(layer: AnatomyLayerId): boolean {
 
 export function getBackPassOpacityFactor(layer: AnatomyLayerId): number {
   return BACK_PASS_FACTORS[layer] ?? 0.55
+}
+
+/**
+ * Computes concentric back-to-front painter's orders for nested transparent shells:
+ * back faces render outermost-to-innermost (rank 8..0 -> order 2..10),
+ * front faces render innermost-to-outermost (rank 0..8 -> order 10..18).
+ */
+export function getTransparentRenderOrders(
+  structureId: string,
+  layer: AnatomyLayerId,
+): { backOrder: number; frontOrder: number } {
+  let rank = 0
+  if (layer === 'skin') rank = 8
+  else if (structureId === 'skull_vault') rank = 7
+  else if (structureId === 'skull_base' || layer === 'cervical_spine') rank = 6
+  else if (layer === 'dura') rank = 5
+  else if (layer === 'cortex') rank = 4
+  else if (layer === 'posterior_fossa') rank = 3
+  else if (structureId === 'ventricles') rank = 2
+  else if (layer === 'deep') rank = 1
+
+  return {
+    backOrder: 10 - rank,
+    frontOrder: 10 + rank,
+  }
 }
 
 function formatSignedMm(value: number): string {

@@ -407,7 +407,9 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
   const {
     cameraPreset, depthRatio, showLandmarks, showSulcalKeypoints, showIncision, craniotomyOpen, showGuideLines,
     positioningMode, poseAdjust, showCorridor, showReachEnvelope, layerVisibility, layerOpacity, performanceMode,
+    focusedTarget, multiSelectedTargets, isolationLevel,
   } = useAppStore()
+  const soloHidingClutter = isolationLevel >= 0.99 && (focusedTarget !== null || multiSelectedTargets.length > 0)
   const skinDrawn = layerVisibility.skin && layerOpacity.skin > 0.015
   const skullDrawn = layerVisibility.skull && layerOpacity.skull > 0.015
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
@@ -467,7 +469,7 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
           sharedClipPlane={sharedClipPlane}
           opening={entry && craniotomyOpen && skullDrawn ? geometry.opening : null}
           drillingOpening={entry && craniotomyOpen && skullDrawn ? geometry.drillingOpening : null} />
-        <LesionMesh lesion={lesion} reflected={reflected} />
+        {!soloHidingClutter && <LesionMesh lesion={lesion} reflected={reflected} />}
         <MultiSelectSpatialOverlay specimenGroupRef={specimenGroupRef} cameraDepthBridge={cameraDepthBridge} />
         <ClippingPlaneGuide
           specimenGroupRef={specimenGroupRef}
@@ -475,7 +477,7 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
           entryRas={entry ?? reflectRas(approach.defaultEntryRas, reflected)}
           targetRas={lesion.centerRas}
         />
-        {entry && (showReachEnvelope || compareApproach) && <ReachEnvelopeOverlay {...{ approach, compareApproach, reflected }} />}
+        {!soloHidingClutter && entry && (showReachEnvelope || compareApproach) && <ReachEnvelopeOverlay {...{ approach, compareApproach, reflected }} />}
         {entry && (
           <SurgicalOverlay {...{ approach, geometry, lesion, entry, reflected, depthRatio, showCorridor }}
             showIncision={showIncision && (skinDrawn || skullDrawn)}

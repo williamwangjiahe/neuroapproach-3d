@@ -485,14 +485,23 @@ describe('clinical knowledge integrity', () => {
     expect(bicoronal.variantDuralOpening).toContain('双侧')
   })
 
-  it('covers all 142 neurovascular, cortical lobe, and brainstem subparts without parentheses', () => {
-    expect(NEUROVASCULAR_SUBPARTS).toHaveLength(142)
-    expect(subpartsById.size).toBe(142)
+  it('covers all 173 neurovascular, cortical lobe, brainstem, and deep anatomy subparts without parentheses', () => {
+    expect(NEUROVASCULAR_SUBPARTS).toHaveLength(173)
+    expect(subpartsById.size).toBe(173)
     const subdividedParents = new Set([
       ...ANATOMY_CATALOG.filter(({ layer }) => ['arteries', 'veins', 'cranial_nerves'].includes(layer)).map(({ id }) => id),
       'cortex_left',
       'cortex_right',
       'brainstem',
+      'ventricles',
+      'basal_ganglia_left',
+      'basal_ganglia_right',
+      'hippocampus_left',
+      'hippocampus_right',
+      'corpus_callosum',
+      'pituitary_sella',
+      'cerebellum',
+      'dura_falx_tentorium',
     ])
     expect(subpartsByParentId.size).toBe(subdividedParents.size)
     const rawKeys = new Set<string>()
@@ -531,6 +540,25 @@ describe('clinical knowledge integrity', () => {
       'brainstem::midbrain',
       'brainstem::pons',
       'brainstem::medulla',
+      'basal_ganglia_right::caudate',
+      'basal_ganglia_right::putamen',
+      'basal_ganglia_right::pallidum',
+      'basal_ganglia_left::caudate',
+      'hippocampus_right::hippocampus',
+      'hippocampus_right::amygdala',
+      'ventricles::right-lateral-ventricle',
+      'ventricles::right-temporal-horn',
+      'ventricles::third-ventricle',
+      'ventricles::cerebral-aqueduct',
+      'ventricles::fourth-ventricle',
+      'corpus_callosum::corpus-callosum-rostrum-genu-body-and-splenium',
+      'corpus_callosum::right-fornix',
+      'pituitary_sella::pituitary-gland',
+      'pituitary_sella::infundibulum',
+      'cerebellum::right-cerebellum',
+      'cerebellum::vermis-cerebellum',
+      'dura_falx_tentorium::falx-cerebri',
+      'dura_falx_tentorium::tentorium-cerebelli',
     ]) {
       expect(subpartsById.has(expectedPartId), expectedPartId).toBe(true)
     }

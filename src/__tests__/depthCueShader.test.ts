@@ -24,15 +24,18 @@ describe('depthCueShader', () => {
     expect(fallback.far).toBeGreaterThan(fallback.near)
   })
 
-  it('assigns stronger rim and depth fade to vessels and cranial nerves than outer skin', () => {
+  it('assigns stronger rim and depth fade to vessels and cranial nerves than outer skin, and progressive X-ray transparency', () => {
     const arteries = getLayerDepthCueProfile('arteries')
     const nerves = getLayerDepthCueProfile('cranial_nerves')
+    const cortex = getLayerDepthCueProfile('cortex')
     const skin = getLayerDepthCueProfile('skin')
     expect(arteries.rimStrength).toBeGreaterThan(skin.rimStrength)
     expect(nerves.depthFade).toBeGreaterThan(skin.depthFade)
+    expect(skin.xrayCenterScale).toBeLessThan(cortex.xrayCenterScale)
+    expect(cortex.xrayCenterScale).toBeLessThan(arteries.xrayCenterScale)
   })
 
-  it('injects GLSL depth cue uniforms and varyings without colliding with bone cutaway', () => {
+  it('injects GLSL depth cue and X-ray uniforms and varyings without colliding with bone cutaway', () => {
     const shared = createSharedDepthCueUniforms()
     const mat = new THREE.MeshStandardMaterial()
     let cutawayCalled = false
@@ -70,6 +73,10 @@ describe('depthCueShader', () => {
     expect(mockShader.vertexShader).toContain('vDepthCueNormal')
     expect(mockShader.vertexShader).toContain('vDepthCueViewDir')
     expect(mockShader.fragmentShader).toContain('uniform float uDepthEnabled;')
+    expect(mockShader.fragmentShader).toContain('uniform float uXrayCenterScale;')
+    expect(mockShader.fragmentShader).toContain('uniform float uIsBackPass;')
+    expect(mockShader.fragmentShader).toContain('dcGrazing')
+    expect(mockShader.fragmentShader).toContain('dcSolidBlend')
     expect(mockShader.fragmentShader).toContain('dcRim')
 
     const plainShader = {
@@ -77,7 +84,8 @@ describe('depthCueShader', () => {
       vertexShader: '#include <defaultnormal_vertex>\n#include <project_vertex>',
       fragmentShader: '#include <tonemapping_fragment>',
     } as unknown as THREE.WebGLProgramParametersWithUniforms
-    applyDepthCueToShader(plainShader, shared, getLayerDepthCueProfile('arteries'))
+    applyDepthCueToShader(plainShader, shared, getLayerDepthCueProfile('arteries'), true)
     expect(plainShader.uniforms.uRimStrength.value).toBeCloseTo(0.42, 4)
+    expect(plainShader.uniforms.uIsBackPass.value).toBe(1)
   })
 })

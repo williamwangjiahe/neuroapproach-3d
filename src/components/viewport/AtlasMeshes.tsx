@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { ANATOMY_CATALOG, ANATOMY_LAYERS } from '../../data/anatomyCatalog'
-import { subpartsByParentId } from '../../data/neurovascularSubparts'
+import { subpartsById, subpartsByParentId } from '../../data/neurovascularSubparts'
 import {
   isTargetHidden, isTargetMultiSelected, sameSelectionTarget, useAppStore,
 } from '../../store/useAppStore'
@@ -14,7 +14,12 @@ import { attachAtlasMaterialShader, computeDepthCueRange, createSharedDepthCueUn
 import type { SharedDepthCueUniforms } from './depthCueShader'
 import { applyMvdDeformationToGeometry, getMvdPartIds } from './mvdDeformation'
 import type { MvdSide, MvdSubtype } from './mvdDeformation'
-import { getBackPassOpacityFactor, isDualPassShellLayer, isNeurovascularLayer } from '../../utils/clippingPlane'
+import {
+  getBackPassOpacityFactor,
+  getTransparentRenderOrders,
+  isDualPassShellLayer,
+  isNeurovascularLayer,
+} from '../../utils/clippingPlane'
 
 const layerDefaults = new Map(ANATOMY_LAYERS.map(({ id, defaultOpacity }) => [id, defaultOpacity]))
 const focusColor = new THREE.Color('#F5F1E8')
@@ -24,29 +29,28 @@ const hoverColor = new THREE.Color('#C9A46A')
 
 type AtlasMaterial = THREE.MeshStandardMaterial | THREE.MeshLambertMaterial
 
-function style({ id, layer }: AnatomyStructureMeta): { params: THREE.MeshStandardMaterialParameters; order: number } {
+function style({ id, layer }: AnatomyStructureMeta): { params: THREE.MeshStandardMaterialParameters } {
   const params = { roughness: 0.58, metalness: 0 }
   if (id === 'skin_head_neck') return {
-    params: { ...params, color: '#D5B5A0', roughness: 0.68, side: THREE.FrontSide, depthWrite: false },
-    order: 6,
+    params: { ...params, color: '#D5B5A0', roughness: 0.68, side: THREE.FrontSide },
   }
   if (id === 'cervical_spine') return {
-    params: { ...params, roughness: 0.80, side: THREE.FrontSide }, order: 4,
+    params: { ...params, roughness: 0.80, side: THREE.FrontSide },
   }
   if (id === 'skull_vault') return {
-    params: { ...params, roughness: 0.80, side: THREE.FrontSide }, order: 5,
+    params: { ...params, roughness: 0.80, side: THREE.FrontSide },
   }
   if (id === 'skull_base') return {
-    params: { ...params, roughness: 0.84, side: THREE.FrontSide }, order: 4,
+    params: { ...params, roughness: 0.84, side: THREE.FrontSide },
   }
-  if (layer === 'dura') return { params: { ...params, roughness: 0.80, side: THREE.FrontSide }, order: 3 }
-  if (layer === 'cortex') return { params: { ...params, roughness: 0.52, side: THREE.FrontSide }, order: 2 }
-  if (layer === 'posterior_fossa') return { params: { ...params, side: THREE.FrontSide }, order: 1 }
-  if (id === 'ventricles') return { params: { roughness: 0.18, metalness: 0.08 }, order: 0 }
-  if (layer === 'arteries') return { params: { roughness: 0.30, metalness: 0.06 }, order: 0 }
-  if (layer === 'veins') return { params: { roughness: 0.35, metalness: 0.05 }, order: 0 }
-  if (layer === 'cranial_nerves') return { params: { ...params, roughness: 0.48 }, order: 0 }
-  return { params, order: 0 }
+  if (layer === 'dura') return { params: { ...params, roughness: 0.80, side: THREE.FrontSide } }
+  if (layer === 'cortex') return { params: { ...params, roughness: 0.52, side: THREE.FrontSide } }
+  if (layer === 'posterior_fossa') return { params: { ...params, side: THREE.FrontSide } }
+  if (id === 'ventricles') return { params: { roughness: 0.18, metalness: 0.08 } }
+  if (layer === 'arteries') return { params: { roughness: 0.30, metalness: 0.06 } }
+  if (layer === 'veins') return { params: { roughness: 0.35, metalness: 0.05 } }
+  if (layer === 'cranial_nerves') return { params: { ...params, roughness: 0.48 } }
+  return { params }
 }
 
 const vertexLimit = 48
@@ -211,10 +215,15 @@ function MvdDeformationDriver({
   return null
 }
 
+const SPECIMEN_CENTER_VIEW = new THREE.Vector3(0, -0.10, -0.12)
+
 function DepthCueUniformSync({ uniforms, enabled }: { uniforms: SharedDepthCueUniforms; enabled: boolean }) {
+  const viewSpaceCenter = useMemo(() => new THREE.Vector3(), [])
   useFrame(({ camera }) => {
     uniforms.uDepthEnabled.value = enabled ? 1 : 0
-    const { near, far } = computeDepthCueRange(camera.position.length())
+    viewSpaceCenter.copy(SPECIMEN_CENTER_VIEW).applyMatrix4(camera.matrixWorldInverse)
+    const viewDist = Math.max(0.25, -viewSpaceCenter.z)
+    const { near, far } = computeDepthCueRange(viewDist)
     uniforms.uDepthNear.value = near
     uniforms.uDepthFar.value = far
   })
@@ -255,8 +264,9 @@ function AtlasStructure({
   const setFocusedTarget = useAppStore((state) => state.setFocusedTarget)
   const hideTarget = useAppStore((state) => state.hideTarget)
   const toggleMultiSelectTarget = useAppStore((state) => state.toggleMultiSelectTarget)
-  const { params, order } = useMemo(() => style(meta), [meta])
+  const { params } = useMemo(() => style(meta), [meta])
   const hasSubparts = subpartsByParentId.has(id)
+  const transparentOrders = useMemo(() => getTransparentRenderOrders(id, layer), [id, layer])
   const mvdHost = id === 'arteries_posterior' || id === 'cn5_trigeminal' || id === 'cn7_8_cpa'
   const mvdParts = useMemo(
     () => (activeMvd && mvdHost ? getMvdPartIds(activeMvd.subtype, activeMvd.side) : null),
@@ -269,13 +279,15 @@ function AtlasStructure({
     model.traverse((node) => {
       if (node instanceof THREE.Mesh) {
         if (!performanceMode) {
-          applyOrganicSulcalShading(node.geometry, id, meta.defaultColor)
+          const partId = hasSubparts ? (node.userData.partId as string | undefined) : undefined
+          const subpartColor = partId ? subpartsById.get(partId)?.color : undefined
+          applyOrganicSulcalShading(node.geometry, id, subpartColor ?? meta.defaultColor)
         }
         meshes.push(node)
       }
     })
     return meshes
-  }, [model, id, meta.defaultColor, performanceMode])
+  }, [model, id, meta.defaultColor, performanceMode, hasSubparts])
 
   let ocularAttenuation = 1
   if (surgeon && layer === 'skin') ocularAttenuation = 0.15
@@ -300,7 +312,15 @@ function AtlasStructure({
       const partKey = hasSubparts ? (part.userData.partId as string | undefined) ?? '' : ''
       const key = makeMaterialKey(partKey, vertexColors)
       if (frontMap.has(key)) continue
-      const common = { color: vertexColors ? '#FFFFFF' : meta.defaultColor, ...styleParams, vertexColors, opacity: baseAlpha, transparent: baseAlpha < 1, depthWrite: true }
+      const subpartColor = hasSubparts && partKey ? subpartsById.get(partKey)?.color : undefined
+      const common = {
+        color: vertexColors ? '#FFFFFF' : (subpartColor ?? meta.defaultColor),
+        ...styleParams,
+        vertexColors,
+        opacity: baseAlpha,
+        transparent: baseAlpha < 0.99,
+        depthWrite: baseAlpha >= 0.99,
+      }
       const material = performanceMode
         ? new THREE.MeshLambertMaterial(common)
         : new THREE.MeshStandardMaterial({ ...common, roughness, metalness })
@@ -314,9 +334,17 @@ function AtlasStructure({
           side: THREE.BackSide,
           transparent: true,
           depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: 1,
+          polygonOffsetUnits: 1,
           opacity: baseAlpha * backOpacityFactor,
         })
-        attachAtlasMaterialShader(backMat, { layer, sharedDepthUniforms, boneCutawayCompile: compileCutaway })
+        attachAtlasMaterialShader(backMat, {
+          layer,
+          sharedDepthUniforms,
+          boneCutawayCompile: compileCutaway,
+          isBackPass: true,
+        })
         backMap.set(key, backMat)
       }
     }
@@ -357,15 +385,23 @@ function AtlasStructure({
       const hovered = !hidden && hoveredTarget?.structureId === id && (
         hoveredTarget.kind === 'structure' || (hasSubparts && hoveredTarget.partId === partKey)
       )
-      const alpha = hidden ? 0 : isolatedTarget ? 1 : baseAlpha * (anyIsolated ? ghostScale : 1)
-      const transparent = alpha < 1
-      const depthWrite = params.depthWrite !== false && (alpha >= 0.88 || id === 'ventricles' || isolatedTarget)
-      const pulsing = !hidden && risk && !hovered && !reducedMotion && !performanceMode && !anyIsolated
+      const rawAlpha = hidden
+        ? 0
+        : isolatedTarget
+          ? 1
+          : !visible
+            ? 0
+            : baseAlpha * (anyIsolated ? ghostScale : 1)
+      const opaque = rawAlpha >= 0.99
+      const alpha = opaque ? 1 : rawAlpha
+      const transparent = !opaque
+      const depthWrite = rawAlpha >= 0.72
+      const pulsing = !hidden && visible && risk && !hovered && !reducedMotion && !performanceMode && !anyIsolated
       const mvdHighlight = !hidden && mvdParts !== null && (partKey === mvdParts.culpritPartId || partKey === mvdParts.nervePartId)
       entries.set(partKey, { partKey, hidden, isolatedTarget, hovered, pulsing, mvdHighlight, alpha, transparent, depthWrite })
     }
     return entries
-  }, [parts, hasSubparts, hiddenTargets, multiSelectedTargets, focusedTarget, hoveredTarget, id, baseAlpha, anyIsolated, ghostScale, params.depthWrite, risk, reducedMotion, performanceMode, mvdParts])
+  }, [parts, hasSubparts, hiddenTargets, multiSelectedTargets, focusedTarget, hoveredTarget, id, baseAlpha, anyIsolated, ghostScale, risk, reducedMotion, performanceMode, mvdParts, visible])
 
   const pulsingMaterials = useMemo(() => {
     const list: AtlasMaterial[] = []
@@ -380,7 +416,7 @@ function AtlasStructure({
     return list
   }, [parts, hasSubparts, partStates, performanceMode, materials])
 
-  const drawn = visible && [...partStates.values()].some((state) => state.alpha > 0.015)
+  const drawn = [...partStates.values()].some((state) => (visible || state.isolatedTarget) && state.alpha > 0.015)
 
   useEffect(() => {
     for (const [key, material] of materials) {
@@ -494,9 +530,15 @@ function AtlasStructure({
         if (alpha <= 0.015) return []
         const isolatedTarget = state?.isolatedTarget ?? false
         const matKey = makeMaterialKey(partKey, useVertex)
-        const frontOrder = isolatedTarget ? 1 : order * 2 + 1
-        const backOrder = order * 2
-        const backMaterial = canDualPass && state?.transparent && alpha < 0.96 ? backMaterials.get(matKey) : undefined
+        const transparent = state?.transparent ?? alpha < 0.99
+        const depthWrite = state?.depthWrite ?? alpha >= 0.72
+        const frontOrder = transparent ? transparentOrders.frontOrder : 0
+        const backOrder = transparentOrders.backOrder
+        const backMaterial = canDualPass && transparent && !depthWrite ? backMaterials.get(matKey) : undefined
+        const ghostBias = anyIsolated && !isolatedTarget && alpha < 0.30 ? 0.35 : 0
+        const layerBias = alpha < 0.7
+          ? (layer === 'skin' ? 1.2 : layer === 'skull' || layer === 'cervical_spine' ? 1.0 : layer === 'dura' ? 0.85 : layer === 'cortex' ? 0.45 : 0)
+          : 0
         const nodes = []
         if (backMaterial) {
           nodes.push(
@@ -512,9 +554,7 @@ function AtlasStructure({
             geometry={part.geometry} material={materials.get(matKey)}
             userData={{
               ...part.userData,
-              pickBias: alpha < 0.7
-                ? (layer === 'skin' ? 1.2 : layer === 'skull' || layer === 'cervical_spine' ? 1.0 : layer === 'dura' ? 0.85 : layer === 'cortex' ? 0.45 : 0)
-                : 0,
+              pickBias: layerBias + ghostBias,
             }}
             matrix={part.matrixWorld} matrixAutoUpdate={false} dispose={null}
             renderOrder={frontOrder} />,

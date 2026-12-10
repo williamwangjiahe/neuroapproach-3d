@@ -13,6 +13,13 @@ import { Term } from './Term'
 const presets: { label: string; layers?: AnatomyLayerId[]; opacities?: Record<AnatomyLayerId, number> }[] = [
   { label: '标准透视' },
   { label: '颅骨体表', layers: ['skull'] },
+  {
+    label: '深部解剖',
+    opacities: {
+      skin: 0, skull: 0, cervical_spine: 0, dura: 0, cortex: 0.14,
+      deep: 1, posterior_fossa: 0.88, arteries: 0.82, veins: 0.82, cranial_nerves: 0.88,
+    },
+  },
   { label: '纯血管神经', layers: ['arteries', 'veins', 'cranial_nerves'] },
   {
     label: '体表切口',
@@ -22,6 +29,18 @@ const presets: { label: string; layers?: AnatomyLayerId[]; opacities?: Record<An
     },
   },
 ]
+
+const DEEP_SUBDIVISION_PARENTS = new Set([
+  'ventricles',
+  'basal_ganglia_left',
+  'basal_ganglia_right',
+  'hippocampus_left',
+  'hippocampus_right',
+  'corpus_callosum',
+  'pituitary_sella',
+  'cerebellum',
+  'dura_falx_tentorium',
+])
 
 function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) => void }) {
   const {
@@ -34,8 +53,30 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
   const trimmedFinder = finderQuery.trim()
   const selectedValue = focusedTarget?.kind === 'part' ? focusedTarget.partId : focusedTarget?.structureId ?? ''
   const cortexStructureId = mirrorSide ? 'cortex_left' : 'cortex_right'
+  const sidePrefix = mirrorSide ? 'left' : 'right'
+  const basalStructureId = mirrorSide ? 'basal_ganglia_left' : 'basal_ganglia_right'
+  const thalamusStructureId = mirrorSide ? 'thalamus_left' : 'thalamus_right'
+  const hippoStructureId = mirrorSide ? 'hippocampus_left' : 'hippocampus_right'
   const cortexLobes = subpartsByParentId.get(cortexStructureId) ?? []
   const brainstemParts = subpartsByParentId.get('brainstem') ?? []
+  const duraParts = subpartsByParentId.get('dura_falx_tentorium') ?? []
+  const deepQuickTargets: { label: string; target: SelectionTarget }[] = [
+    { label: '尾状核', target: { kind: 'part', structureId: basalStructureId, partId: `${basalStructureId}::caudate` } },
+    { label: '壳核', target: { kind: 'part', structureId: basalStructureId, partId: `${basalStructureId}::putamen` } },
+    { label: '苍白球', target: { kind: 'part', structureId: basalStructureId, partId: `${basalStructureId}::pallidum` } },
+    { label: '丘脑', target: { kind: 'structure', structureId: thalamusStructureId } },
+    { label: '海马', target: { kind: 'part', structureId: hippoStructureId, partId: `${hippoStructureId}::hippocampus` } },
+    { label: '杏仁核', target: { kind: 'part', structureId: hippoStructureId, partId: `${hippoStructureId}::amygdala` } },
+    { label: '胼胝体', target: { kind: 'part', structureId: 'corpus_callosum', partId: 'corpus_callosum::corpus-callosum-rostrum-genu-body-and-splenium' } },
+    { label: '穹隆', target: { kind: 'part', structureId: 'corpus_callosum', partId: `corpus_callosum::${sidePrefix}-fornix` } },
+    { label: '侧脑室', target: { kind: 'part', structureId: 'ventricles', partId: `ventricles::${sidePrefix}-lateral-ventricle` } },
+    { label: '颞角', target: { kind: 'part', structureId: 'ventricles', partId: `ventricles::${sidePrefix}-temporal-horn` } },
+    { label: '第三脑室', target: { kind: 'part', structureId: 'ventricles', partId: 'ventricles::third-ventricle' } },
+    { label: '第四脑室', target: { kind: 'part', structureId: 'ventricles', partId: 'ventricles::fourth-ventricle' } },
+    { label: '垂体', target: { kind: 'part', structureId: 'pituitary_sella', partId: 'pituitary_sella::pituitary-gland' } },
+    { label: '垂体柄', target: { kind: 'part', structureId: 'pituitary_sella', partId: 'pituitary_sella::infundibulum' } },
+    { label: '松果体', target: { kind: 'structure', structureId: 'pineal' } },
+  ]
 
   const filteredCatalog = ANATOMY_CATALOG.filter((item) => matchesBilingualQuery(item.name, trimmedFinder))
   const neurovascularGroups = ANATOMY_CATALOG
@@ -51,12 +92,21 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
   function groupSuffix(parentId: string) {
     if (parentId === 'cortex_left' || parentId === 'cortex_right') return '脑叶'
     if (parentId === 'brainstem') return '分段'
+    if (DEEP_SUBDIVISION_PARENTS.has(parentId)) return '细分'
     return '分支'
   }
 
+  function isTargetActive(target: SelectionTarget) {
+    if (!focusedTarget || focusedTarget.kind !== target.kind || focusedTarget.structureId !== target.structureId) return false
+    return target.kind === 'structure' || (focusedTarget.kind === 'part' && focusedTarget.partId === target.partId)
+  }
+
+  function selectTarget(target: SelectionTarget) {
+    setFocusedTarget(isTargetActive(target) ? null : target)
+  }
+
   function selectSubpart(target: SelectionTarget) {
-    const active = focusedTarget?.kind === 'part' && target.kind === 'part' && focusedTarget.partId === target.partId
-    setFocusedTarget(active ? null : target)
+    selectTarget(target)
   }
 
   return (
@@ -68,7 +118,7 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
           <input
             type="search"
             aria-label="筛选结构与神经血管分支"
-            placeholder="筛选脑叶、脑干分段或单支神经血管"
+            placeholder="筛选脑叶、深部核团、脑室或神经血管"
             value={finderQuery}
             onChange={(event) => setFinderQuery(event.target.value)}
           />
@@ -174,6 +224,28 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
                 })}
               </div>
             )}
+            {layer.id === 'dura' && duraParts.length > 0 && (
+              <div className="layer-subchips" role="group" aria-label="硬脑膜结构快速选择">
+                {duraParts.map((part) => (
+                  <button key={part.partId} type="button" className="chip branch-chip"
+                    aria-pressed={focusedTarget?.kind === 'part' && focusedTarget.partId === part.partId}
+                    onClick={() => selectSubpart({ kind: 'part', structureId: 'dura_falx_tentorium', partId: part.partId })}>
+                    {part.name.zh}
+                  </button>
+                ))}
+              </div>
+            )}
+            {layer.id === 'deep' && (
+              <div className="layer-subchips" role="group" aria-label="深部结构快速选择">
+                {deepQuickTargets.map(({ label, target }) => (
+                  <button key={target.kind === 'part' ? target.partId : target.structureId}
+                    type="button" className="chip branch-chip" aria-pressed={isTargetActive(target)}
+                    onClick={() => selectTarget(target)}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             {layer.id === 'posterior_fossa' && (
               <div className="layer-subchips" role="group" aria-label="脑干分段与小脑快速选择">
                 {brainstemParts.map((part) => {
@@ -192,6 +264,11 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
                     setFocusedTarget(active ? null : { kind: 'structure', structureId: 'cerebellum' })
                   }}>
                   小脑
+                </button>
+                <button type="button" className="chip branch-chip"
+                  aria-pressed={focusedTarget?.kind === 'part' && focusedTarget.partId === 'cerebellum::vermis-cerebellum'}
+                  onClick={() => selectSubpart({ kind: 'part', structureId: 'cerebellum', partId: 'cerebellum::vermis-cerebellum' })}>
+                  小脑蚓部
                 </button>
               </div>
             )}

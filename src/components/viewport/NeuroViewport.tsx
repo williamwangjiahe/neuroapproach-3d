@@ -187,6 +187,43 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     if (!focusedTarget || focusedTarget.structureId !== 'brainstem') return []
     return subpartsByParentId.get('brainstem') ?? []
   }, [focusedTarget])
+  const basalGangliaParts = useMemo(() => {
+    if (!focusedTarget || (focusedTarget.structureId !== 'basal_ganglia_left' && focusedTarget.structureId !== 'basal_ganglia_right')) return []
+    return subpartsByParentId.get(focusedTarget.structureId) ?? []
+  }, [focusedTarget])
+  const hippocampusParts = useMemo(() => {
+    if (!focusedTarget || (focusedTarget.structureId !== 'hippocampus_left' && focusedTarget.structureId !== 'hippocampus_right')) return []
+    return subpartsByParentId.get(focusedTarget.structureId) ?? []
+  }, [focusedTarget])
+  const ventricleParts = useMemo(() => {
+    if (!focusedTarget || focusedTarget.structureId !== 'ventricles') return []
+    return subpartsByParentId.get('ventricles') ?? []
+  }, [focusedTarget])
+  const callosumParts = useMemo(() => {
+    if (!focusedTarget || focusedTarget.structureId !== 'corpus_callosum') return []
+    return subpartsByParentId.get('corpus_callosum') ?? []
+  }, [focusedTarget])
+  const pituitaryParts = useMemo(() => {
+    if (!focusedTarget || focusedTarget.structureId !== 'pituitary_sella') return []
+    return subpartsByParentId.get('pituitary_sella') ?? []
+  }, [focusedTarget])
+  const cerebellumParts = useMemo(() => {
+    if (!focusedTarget || focusedTarget.structureId !== 'cerebellum') return []
+    return subpartsByParentId.get('cerebellum') ?? []
+  }, [focusedTarget])
+  const duraParts = useMemo(() => {
+    if (!focusedTarget || focusedTarget.structureId !== 'dura_falx_tentorium') return []
+    return subpartsByParentId.get('dura_falx_tentorium') ?? []
+  }, [focusedTarget])
+  const hasDedicatedSubdivisionBar = cortexLobeParts.length > 0
+    || brainstemParts.length > 0
+    || basalGangliaParts.length > 0
+    || hippocampusParts.length > 0
+    || ventricleParts.length > 0
+    || callosumParts.length > 0
+    || pituitaryParts.length > 0
+    || cerebellumParts.length > 0
+    || duraParts.length > 0
   const surgeon = !!entry && cameraPreset === 'surgeon-eye'
   const spatialComparisons = useMemo(() => {
     if (multiSelectedTargets.length < 2) return []
@@ -326,7 +363,9 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                 {focused.parent && <small className="focus-card-parent"><Term text={focused.parent.name} /></small>}
               </div>
               <div className="focus-card-actions">
-                <button type="button" className="chip focus-parent-chip" title="一键独立显示选中结构并隐藏其余干扰"
+                <button type="button"
+                  className={'chip focus-parent-chip' + (isolationLevel >= 0.99 ? ' is-solo-active' : '')}
+                  title="一键独立显示选中结构并隐藏其余干扰"
                   aria-pressed={isolationLevel >= 0.99}
                   onClick={() => setIsolationLevel(isolationLevel >= 0.99 ? 0 : 1)}>独立显示</button>
                 {focusedTarget.kind === 'part' && (
@@ -478,7 +517,194 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                 </div>
               </div>
             )}
-            {siblingParts.length > 0 && (
+            {basalGangliaParts.length > 0 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>基底节核团细分</span>
+                  <div className="focus-card-actions">
+                    <button type="button" className="chip focus-parent-chip" title="加入多选对比整侧基底节核团"
+                      onClick={() => selectMultiTargets(basalGangliaParts.map((part) => ({
+                        kind: 'part' as const, structureId: part.parentId, partId: part.partId,
+                      })))}>整组对比</button>
+                    {focusedTarget.kind === 'part' && (
+                      <button type="button" className="chip focus-parent-chip"
+                        onClick={() => setFocusedTarget({ kind: 'structure', structureId: focusedTarget.structureId })}>整侧基底节</button>
+                    )}
+                  </div>
+                </div>
+                <div className="aca-segment-chips" role="group" aria-label="基底节核团切换">
+                  {basalGangliaParts.map((part) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip ica-seg-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}>
+                        {part.name.zh.replace(/^[左右]侧/, '')}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {hippocampusParts.length > 0 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>海马与杏仁核细分</span>
+                  <div className="focus-card-actions">
+                    <button type="button" className="chip focus-parent-chip" title="加入多选对比海马与杏仁核"
+                      onClick={() => selectMultiTargets(hippocampusParts.map((part) => ({
+                        kind: 'part' as const, structureId: part.parentId, partId: part.partId,
+                      })))}>整组对比</button>
+                    {focusedTarget.kind === 'part' && (
+                      <button type="button" className="chip focus-parent-chip"
+                        onClick={() => setFocusedTarget({ kind: 'structure', structureId: focusedTarget.structureId })}>整侧边缘核团</button>
+                    )}
+                  </div>
+                </div>
+                <div className="dual-segment-chips" role="group" aria-label="海马与杏仁核切换">
+                  {hippocampusParts.map((part) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip ica-seg-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}>
+                        {part.name.zh.replace(/^[左右]侧/, '')}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {ventricleParts.length > 0 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>脑室系统分部</span>
+                  {focusedTarget.kind === 'part' && (
+                    <button type="button" className="chip focus-parent-chip"
+                      onClick={() => setFocusedTarget({ kind: 'structure', structureId: 'ventricles' })}>整个脑室系统</button>
+                  )}
+                </div>
+                <div className="branch-chips" role="group" aria-label="脑室系统分部切换">
+                  {ventricleParts.map((part) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: 'ventricles', partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: 'ventricles', partId: part.partId })}>
+                        {part.name.zh.replace('侧脑室体部与前角', '侧脑室').replace('侧脑室', '')}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {callosumParts.length > 0 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>胼胝体与穹隆细分</span>
+                  {focusedTarget.kind === 'part' && (
+                    <button type="button" className="chip focus-parent-chip"
+                      onClick={() => setFocusedTarget({ kind: 'structure', structureId: 'corpus_callosum' })}>整个结构</button>
+                  )}
+                </div>
+                <div className="aca-segment-chips" role="group" aria-label="胼胝体与穹隆切换">
+                  {callosumParts.map((part) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip ica-seg-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: 'corpus_callosum', partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: 'corpus_callosum', partId: part.partId })}>
+                        {part.name.zh}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {pituitaryParts.length > 0 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>鞍区垂体细分</span>
+                  {focusedTarget.kind === 'part' && (
+                    <button type="button" className="chip focus-parent-chip"
+                      onClick={() => setFocusedTarget({ kind: 'structure', structureId: 'pituitary_sella' })}>整个结构</button>
+                  )}
+                </div>
+                <div className="dual-segment-chips" role="group" aria-label="垂体与垂体柄切换">
+                  {pituitaryParts.map((part) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip ica-seg-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: 'pituitary_sella', partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: 'pituitary_sella', partId: part.partId })}>
+                        {part.name.zh}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {cerebellumParts.length > 0 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>小脑解剖分区</span>
+                  {focusedTarget.kind === 'part' && (
+                    <button type="button" className="chip focus-parent-chip"
+                      onClick={() => setFocusedTarget({ kind: 'structure', structureId: 'cerebellum' })}>整个小脑</button>
+                  )}
+                </div>
+                <div className="aca-segment-chips" role="group" aria-label="小脑分区切换">
+                  {cerebellumParts.map((part) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip ica-seg-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: 'cerebellum', partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: 'cerebellum', partId: part.partId })}>
+                        {part.name.zh.replace('小脑半球', '半球').replace('小脑蚓部', '蚓部')}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {duraParts.length > 0 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>硬脑膜反折细分</span>
+                  {focusedTarget.kind === 'part' && (
+                    <button type="button" className="chip focus-parent-chip"
+                      onClick={() => setFocusedTarget({ kind: 'structure', structureId: 'dura_falx_tentorium' })}>整个硬脑膜</button>
+                  )}
+                </div>
+                <div className="dual-segment-chips" role="group" aria-label="大脑镰与小脑幕切换">
+                  {duraParts.map((part) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip ica-seg-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: 'dura_falx_tentorium', partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: 'dura_falx_tentorium', partId: part.partId })}>
+                        {part.name.zh}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {siblingParts.length > 0 && !hasDedicatedSubdivisionBar && (
               <div className="focus-branch-list" aria-label="同组细分分支">
                 <span>{focusedTarget.structureId.startsWith('cortex_') ? '同侧脑叶' : focusedTarget.structureId === 'brainstem' ? '脑干结构' : '同组分支'}</span>
                 <div className="branch-chips">

@@ -5,6 +5,7 @@ import {
   applySpecimenMatrixToPlane,
   computeLocalClipPlane,
   getBackPassOpacityFactor,
+  getTransparentRenderOrders,
   isDualPassShellLayer,
   isNeurovascularLayer,
 } from '../utils/clippingPlane'
@@ -20,12 +21,45 @@ describe('clippingPlane', () => {
 
     expect(isDualPassShellLayer('skin')).toBe(true)
     expect(isDualPassShellLayer('skull')).toBe(true)
+    expect(isDualPassShellLayer('cervical_spine')).toBe(true)
     expect(isDualPassShellLayer('dura')).toBe(true)
     expect(isDualPassShellLayer('cortex')).toBe(true)
     expect(isDualPassShellLayer('posterior_fossa')).toBe(true)
+    expect(isDualPassShellLayer('deep')).toBe(true)
     expect(isDualPassShellLayer('arteries')).toBe(false)
 
     expect(getBackPassOpacityFactor('skin')).toBeLessThan(getBackPassOpacityFactor('cortex'))
+    expect(getBackPassOpacityFactor('cortex')).toBeLessThan(getBackPassOpacityFactor('deep'))
+  })
+
+  it('orders nested transparent shells strictly back-to-front without inversion', () => {
+    const skin = getTransparentRenderOrders('skin_head_neck', 'skin')
+    const vault = getTransparentRenderOrders('skull_vault', 'skull')
+    const base = getTransparentRenderOrders('skull_base', 'skull')
+    const dura = getTransparentRenderOrders('dura_falx_tentorium', 'dura')
+    const cortex = getTransparentRenderOrders('cortex_right', 'cortex')
+    const pf = getTransparentRenderOrders('brainstem', 'posterior_fossa')
+    const vent = getTransparentRenderOrders('ventricles', 'deep')
+    const deep = getTransparentRenderOrders('basal_ganglia_right', 'deep')
+    const art = getTransparentRenderOrders('arteries_willis_anterior', 'arteries')
+
+    expect(skin.backOrder).toBeLessThan(vault.backOrder)
+    expect(vault.backOrder).toBeLessThan(base.backOrder)
+    expect(base.backOrder).toBeLessThan(dura.backOrder)
+    expect(dura.backOrder).toBeLessThan(cortex.backOrder)
+    expect(cortex.backOrder).toBeLessThan(pf.backOrder)
+    expect(pf.backOrder).toBeLessThan(vent.backOrder)
+    expect(vent.backOrder).toBeLessThan(deep.backOrder)
+    expect(deep.backOrder).toBeLessThan(art.frontOrder)
+    expect(art.frontOrder).toBeLessThan(deep.frontOrder)
+    expect(deep.frontOrder).toBeLessThan(vent.frontOrder)
+    expect(vent.frontOrder).toBeLessThan(pf.frontOrder)
+    expect(pf.frontOrder).toBeLessThan(cortex.frontOrder)
+    expect(cortex.frontOrder).toBeLessThan(dura.frontOrder)
+    expect(dura.frontOrder).toBeLessThan(base.frontOrder)
+    expect(base.frontOrder).toBeLessThan(vault.frontOrder)
+    expect(vault.frontOrder).toBeLessThan(skin.frontOrder)
+    expect(skin.frontOrder).toBeLessThan(19)
   })
 
   it('computes axial, coronal, sagittal, and corridor clipping planes with proper flip polarity', () => {

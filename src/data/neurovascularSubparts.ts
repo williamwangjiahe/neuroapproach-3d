@@ -1,6 +1,6 @@
 import type { AnatomySide, BilingualText, NeurovascularSubpartMeta } from '../types/neuro'
 
-type SubpartSeed = readonly [rawSuffix: string, zh: string, en: string, clinicalNote: string]
+type SubpartSeed = readonly [rawSuffix: string, zh: string, en: string, clinicalNote: string, color?: string]
 
 function slugify(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
@@ -17,6 +17,7 @@ function makeEntry(
   mirrorPartId: string,
   name: BilingualText,
   clinicalNote: string,
+  color?: string,
 ): NeurovascularSubpartMeta {
   return {
     partId: makePartId(parentId, rawNodeName),
@@ -26,6 +27,7 @@ function makeEntry(
     mirrorPartId,
     name,
     clinicalNote,
+    ...(color ? { color } : {}),
   }
 }
 
@@ -34,14 +36,14 @@ function joinZhSide(sidePrefix: string, zh: string): string {
 }
 
 function bilateral(parentId: string, seeds: readonly SubpartSeed[]): NeurovascularSubpartMeta[] {
-  return seeds.flatMap(([rawSuffix, zh, en, clinicalNote]) => {
+  return seeds.flatMap(([rawSuffix, zh, en, clinicalNote, color]) => {
     const leftRaw = `Left ${rawSuffix}`
     const rightRaw = `Right ${rawSuffix}`
     const leftId = makePartId(parentId, leftRaw)
     const rightId = makePartId(parentId, rightRaw)
     return [
-      makeEntry(parentId, leftRaw, 'left', rightId, { zh: joinZhSide('左侧', zh), en: `Left ${en}` }, clinicalNote),
-      makeEntry(parentId, rightRaw, 'right', leftId, { zh: joinZhSide('右侧', zh), en: `Right ${en}` }, clinicalNote),
+      makeEntry(parentId, leftRaw, 'left', rightId, { zh: joinZhSide('左侧', zh), en: `Left ${en}` }, clinicalNote, color),
+      makeEntry(parentId, rightRaw, 'right', leftId, { zh: joinZhSide('右侧', zh), en: `Right ${en}` }, clinicalNote, color),
     ]
   })
 }
@@ -51,22 +53,37 @@ function bilateralSplitParents(
   rightParentId: string,
   seeds: readonly SubpartSeed[],
 ): NeurovascularSubpartMeta[] {
-  return seeds.flatMap(([rawSuffix, zh, en, clinicalNote]) => {
+  return seeds.flatMap(([rawSuffix, zh, en, clinicalNote, color]) => {
     const leftRaw = `Left ${rawSuffix}`
     const rightRaw = `Right ${rawSuffix}`
     const leftId = makePartId(leftParentId, leftRaw)
     const rightId = makePartId(rightParentId, rightRaw)
     return [
-      makeEntry(leftParentId, leftRaw, 'left', rightId, { zh: joinZhSide('左侧', zh), en: `Left ${en}` }, clinicalNote),
-      makeEntry(rightParentId, rightRaw, 'right', leftId, { zh: joinZhSide('右侧', zh), en: `Right ${en}` }, clinicalNote),
+      makeEntry(leftParentId, leftRaw, 'left', rightId, { zh: joinZhSide('左侧', zh), en: `Left ${en}` }, clinicalNote, color),
+      makeEntry(rightParentId, rightRaw, 'right', leftId, { zh: joinZhSide('右侧', zh), en: `Right ${en}` }, clinicalNote, color),
+    ]
+  })
+}
+
+function bilateralSameRawName(
+  leftParentId: string,
+  rightParentId: string,
+  seeds: readonly SubpartSeed[],
+): NeurovascularSubpartMeta[] {
+  return seeds.flatMap(([rawNodeName, zh, en, clinicalNote, color]) => {
+    const leftId = makePartId(leftParentId, rawNodeName)
+    const rightId = makePartId(rightParentId, rawNodeName)
+    return [
+      makeEntry(leftParentId, rawNodeName, 'left', rightId, { zh: joinZhSide('左侧', zh), en: `Left ${en}` }, clinicalNote, color),
+      makeEntry(rightParentId, rawNodeName, 'right', leftId, { zh: joinZhSide('右侧', zh), en: `Right ${en}` }, clinicalNote, color),
     ]
   })
 }
 
 function midline(parentId: string, seeds: readonly SubpartSeed[]): NeurovascularSubpartMeta[] {
-  return seeds.map(([rawName, zh, en, clinicalNote]) => {
+  return seeds.map(([rawName, zh, en, clinicalNote, color]) => {
     const id = makePartId(parentId, rawName)
-    return makeEntry(parentId, rawName, 'midline', id, { zh, en }, clinicalNote)
+    return makeEntry(parentId, rawName, 'midline', id, { zh, en }, clinicalNote, color)
   })
 }
 
@@ -97,6 +114,46 @@ const mcaSeeds: readonly SubpartSeed[] = [
 
 export const NEUROVASCULAR_SUBPARTS: NeurovascularSubpartMeta[] = [
   ...bilateralSplitParents('cortex_left', 'cortex_right', cortexLobeSeeds),
+  ...midline('dura_falx_tentorium', [
+    ['Falx cerebri', '大脑镰', 'Falx cerebri', '伸入大脑纵裂并上附于上矢状窦下壁，经前纵裂及经大脑镰对侧通道须避免误伤窦旁桥静脉与胼周动脉。', '#A6998F'],
+    ['Tentorium cerebelli', '小脑幕', 'Tentorium cerebelli', '分隔幕上枕颞底与幕下小脑上间隙，切开小脑幕缘前须明确滑车神经与岩上窦走行。', '#93857B'],
+  ]),
+  ...bilateral('ventricles', [
+    ['lateral ventricle', '侧脑室体部与前角', 'lateral ventricle body and frontal horn', '包含侧脑室额角、体部及三角区，前外侧邻尾状核头，内侧为透明隔，经纵裂经胼胝体进入须避让脉络丛与室间孔穹隆柱。', '#7FA7C9'],
+    ['temporal horn', '侧脑室颞角', 'temporal horn of lateral ventricle', '向颞叶深部延伸至海马外上方，底壁为海马隆起，顶壁及外侧壁紧邻 Meyer 袢视放射纤维。', '#6E99BF'],
+    ['occipital horn', '侧脑室枕角', 'occipital horn of lateral ventricle', '向枕叶后方延伸，三角区经皮质通道需保护外侧视放射并识别禽距。', '#6E99BF'],
+    ['interventricular foramen', '室间孔', 'interventricular foramen of Monro', '连接双侧侧脑室与第三脑室，前上界为穹隆柱，后界为丘脑前结节并有丘纹静脉与脉络膜前血管穿行。', '#96BBD9'],
+  ]),
+  ...midline('ventricles', [
+    ['Third ventricle', '第三脑室', 'Third ventricle', '位于双侧丘脑与下丘脑之间，顶壁悬垂大脑内静脉与中间帆，前下邻视交叉漏斗及乳头体，可经终板或经室间孔进入。', '#6997BE'],
+    ['Cerebral aqueduct', '中脑导水管', 'Cerebral aqueduct of Sylvius', '穿行中脑四叠体腹侧连通第三与第四脑室，狭窄或松果体压迫易导致三脑室以上梗阻性脑积水。', '#8BB6D8'],
+    ['Fourth ventricle', '第四脑室', 'Fourth ventricle', '位于脑桥延髓背侧与小脑腹侧之间，室底即菱形窝分布面丘、迷走与舌下神经核，后正中入路常经小脑延髓裂显露。', '#5F8FB8'],
+  ]),
+  ...bilateralSameRawName('basal_ganglia_left', 'basal_ganglia_right', [
+    ['Caudate', '尾状核', 'caudate nucleus', '呈 C 形贴附侧脑室前角及体部外侧壁，内囊前肢将其头部分隔于壳核，血供主要来自 Heubner 回返动脉与外侧豆纹动脉。', '#CFA882'],
+    ['Putamen', '壳核', 'putamen', '位于岛叶与外囊深面、苍白球外侧，外侧豆纹动脉直接穿入，为高血压基底节脑出血最典型发生部位。', '#B88868'],
+    ['Pallidum', '苍白球', 'globus pallidus', '紧贴壳核内侧并与内囊后肢及膝部直接毗邻，内侧豆纹动脉与脉络膜前动脉参与供血，深部操作须避让内囊纤维。', '#D8C3A5'],
+  ]),
+  ...bilateralSameRawName('hippocampus_left', 'hippocampus_right', [
+    ['Hippocampus', '海马', 'hippocampus', '位于侧脑室颞角内侧壁及底壁，沿环池紧邻大脑后动脉 P2 段与基底静脉，经颞角脉络裂显露可最大限度保护外侧新皮质与视放射。', '#C79AA8'],
+    ['Amygdala', '杏仁核', 'amygdala', '位于颞角尖端前上方、豆状核下方与前穿质外侧，与海马头、视束及脉络膜前动脉起点毗邻，选择性海马杏仁核切除须严密定位上界内囊前界。', '#B47B8E'],
+  ]),
+  ...midline('corpus_callosum', [
+    ['Corpus callosum rostrum, genu, body and splenium', '胼胝体', 'Corpus callosum', '包含嘴、膝、体与压部，纵裂经胼胝体前段切开通常控制在 1.5 至 2.0 厘米内并位于压部前方，以降低离断综合征风险。', '#DDD0C2'],
+  ]),
+  ...bilateral('corpus_callosum', [
+    ['fornix', '穹隆', 'fornix', '构成室间孔前上缘及侧脑室体部内下界向后绕丘脑延续为海马伞，双侧穹隆同时受损可引起严重近期记忆障碍。', '#C9B59C'],
+  ]),
+  ...midline('pituitary_sella', [
+    ['Pituitary gland', '垂体腺', 'Pituitary gland', '位于蝶鞍垂体窝内，双侧邻海绵窦内壁及颈内动脉海绵窦段，上方经鞍隔邻视交叉，经鼻蝶手术须分辨正常垂体受压薄层。', '#D8AE9B'],
+    ['Infundibulum', '垂体柄', 'Pituitary stalk and infundibulum', '自灰结节穿行鞍隔孔连至垂体后叶，承载垂体门脉系统与下丘脑垂体轴传导束，鞍上肿瘤分离应沿蛛网膜界面保留血供。', '#E2CBB8'],
+  ]),
+  ...bilateral('cerebellum', [
+    ['cerebellum', '小脑半球', 'cerebellar hemisphere', '覆于后颅窝外侧并分隔小脑上表面幕下间隙与前外侧桥小脑角，乙状窦后及幕下入路须注意牵拉适度并保护岩上静脉。', '#BFA096'],
+  ]),
+  ...midline('cerebellum', [
+    ['Vermis cerebellum', '小脑蚓部', 'Cerebellar vermis', '居中线连接双侧小脑半球，下部构成第四脑室顶并毗邻小脑扁桃体与 PICA，经小脑延髓裂入路可避免切开蚓部。', '#CAA99C'],
+  ]),
   ...midline('brainstem', [
     ['Midbrain', '中脑', 'Midbrain', '包括大脑脚、被盖与四叠体顶盖，腹侧紧邻基底动脉顶端及动眼神经，背侧邻松果体及环池滑车神经。'],
     ['Pons', '脑桥', 'Pons', '腹侧基底沟容纳基底动脉并向双侧发出桥旁正中动脉，外侧为三叉神经入脑干区及小脑中脚。'],

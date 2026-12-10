@@ -21,6 +21,7 @@ export interface NeurovascularSubpartMeta {
   mirrorPartId: string
   name: BilingualText
   clinicalNote: string
+  color?: string
 }
 
 export type SelectionTarget =

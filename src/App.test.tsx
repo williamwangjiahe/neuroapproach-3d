@@ -353,6 +353,69 @@ it('preserves WYSIWYG camera position on single selection, switches ACA/MCA/lobe
   expect(useAppStore.getState().cameraFocusTarget).not.toBeNull()
 })
 
+it('applies the deep-anatomy preset and supports deep subpart quick-selection and solo isolation without moving camera', () => {
+  render(<App />)
+  const viewport = within(screen.getByRole('main', { name: '三维解剖视窗' }))
+  const left = screen.getByRole('complementary', { name: '病例与图层' })
+
+  fireEvent.click(within(left).getByRole('button', { name: '深部解剖' }))
+  expect(useAppStore.getState().layerVisibility).toMatchObject({
+    skin: false,
+    skull: false,
+    dura: false,
+    cortex: true,
+    deep: true,
+  })
+  expect(useAppStore.getState().layerOpacity.deep).toBe(1)
+
+  const deepQuick = within(left).getByRole('group', { name: '深部结构快速选择' })
+  fireEvent.click(within(deepQuick).getByRole('button', { name: '壳核' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'basal_ganglia_right',
+    partId: 'basal_ganglia_right::putamen',
+  })
+  expect(useAppStore.getState().cameraFocusTarget).toBeNull()
+
+  const bgSwitch = viewport.getByRole('group', { name: '基底节核团切换' })
+  expect(within(bgSwitch).getAllByRole('button')).toHaveLength(3)
+
+  fireEvent.click(within(deepQuick).getByRole('button', { name: '第三脑室' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'ventricles',
+    partId: 'ventricles::third-ventricle',
+  })
+  expect(viewport.getByRole('group', { name: '脑室系统分部切换' })).toBeDefined()
+
+  fireEvent.click(within(deepQuick).getByRole('button', { name: '杏仁核' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'hippocampus_right',
+    partId: 'hippocampus_right::amygdala',
+  })
+
+  fireEvent.click(within(deepQuick).getByRole('button', { name: '垂体柄' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'pituitary_sella',
+    partId: 'pituitary_sella::infundibulum',
+  })
+
+  fireEvent.click(within(left).getByRole('button', { name: '小脑蚓部' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'cerebellum',
+    partId: 'cerebellum::vermis-cerebellum',
+  })
+  expect(useAppStore.getState().cameraFocusTarget).toBeNull()
+
+  const isolateBtn = viewport.getByRole('button', { name: '独立显示' })
+  fireEvent.click(isolateBtn)
+  expect(useAppStore.getState().isolationLevel).toBe(1)
+  expect(isolateBtn.className).toContain('is-solo-active')
+})
+
 it('starts with overlays hidden and keeps them off across variant changes, presets, and surgeon eye', () => {
   render(<App />)
   expect(useAppStore.getState()).toMatchObject({
