@@ -53,10 +53,11 @@ function IncisionLimb({ points }: { points: THREE.Vector3[] }) {
   )
 }
 
-function DrillingZone({ geometry, open, showLandmarks }: {
+function DrillingZone({ geometry, open, showLandmarks, showGuideLines }: {
   geometry: ReturnType<typeof getSurgicalGeometry>
   open: boolean
   showLandmarks: boolean
+  showGuideLines: boolean
 }) {
   const { drillingZone, drillingOpening, drillingLabel } = geometry
   const outline = useMemo(() => [...drillingZone, ...drillingZone.slice(0, 1)], [drillingZone])
@@ -64,7 +65,7 @@ function DrillingZone({ geometry, open, showLandmarks }: {
     positions: new Float32Array(drillingZone.flatMap((point) => point.toArray())),
     indices: new Uint16Array(THREE.ShapeUtils.triangulateShape([...drillingOpening.vertices], []).flat()),
   }, [drillingOpening, drillingZone])
-  if (!drillingOpening || !patch) return null
+  if (!drillingOpening || !patch || (!open && !showGuideLines)) return null
   return (
     <>
       {open ? (
@@ -92,10 +93,11 @@ function DrillingZone({ geometry, open, showLandmarks }: {
   )
 }
 
-function KawaseTriangleZone({ open, reflected, showLandmarks }: {
+function KawaseTriangleZone({ open, reflected, showLandmarks, showGuideLines }: {
   open: boolean
   reflected: boolean
   showLandmarks: boolean
+  showGuideLines: boolean
 }) {
   // Deep middle-fossa anterior petrosectomy triangle (GSPN/V3 anterolaterally, arcuate eminence/cochlea posterolaterally, petrous ridge/SPS medially)
   const pts = useMemo(() => ([
@@ -111,6 +113,7 @@ function KawaseTriangleZone({ open, reflected, showLandmarks }: {
   ]), [pts])
   const center = useMemo(() => pts.reduce((acc, p) => acc.add(p), new THREE.Vector3()).divideScalar(pts.length), [pts])
 
+  if (!open && !showGuideLines) return null
   return (
     <>
       {open ? (
@@ -135,11 +138,13 @@ function KawaseTriangleZone({ open, reflected, showLandmarks }: {
   )
 }
 
-function SurgicalSurface({ geometry, approach, reflected, showIncision, open, showLandmarks, showSulcalKeypoints }: {
+function SurgicalSurface({ geometry, approach, reflected, showIncision, showBoneOverlay, showGuideLines, open, showLandmarks, showSulcalKeypoints }: {
   geometry: ReturnType<typeof getSurgicalGeometry>
   approach: SurgicalApproach
   reflected: boolean
   showIncision: boolean
+  showBoneOverlay: boolean
+  showGuideLines: boolean
   open: boolean
   showLandmarks: boolean
   showSulcalKeypoints: boolean
@@ -162,21 +167,27 @@ function SurgicalSurface({ geometry, approach, reflected, showIncision, open, sh
           <IncisionLimb points={secondaryIncision} />
         </>
       )}
-      {flap.length > 2 && (open
-        ? <Tube points={flap} radius={0.014} color="#B9A57E" closed />
-        : <Line points={dashed} color={brass} dashed dashSize={0.025} gapSize={0.018} lineWidth={1.4} renderOrder={order} />)}
-      <DrillingZone {...{ geometry, open, showLandmarks }} />
-      {approach.id === 'subtemporal-kawase' && <KawaseTriangleZone {...{ open, reflected, showLandmarks }} />}
-      {open && burrHoles.map((point, index) => (
-        <group position={point} quaternion={drillQuaternion} key={index}>
-          <mesh geometry={burrHoleDisc} renderOrder={order}>
-            <meshBasicMaterial color="#2A2420" side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} />
-          </mesh>
-          <mesh geometry={burrHoleRim} renderOrder={order}>
-            <meshStandardMaterial color="#E9E1CF" side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-3} />
-          </mesh>
-        </group>
-      ))}
+      {showBoneOverlay && (
+        <>
+          {flap.length > 2 && (open
+            ? <Tube points={flap} radius={0.014} color="#B9A57E" closed />
+            : showGuideLines
+              ? <Line points={dashed} color={brass} dashed dashSize={0.025} gapSize={0.018} lineWidth={1.4} renderOrder={order} />
+              : null)}
+          <DrillingZone {...{ geometry, open, showLandmarks, showGuideLines }} />
+          {approach.id === 'subtemporal-kawase' && <KawaseTriangleZone {...{ open, reflected, showLandmarks, showGuideLines }} />}
+          {open && burrHoles.map((point, index) => (
+            <group position={point} quaternion={drillQuaternion} key={index}>
+              <mesh geometry={burrHoleDisc} renderOrder={order}>
+                <meshBasicMaterial color="#2A2420" side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-2} />
+              </mesh>
+              <mesh geometry={burrHoleRim} renderOrder={order}>
+                <meshStandardMaterial color="#E9E1CF" side={THREE.DoubleSide} polygonOffset polygonOffsetFactor={-3} />
+              </mesh>
+            </group>
+          ))}
+        </>
+      )}
       {showLandmarks && landmarks.map((landmark, index) => {
         const ras = reflectRas([...landmark.ras], reflected)
         const active = selectedLandmarkId === landmark.id || hoveredPinId === landmark.id
@@ -484,7 +495,7 @@ function Corridor({ approach, start, target, ratio, lesionRadius, surgeon, refle
 }
 
 export function SurgicalOverlay({
-  approach, geometry, lesion, entry, reflected, depthRatio, showIncision, showCorridor, surgeon, open, showLandmarks, showSulcalKeypoints, showHairline,
+  approach, geometry, lesion, entry, reflected, depthRatio, showIncision, showBoneOverlay, showGuideLines, showCorridor, surgeon, open, showLandmarks, showSulcalKeypoints, showHairline,
 }: {
   approach: SurgicalApproach
   geometry: ReturnType<typeof getSurgicalGeometry>
@@ -493,6 +504,8 @@ export function SurgicalOverlay({
   reflected: boolean
   depthRatio: number
   showIncision: boolean
+  showBoneOverlay: boolean
+  showGuideLines: boolean
   showCorridor: boolean
   surgeon: boolean
   open: boolean
@@ -512,7 +525,7 @@ export function SurgicalOverlay({
         <Line points={hairlinePoints} color="#9E8B78" dashed dashSize={0.032} gapSize={0.022}
           lineWidth={1.2} transparent opacity={0.72} depthWrite={false} renderOrder={9} />
       )}
-      <SurgicalSurface {...{ approach, geometry, reflected, showIncision, open, showLandmarks, showSulcalKeypoints }} />
+      <SurgicalSurface {...{ approach, geometry, reflected, showIncision, showBoneOverlay, showGuideLines, open, showLandmarks, showSulcalKeypoints }} />
       {showCorridor && <Corridor approach={approach} start={entry} target={lesion.centerRas} ratio={depthRatio} lesionRadius={lesion.radiusMm} surgeon={surgeon} reflected={reflected} />}
     </group>
   )

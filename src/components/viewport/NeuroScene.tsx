@@ -401,9 +401,11 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
   labelRegistry: LabelRegistry
 }) {
   const {
-    cameraPreset, depthRatio, showLandmarks, showSulcalKeypoints, showIncision, craniotomyOpen,
-    positioningMode, poseAdjust, showCorridor, showReachEnvelope, layerVisibility, performanceMode,
+    cameraPreset, depthRatio, showLandmarks, showSulcalKeypoints, showIncision, craniotomyOpen, showGuideLines,
+    positioningMode, poseAdjust, showCorridor, showReachEnvelope, layerVisibility, layerOpacity, performanceMode,
   } = useAppStore()
+  const skinDrawn = layerVisibility.skin && layerOpacity.skin > 0.015
+  const skullDrawn = layerVisibility.skull && layerOpacity.skull > 0.015
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
   const preset = entry ? cameraPreset : cameraPreset === 'surgeon-eye' ? 'overview' : cameraPreset
   const ocular = preset === 'surgeon-eye'
@@ -457,14 +459,17 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
       {surgical && <OperatingTable />}
       <group ref={specimenGroupRef}>
         <AtlasMeshes step={step} reflected={reflected} surgeon={ocular} reducedMotion={reducedMotion} performanceMode={performanceMode} worldToSpecimen={worldToSpecimen}
-          opening={entry && craniotomyOpen ? geometry.opening : null}
-          drillingOpening={entry && craniotomyOpen ? geometry.drillingOpening : null} />
+          opening={entry && craniotomyOpen && skullDrawn ? geometry.opening : null}
+          drillingOpening={entry && craniotomyOpen && skullDrawn ? geometry.drillingOpening : null} />
         <LesionMesh lesion={lesion} reflected={reflected} />
         {entry && (showReachEnvelope || compareApproach) && <ReachEnvelopeOverlay {...{ approach, compareApproach, reflected }} />}
         {entry && (
-          <SurgicalOverlay {...{ approach, geometry, lesion, entry, reflected, depthRatio, showIncision, showCorridor }}
+          <SurgicalOverlay {...{ approach, geometry, lesion, entry, reflected, depthRatio, showCorridor }}
+            showIncision={showIncision && (skinDrawn || skullDrawn)}
+            showBoneOverlay={skullDrawn}
+            showGuideLines={showGuideLines}
             surgeon={ocular} open={craniotomyOpen} showLandmarks={showLandmarks} showSulcalKeypoints={showSulcalKeypoints}
-            showHairline={layerVisibility.skin && (showIncision || showLandmarks || showSulcalKeypoints)} />
+            showHairline={skinDrawn && showIncision && showGuideLines} />
         )}
       </group>
     </LabelRegistryContext.Provider>

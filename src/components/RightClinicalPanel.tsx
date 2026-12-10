@@ -246,7 +246,7 @@ function Craniotomy({ approach, reflected, allowMirror }: {
 }) {
   const {
     craniotomyOpen, setCraniotomyOpen, showIncision, setShowIncision, showLandmarks, setShowLandmarks,
-    showSulcalKeypoints, setShowSulcalKeypoints, selectedLandmarkId, setSelectedLandmarkId, focusCameraOn,
+    showSulcalKeypoints, setShowSulcalKeypoints, showGuideLines, setShowGuideLines, selectedLandmarkId, setSelectedLandmarkId, focusCameraOn,
     setSelectedIncisionVariantId,
   } = useAppStore()
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
@@ -273,6 +273,8 @@ function Craniotomy({ approach, reflected, allowMirror }: {
           颅骨标志点</label>
         <label><input type="checkbox" checked={showSulcalKeypoints} onChange={(event) => setShowSulcalKeypoints(event.target.checked)} />
           Ribas 脑沟点</label>
+        <label><input type="checkbox" checked={showGuideLines} onChange={(event) => setShowGuideLines(event.target.checked)} />
+          辅助虚线</label>
       </div>
       <HeadPositioning allowMirror={allowMirror} />
       <section className="clinical-section">

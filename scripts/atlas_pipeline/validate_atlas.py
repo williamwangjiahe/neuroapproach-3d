@@ -129,6 +129,36 @@ def _check_registration(geometry, registration):
             raise ValueError(f"{side} vertebral artery intersects bone in the sampled C1–C2 route")
     print("PASS bilateral vertebral artery paths through sampled C1–C2 sections.")
 
+    brainstem = geometry["brainstem"][0]
+    cerebellum = geometry["cerebellum"][0]
+    check_groups = [
+        ("arteries_posterior", geometry["arteries_posterior"][1].items()),
+        ("cn3_4_6_ocular", geometry["cn3_4_6_ocular"][1].items()),
+        ("cn5_trigeminal", geometry["cn5_trigeminal"][1].items()),
+        ("cn7_8_cpa", geometry["cn7_8_cpa"][1].items()),
+        ("cn9_12_lower", geometry["cn9_12_lower"][1].items()),
+        ("veins_dural_sinuses", [
+            (name, geometry["veins_dural_sinuses"][1][name])
+            for name in ("Left Dandy vein", "Right Dandy vein")
+        ]),
+    ]
+    obstacles = (("brainstem", brainstem), ("cerebellum", cerebellum), ("skull_base+cervical_spine", lower_bone))
+    for group_id, items in check_groups:
+        for part_name, part_mesh in items:
+            verts = part_mesh.vertices
+            for obs_name, obs_mesh in obstacles:
+                if np.any(part_mesh.bounds[1] < obs_mesh.bounds[0]) or np.any(part_mesh.bounds[0] > obs_mesh.bounds[1]):
+                    continue
+                mask = np.all((verts >= obs_mesh.bounds[0]) & (verts <= obs_mesh.bounds[1]), axis=1)
+                if not mask.any():
+                    continue
+                inside = obs_mesh.contains(verts[mask])
+                if inside.any():
+                    raise ValueError(
+                        f"{group_id}/{part_name} penetrates {obs_name} ({int(inside.sum())}/{len(verts)} vertices inside)"
+                    )
+    print("PASS posterior-fossa neurovascular clearance against brainstem, cerebellum, and skull base/cervical spine.")
+
 
 def validate(directory: Path) -> bool:
     try:

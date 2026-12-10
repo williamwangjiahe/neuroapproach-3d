@@ -12,8 +12,11 @@ describe('application store', () => {
     expect(useAppStore.getState()).toMatchObject({
       mode: 'study', showBilingual: true, selectedScenarioId: 'acoma-aneurysm',
       selectedApproachId: 'pterional', depthStepIndex: 0, craniotomyOpen: true, showLandmarks: true,
+      showGuideLines: false,
       selectedIncisionVariantId: 'pterional-standard', showReachEnvelope: false, compareApproachId: null,
     })
+    useAppStore.getState().setShowGuideLines(true)
+    expect(useAppStore.getState().showGuideLines).toBe(true)
     useAppStore.getState().setDepthStepIndex(2)
     expect(useAppStore.getState().depthRatio).toBe(0.7)
     useAppStore.getState().setDepthRatio(3)

@@ -38,6 +38,7 @@ interface AppState extends VerificationState {
   craniotomyOpen: boolean
   showIncision: boolean
   showLandmarks: boolean
+  showGuideLines: boolean
   positioningMode: PositioningMode
   poseAdjust: PoseAdjust
   showCorridor: boolean
@@ -69,6 +70,7 @@ interface AppState extends VerificationState {
   setCraniotomyOpen: (open: boolean) => void
   setShowIncision: (visible: boolean) => void
   setShowLandmarks: (visible: boolean) => void
+  setShowGuideLines: (visible: boolean) => void
   setPositioningMode: (mode: PositioningMode) => void
   setPoseAdjust: (changes: Partial<PoseAdjust>) => void
   resetPoseAdjust: () => void
@@ -186,6 +188,7 @@ export const useAppStore = create<AppState>()(persist(
     craniotomyOpen: true,
     showIncision: true,
     showLandmarks: true,
+    showGuideLines: false,
     positioningMode: 'anatomical',
     poseAdjust: initialPoseAdjust,
     showCorridor: true,
@@ -264,6 +267,7 @@ export const useAppStore = create<AppState>()(persist(
     setCraniotomyOpen: (craniotomyOpen) => set({ craniotomyOpen }),
     setShowIncision: (showIncision) => set({ showIncision }),
     setShowLandmarks: (showLandmarks) => set({ showLandmarks }),
+    setShowGuideLines: (showGuideLines) => set({ showGuideLines }),
     setPositioningMode: (positioningMode) => set({ positioningMode }),
     setPoseAdjust: (changes) => {
       if (Object.values(changes).every(Number.isFinite)) {

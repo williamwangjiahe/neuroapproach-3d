@@ -89,7 +89,7 @@ export default function App() {
       domeDirectionRas: scenario.domeDirectionRas,
     }
     if (scenario.id === 'mvd-tn-hfs' && recommendation.approachId === 'retrosigmoid') {
-      base.centerRas = mvdSubtype === 'tn' ? [14, -31, -29] : [16, -35, -40]
+      base.centerRas = mvdSubtype === 'tn' ? [20.5, -18.5, -29] : [21, -22.5, -39]
     } else if ('targetOverrideRas' in recommendation && recommendation.targetOverrideRas) {
       base.centerRas = [...recommendation.targetOverrideRas]
       if (recommendation.targetOverrideRadiusMm) base.radiusMm = recommendation.targetOverrideRadiusMm

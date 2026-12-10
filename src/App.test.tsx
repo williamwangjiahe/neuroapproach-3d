@@ -112,6 +112,12 @@ it('changes the retrosigmoid incision variant and displays its clinical details'
   expect(curved.getAttribute('aria-pressed')).toBe('true')
   expect(linear.getAttribute('aria-pressed')).toBe('false')
   expect(useAppStore.getState().selectedIncisionVariantId).toBe('retrosigmoid-c')
+  const guideToggle = panel.getByRole('checkbox', { name: '辅助虚线' }) as HTMLInputElement
+  expect(guideToggle.checked).toBe(false)
+  fireEvent.click(guideToggle)
+  expect(useAppStore.getState().showGuideLines).toBe(true)
+  fireEvent.click(guideToggle)
+  expect(useAppStore.getState().showGuideLines).toBe(false)
   expect(panel.getByText('由乳突尖附近向后凸出，回弯至耳廓上方。')).toBeDefined()
   expect(panel.getByText('便于分层牵开。')).toBeDefined()
   expect(panel.queryByText('分离集中且易上下延长。')).toBeNull()
