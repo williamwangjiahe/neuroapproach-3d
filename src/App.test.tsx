@@ -231,6 +231,19 @@ it('supports side mirroring, structure isolation focus, MVD subtypes, and compar
   fireEvent.click(rulerBtn)
   expect(useAppStore.getState().showMultiSelectRulers).toBe(false)
 
+  const clipToggle = viewport.getByRole('button', { name: '剖面切片' })
+  expect(clipToggle.getAttribute('aria-pressed')).toBe('false')
+  fireEvent.click(clipToggle)
+  const clipCard = viewport.getByRole('region', { name: '交互式剖面切片控制' })
+  expect(within(clipCard).getByText(/轴位 Z/)).toBeDefined()
+  fireEvent.click(within(clipCard).getByRole('button', { name: '沿走廊' }))
+  expect(useAppStore.getState().clipPlaneMode).toBe('corridor')
+  expect(within(clipCard).getByText(/沿走廊 深度/)).toBeDefined()
+  fireEvent.click(within(clipCard).getByRole('button', { name: '反转' }))
+  expect(useAppStore.getState().clipPlaneFlipped).toBe(true)
+  fireEvent.click(within(clipCard).getByRole('button', { name: '关闭剖面切片' }))
+  expect(useAppStore.getState().clipPlaneMode).toBe('off')
+
   fireEvent.click(viewport.getByRole('button', { name: '仅显已选' }))
   expect(useAppStore.getState().isolationLevel).toBe(1)
 

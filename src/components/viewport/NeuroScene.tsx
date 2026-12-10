@@ -9,6 +9,7 @@ import type { CameraPreset, CorridorStep, CustomLesion, RasPoint3D, SurgicalAppr
 import { computeSpecimenQuaternion, computeSurgeonCameraPose } from '../../utils/cameraCoordinates'
 import { reflectRas } from '../labData'
 import { AtlasMeshes } from './AtlasMeshes'
+import { ClippingPlaneGuide } from './ClippingPlaneGuide'
 import { MultiSelectSpatialOverlay } from './MultiSelectSpatialOverlay'
 import { LesionMesh, ReachEnvelopeOverlay, SurgicalOverlay } from './SurgicalOverlay'
 import type { CameraDepthBridge } from '../../utils/spatialRelation'
@@ -419,6 +420,7 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
   const poseStart = useRef(new THREE.Quaternion())
   const poseElapsed = useRef(0.65)
   const worldToSpecimen = useMemo(() => new THREE.Matrix4(), [])
+  const sharedClipPlane = useMemo(() => new THREE.Plane(new THREE.Vector3(0, -1, 0), 100), [])
   const inversePose = useMemo(() => new THREE.Quaternion(), [])
   const specimenPose = useMemo(() => new THREE.Quaternion(...computeSpecimenQuaternion(
     surgical ? 'surgical' : 'anatomical', approach.surgicalPose, poseAdjust, reflected,
@@ -462,10 +464,17 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
       {surgical && <OperatingTable />}
       <group ref={specimenGroupRef}>
         <AtlasMeshes step={step} reflected={reflected} surgeon={ocular} reducedMotion={reducedMotion} performanceMode={performanceMode} worldToSpecimen={worldToSpecimen}
+          sharedClipPlane={sharedClipPlane}
           opening={entry && craniotomyOpen && skullDrawn ? geometry.opening : null}
           drillingOpening={entry && craniotomyOpen && skullDrawn ? geometry.drillingOpening : null} />
         <LesionMesh lesion={lesion} reflected={reflected} />
         <MultiSelectSpatialOverlay specimenGroupRef={specimenGroupRef} cameraDepthBridge={cameraDepthBridge} />
+        <ClippingPlaneGuide
+          specimenGroupRef={specimenGroupRef}
+          sharedClipPlane={sharedClipPlane}
+          entryRas={entry ?? reflectRas(approach.defaultEntryRas, reflected)}
+          targetRas={lesion.centerRas}
+        />
         {entry && (showReachEnvelope || compareApproach) && <ReachEnvelopeOverlay {...{ approach, compareApproach, reflected }} />}
         {entry && (
           <SurgicalOverlay {...{ approach, geometry, lesion, entry, reflected, depthRatio, showCorridor }}

@@ -95,14 +95,14 @@ export function MultiSelectSpatialOverlay({
 
   return (
     <group>
-      <mesh position={anchorLocal} geometry={anchorDotGeometry} renderOrder={11}>
+      <mesh position={anchorLocal} geometry={anchorDotGeometry} renderOrder={22}>
         <meshBasicMaterial color="#C9A46A" depthTest={false} toneMapped={false} />
       </mesh>
       {pairs.map((pair) => {
         const currentDepth = cameraDepthBridge.get(pair.pairKey)
         return (
           <group key={pair.pairKey}>
-            <mesh position={pair.targetLocal} geometry={targetDotGeometry} renderOrder={11}>
+            <mesh position={pair.targetLocal} geometry={targetDotGeometry} renderOrder={22}>
               <meshBasicMaterial color="#5FB3B3" depthTest={false} toneMapped={false} />
             </mesh>
             <Line
@@ -116,7 +116,7 @@ export function MultiSelectSpatialOverlay({
               opacity={0.85}
               depthTest={false}
               depthWrite={false}
-              renderOrder={11}
+              renderOrder={22}
             />
             <ProjectedLabel position={pair.midpointLocal} zIndex={11}>
               <span className="spatial-3d-label">

@@ -5,8 +5,9 @@ import { subpartsById, subpartsByParentId } from '../../data/neurovascularSubpar
 import {
   isTargetMultiSelected, sameSelectionTarget, selectionTargetKey, useAppStore,
 } from '../../store/useAppStore'
-import type { CameraPreset, CorridorStep, CustomLesion, RasPoint3D, SelectionTarget, SurgicalApproach } from '../../types/neuro'
+import type { CameraPreset, ClipPlaneMode, CorridorStep, CustomLesion, RasPoint3D, SelectionTarget, SurgicalApproach } from '../../types/neuro'
 import { computeSurgeonCameraPose } from '../../utils/cameraCoordinates'
+import { computeLocalClipPlane } from '../../utils/clippingPlane'
 import { reflectRas, structuresById } from '../labData'
 import { Term } from '../Term'
 import { useAtlasLoadState } from './atlasLoader'
@@ -76,6 +77,8 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     focusedTarget, setFocusedTarget, hiddenTargets, multiSelectedTargets,
     hideTarget, unhideTarget, unhideAllTargets, toggleMultiSelectTarget, removeMultiSelectTarget, clearMultiSelectTargets,
     setMultiSelectAnchor, showMultiSelectRulers, setShowMultiSelectRulers,
+    clipPlaneMode, clipPlanePosition, clipPlaneFlipped, clipKeepNeurovascular,
+    setClipPlaneMode, setClipPlanePosition, setClipPlaneFlipped, setClipKeepNeurovascular, resetClipPlane,
     isolationLevel, setIsolationLevel, positioningMode, annotateMode, showCorridor, focusCameraOn,
   } = useAppStore()
   const [reducedMotion, setReducedMotion] = useState(false)
@@ -184,6 +187,17 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     return computeSurgeonCameraPose(entry, lesion.centerRas, reflectRas(approach.defaultCameraUpRas, reflected), depthRatio, lesion.radiusMm).magnificationLabel
   }, [approach.defaultCameraUpRas, depthRatio, entry, lesion.centerRas, lesion.radiusMm, reflected, surgeon])
 
+  const clipSpec = useMemo(() => {
+    if (clipPlaneMode === 'off') return null
+    return computeLocalClipPlane({
+      mode: clipPlaneMode,
+      position: clipPlanePosition,
+      flipped: clipPlaneFlipped,
+      entryRas: entry ?? reflectRas(approach.defaultEntryRas, reflected),
+      targetRas: lesion.centerRas,
+    })
+  }, [clipPlaneMode, clipPlanePosition, clipPlaneFlipped, entry, approach.defaultEntryRas, reflected, lesion.centerRas])
+
   function focusSelectionCamera(target: SelectionTarget) {
     if (target.kind === 'part') {
       const bounds = partBounds.get(target.partId)
@@ -242,6 +256,46 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
           </div>
         )}
         {surgeon && <div className="ocular-readout"><span>{magnificationLabel}</span><span>D {Math.round(depthMm)} mm</span></div>}
+        {clipPlaneMode !== 'off' && (
+          <div className="clip-plane-card viewport-glass" role="region" aria-label="交互式剖面切片控制">
+            <div className="focus-card-head">
+              <strong>剖面切片</strong>
+              <div className="focus-card-actions">
+                <button type="button" className="chip focus-parent-chip" aria-pressed={clipPlaneFlipped}
+                  title="反转剖切保留方向" onClick={() => setClipPlaneFlipped(!clipPlaneFlipped)}>反转</button>
+                <button type="button" className="chip focus-parent-chip"
+                  onClick={() => { setClipPlanePosition(0.5); setClipPlaneFlipped(false) }}>重置</button>
+                <button type="button" className="icon-button" aria-label="关闭剖面切片"
+                  onClick={() => resetClipPlane()}><X size={13} /></button>
+              </div>
+            </div>
+            <div className="clip-mode-row" role="group" aria-label="剖面方向">
+              {([
+                ['axial', '轴位'],
+                ['coronal', '冠位'],
+                ['sagittal', '矢状位'],
+                ['corridor', '沿走廊'],
+              ] as [Exclude<ClipPlaneMode, 'off'>, string][]).map(([planeId, planeLabel]) => (
+                <button key={planeId} type="button" className="chip branch-chip"
+                  aria-pressed={clipPlaneMode === planeId} onClick={() => setClipPlaneMode(planeId)}>
+                  {planeLabel}
+                </button>
+              ))}
+            </div>
+            <label className="isolation-slider">
+              <span>剖切深度</span>
+              <input type="range" min={0} max={1} step={0.01} value={clipPlanePosition}
+                aria-label="剖切面深度位置" onChange={(event) => setClipPlanePosition(event.target.valueAsNumber)} />
+              <output>{Math.round(clipPlanePosition * 100)}%</output>
+            </label>
+            {clipSpec && <div className="clip-readout">{clipSpec.label} · {clipSpec.keepSideLabel}</div>}
+            <label className="clip-checkbox">
+              <input type="checkbox" checked={clipKeepNeurovascular}
+                onChange={(event) => setClipKeepNeurovascular(event.target.checked)} />
+              <span>保留血管神经完整显示</span>
+            </label>
+          </div>
+        )}
         {focused && focusedTarget && (
           <div className="focus-card viewport-glass" role="region" aria-label="解剖结构聚焦控制">
             <div className="focus-card-head">

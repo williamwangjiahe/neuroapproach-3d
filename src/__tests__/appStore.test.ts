@@ -188,6 +188,32 @@ describe('application store', () => {
     store.setShowMultiSelectRulers(false)
     expect(useAppStore.getState().showMultiSelectRulers).toBe(false)
 
+    expect(useAppStore.getState()).toMatchObject({
+      dualPassShells: true,
+      clipPlaneMode: 'off',
+      clipPlanePosition: 0.5,
+      clipPlaneFlipped: false,
+      clipKeepNeurovascular: true,
+    })
+    store.setClipPlaneMode('corridor')
+    store.setClipPlanePosition(0.25)
+    store.setClipPlaneFlipped(true)
+    store.setClipKeepNeurovascular(false)
+    store.setDualPassShells(false)
+    expect(useAppStore.getState()).toMatchObject({
+      dualPassShells: false,
+      clipPlaneMode: 'corridor',
+      clipPlanePosition: 0.25,
+      clipPlaneFlipped: true,
+      clipKeepNeurovascular: false,
+    })
+    store.resetClipPlane()
+    expect(useAppStore.getState()).toMatchObject({
+      clipPlaneMode: 'off',
+      clipPlanePosition: 0.5,
+      clipPlaneFlipped: false,
+    })
+
     store.removeMultiSelectTarget(icaC6Right)
     expect(useAppStore.getState().multiSelectedTargets).toEqual([achaRight])
 

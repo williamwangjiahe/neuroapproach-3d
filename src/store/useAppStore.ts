@@ -6,7 +6,7 @@ import { SURGICAL_APPROACHES } from '../data/approaches'
 import { subpartsById } from '../data/neurovascularSubparts'
 import { CORRIDOR_DEPTH_RATIOS, LESION_SCENARIOS } from '../data/scenarios'
 import type {
-  AnatomyLayerId, AppMode, CameraPreset, CustomLesion, InteractionMode, PoseAdjust, PositioningMode, RasPoint3D, SelectionTarget,
+  AnatomyLayerId, AppMode, CameraPreset, ClipPlaneMode, CustomLesion, InteractionMode, PoseAdjust, PositioningMode, RasPoint3D, SelectionTarget,
 } from '../types/neuro'
 
 type RightTab = 'comparison' | 'craniotomy' | 'corridor'
@@ -58,6 +58,11 @@ interface AppState extends VerificationState {
   multiSelectedTargets: SelectionTarget[]
   depthCueEnabled: boolean
   showMultiSelectRulers: boolean
+  dualPassShells: boolean
+  clipPlaneMode: ClipPlaneMode
+  clipPlanePosition: number
+  clipPlaneFlipped: boolean
+  clipKeepNeurovascular: boolean
   isolationLevel: number
   mirrorSide: boolean
   showSulcalKeypoints: boolean
@@ -103,6 +108,12 @@ interface AppState extends VerificationState {
   setMultiSelectAnchor: (target: SelectionTarget) => void
   setDepthCueEnabled: (enabled: boolean) => void
   setShowMultiSelectRulers: (visible: boolean) => void
+  setDualPassShells: (enabled: boolean) => void
+  setClipPlaneMode: (mode: ClipPlaneMode) => void
+  setClipPlanePosition: (position: number) => void
+  setClipPlaneFlipped: (flipped: boolean) => void
+  setClipKeepNeurovascular: (keep: boolean) => void
+  resetClipPlane: () => void
   setIsolationLevel: (level: number) => void
   setMirrorSide: (mirrored: boolean) => void
   setShowSulcalKeypoints: (visible: boolean) => void
@@ -272,6 +283,11 @@ export const useAppStore = create<AppState>()(persist(
     multiSelectedTargets: [],
     depthCueEnabled: true,
     showMultiSelectRulers: true,
+    dualPassShells: true,
+    clipPlaneMode: 'off',
+    clipPlanePosition: 0.5,
+    clipPlaneFlipped: false,
+    clipKeepNeurovascular: true,
     isolationLevel: 0,
     mirrorSide: false,
     showSulcalKeypoints: false,
@@ -451,6 +467,14 @@ export const useAppStore = create<AppState>()(persist(
     },
     setDepthCueEnabled: (depthCueEnabled) => set({ depthCueEnabled }),
     setShowMultiSelectRulers: (showMultiSelectRulers) => set({ showMultiSelectRulers }),
+    setDualPassShells: (dualPassShells) => set({ dualPassShells }),
+    setClipPlaneMode: (clipPlaneMode) => set({ clipPlaneMode }),
+    setClipPlanePosition: (position) => {
+      if (Number.isFinite(position)) set({ clipPlanePosition: clampUnit(position) })
+    },
+    setClipPlaneFlipped: (clipPlaneFlipped) => set({ clipPlaneFlipped }),
+    setClipKeepNeurovascular: (clipKeepNeurovascular) => set({ clipKeepNeurovascular }),
+    resetClipPlane: () => set({ clipPlaneMode: 'off', clipPlanePosition: 0.5, clipPlaneFlipped: false }),
     setHoveredStructureId: (id) => {
       get().setHoveredTarget(id === null ? null : { kind: 'structure', structureId: id })
     },

@@ -14,6 +14,7 @@ import { attachAtlasMaterialShader, computeDepthCueRange, createSharedDepthCueUn
 import type { SharedDepthCueUniforms } from './depthCueShader'
 import { applyMvdDeformationToGeometry, getMvdPartIds } from './mvdDeformation'
 import type { MvdSide, MvdSubtype } from './mvdDeformation'
+import { getBackPassOpacityFactor, isDualPassShellLayer, isNeurovascularLayer } from '../../utils/clippingPlane'
 
 const layerDefaults = new Map(ANATOMY_LAYERS.map(({ id, defaultOpacity }) => [id, defaultOpacity]))
 const focusColor = new THREE.Color('#F5F1E8')
@@ -27,19 +28,20 @@ function style({ id, layer }: AnatomyStructureMeta): { params: THREE.MeshStandar
   const params = { roughness: 0.58, metalness: 0 }
   if (id === 'skin_head_neck') return {
     params: { ...params, color: '#D5B5A0', roughness: 0.68, side: THREE.FrontSide, depthWrite: false },
-    order: 5,
+    order: 6,
   }
   if (id === 'cervical_spine') return {
-    params: { ...params, roughness: 0.80 }, order: 3,
-  }
-  if (id === 'skull_vault') return {
     params: { ...params, roughness: 0.80, side: THREE.FrontSide }, order: 4,
   }
-  if (id === 'skull_base') return {
-    params: { ...params, roughness: 0.84, side: THREE.FrontSide }, order: 3,
+  if (id === 'skull_vault') return {
+    params: { ...params, roughness: 0.80, side: THREE.FrontSide }, order: 5,
   }
-  if (layer === 'dura') return { params: { ...params, roughness: 0.80 }, order: 2 }
-  if (layer === 'cortex') return { params: { ...params, roughness: 0.52 }, order: 1 }
+  if (id === 'skull_base') return {
+    params: { ...params, roughness: 0.84, side: THREE.FrontSide }, order: 4,
+  }
+  if (layer === 'dura') return { params: { ...params, roughness: 0.80, side: THREE.FrontSide }, order: 3 }
+  if (layer === 'cortex') return { params: { ...params, roughness: 0.52, side: THREE.FrontSide }, order: 2 }
+  if (layer === 'posterior_fossa') return { params: { ...params, side: THREE.FrontSide }, order: 1 }
   if (id === 'ventricles') return { params: { roughness: 0.18, metalness: 0.08 }, order: 0 }
   if (layer === 'arteries') return { params: { roughness: 0.30, metalness: 0.06 }, order: 0 }
   if (layer === 'veins') return { params: { roughness: 0.35, metalness: 0.05 }, order: 0 }
@@ -221,7 +223,7 @@ function DepthCueUniformSync({ uniforms, enabled }: { uniforms: SharedDepthCueUn
 
 function AtlasStructure({
   meta, model, focused, risk, attenuated, focusedTarget, hiddenTargets, multiSelectedTargets,
-  anyIsolated, isolationLevel, surgeon, reducedMotion, performanceMode, activeMvd, opening, drillingOpening, worldToSpecimen, sharedDepthUniforms,
+  anyIsolated, isolationLevel, surgeon, reducedMotion, performanceMode, dualPassShells, activeMvd, opening, drillingOpening, worldToSpecimen, sharedDepthUniforms, sharedClipPlane, shouldClip,
 }: {
   meta: AnatomyStructureMeta
   model: THREE.Object3D
@@ -236,11 +238,14 @@ function AtlasStructure({
   surgeon: boolean
   reducedMotion: boolean
   performanceMode: boolean
+  dualPassShells: boolean
   activeMvd: { subtype: MvdSubtype; side: MvdSide } | null
   opening: BoneOpening | null
   drillingOpening: BoneOpening | null
   worldToSpecimen: THREE.Matrix4
   sharedDepthUniforms: SharedDepthCueUniforms
+  sharedClipPlane: THREE.Plane
+  shouldClip: boolean
 }) {
   const { layer, id } = meta
   const visible = useAppStore((state) => state.layerVisibility[layer])
@@ -283,29 +288,46 @@ function AtlasStructure({
   const ghostScale = isolationLevel >= 0.99 ? 0 : THREE.MathUtils.lerp(0.26, 0.04, isolationLevel)
   const structuralOuter = layer === 'skull' || layer === 'skin' || layer === 'dura' || layer === 'cervical_spine'
   const compileCutaway = useBoneCutaway(layer === 'skull', opening, drillingOpening, worldToSpecimen)
+  const canDualPass = dualPassShells && !performanceMode && !hasSubparts && isDualPassShellLayer(layer)
+  const backOpacityFactor = useMemo(() => getBackPassOpacityFactor(layer), [layer])
 
-  const materials = useMemo(() => {
-    const map = new Map<string, AtlasMaterial>()
+  const { materials, backMaterials } = useMemo(() => {
+    const frontMap = new Map<string, AtlasMaterial>()
+    const backMap = new Map<string, AtlasMaterial>()
     const { roughness, metalness, ...styleParams } = params
     for (const part of parts) {
       const vertexColors = !performanceMode && part.geometry.hasAttribute('color')
       const partKey = hasSubparts ? (part.userData.partId as string | undefined) ?? '' : ''
       const key = makeMaterialKey(partKey, vertexColors)
-      if (map.has(key)) continue
+      if (frontMap.has(key)) continue
       const common = { color: vertexColors ? '#FFFFFF' : meta.defaultColor, ...styleParams, vertexColors, opacity: baseAlpha, transparent: baseAlpha < 1, depthWrite: true }
       const material = performanceMode
         ? new THREE.MeshLambertMaterial(common)
         : new THREE.MeshStandardMaterial({ ...common, roughness, metalness })
       attachAtlasMaterialShader(material, { layer, sharedDepthUniforms, boneCutawayCompile: compileCutaway })
-      map.set(key, material)
+      frontMap.set(key, material)
+      if (canDualPass) {
+        const backMat = new THREE.MeshStandardMaterial({
+          ...common,
+          roughness,
+          metalness,
+          side: THREE.BackSide,
+          transparent: true,
+          depthWrite: false,
+          opacity: baseAlpha * backOpacityFactor,
+        })
+        attachAtlasMaterialShader(backMat, { layer, sharedDepthUniforms, boneCutawayCompile: compileCutaway })
+        backMap.set(key, backMat)
+      }
     }
-    return map
+    return { materials: frontMap, backMaterials: backMap }
     // Visual states (alpha, emissive, depthWrite) update existing material instances before the next frame.
-  }, [parts, params, meta.defaultColor, performanceMode, compileCutaway, hasSubparts, layer, sharedDepthUniforms])
+  }, [parts, params, meta.defaultColor, performanceMode, compileCutaway, hasSubparts, layer, sharedDepthUniforms, canDualPass, backOpacityFactor])
 
   useEffect(() => () => {
     for (const material of materials.values()) material.dispose()
-  }, [materials])
+    for (const material of backMaterials.values()) material.dispose()
+  }, [materials, backMaterials])
 
   const partStates = useMemo(() => {
     const entries = new Map<string, {
@@ -382,8 +404,14 @@ function AtlasStructure({
       if (color) material.emissive.copy(color)
       else material.emissive.set(0)
       material.emissiveIntensity = intensity
+      const backMat = backMaterials.get(key)
+      if (backMat) {
+        if (color) backMat.emissive.copy(color)
+        else backMat.emissive.set(0)
+        backMat.emissiveIntensity = intensity * 0.75
+      }
     }
-  }, [materials, partStates, risk, focused, structuralOuter, hasSubparts])
+  }, [materials, backMaterials, partStates, risk, focused, structuralOuter, hasSubparts])
 
   useLayoutEffect(() => {
     for (const [key, material] of materials) {
@@ -392,13 +420,29 @@ function AtlasStructure({
       if (!state) continue
       material.opacity = state.alpha
       material.depthWrite = state.depthWrite
+      const prevClipped = Boolean(material.clippingPlanes?.length)
+      if (prevClipped !== shouldClip) {
+        material.clippingPlanes = shouldClip ? [sharedClipPlane] : []
+        material.needsUpdate = true
+      }
       if (material.transparent !== state.transparent) {
         material.transparent = state.transparent
         material.needsUpdate = true
       }
+      const backMat = backMaterials.get(key)
+      if (backMat) {
+        backMat.opacity = state.alpha * backOpacityFactor
+        backMat.depthWrite = false
+        backMat.transparent = true
+        const prevBackClipped = Boolean(backMat.clippingPlanes?.length)
+        if (prevBackClipped !== shouldClip) {
+          backMat.clippingPlanes = shouldClip ? [sharedClipPlane] : []
+          backMat.needsUpdate = true
+        }
+      }
     }
     if (!drawn && useAppStore.getState().hoveredTarget?.structureId === id) setHoveredTarget(null)
-  }, [drawn, id, materials, partStates, setHoveredTarget])
+  }, [drawn, id, materials, backMaterials, partStates, setHoveredTarget, shouldClip, sharedClipPlane, backOpacityFactor])
 
   if (!drawn) {
     return mvdHost ? <MvdDeformationDriver parts={parts} activeMvd={activeMvd} reducedMotion={reducedMotion} /> : null
@@ -442,20 +486,35 @@ function AtlasStructure({
     >
       {mvdHost && <MvdDeformationDriver parts={parts} activeMvd={activeMvd} reducedMotion={reducedMotion} />}
       {pulsingMaterials.length > 0 && <RiskPulse materials={pulsingMaterials} />}
-      {parts.map((part) => {
+      {parts.flatMap((part) => {
         const useVertex = !performanceMode && part.geometry.hasAttribute('color')
         const partKey = hasSubparts ? (part.userData.partId as string | undefined) ?? '' : ''
         const state = partStates.get(partKey)
         const alpha = state?.alpha ?? baseAlpha
-        if (alpha <= 0.015) return null
+        if (alpha <= 0.015) return []
         const isolatedTarget = state?.isolatedTarget ?? false
-        return (
+        const matKey = makeMaterialKey(partKey, useVertex)
+        const frontOrder = isolatedTarget ? 1 : order * 2 + 1
+        const backOrder = order * 2
+        const backMaterial = canDualPass && state?.transparent && alpha < 0.96 ? backMaterials.get(matKey) : undefined
+        const nodes = []
+        if (backMaterial) {
+          nodes.push(
+            <mesh key={`${part.uuid}-back`} name={`${id}-back`}
+              geometry={part.geometry} material={backMaterial}
+              raycast={() => null}
+              matrix={part.matrixWorld} matrixAutoUpdate={false} dispose={null}
+              renderOrder={backOrder} />,
+          )
+        }
+        nodes.push(
           <mesh key={part.uuid} name={hasSubparts && partKey ? partKey : id}
-            geometry={part.geometry} material={materials.get(makeMaterialKey(partKey, useVertex))}
+            geometry={part.geometry} material={materials.get(matKey)}
             userData={{ ...part.userData, pickThrough: order > 0 && alpha < 0.7 }}
             matrix={part.matrixWorld} matrixAutoUpdate={false} dispose={null}
-            renderOrder={isolatedTarget ? 0 : order} />
+            renderOrder={frontOrder} />,
         )
+        return nodes
       })}
     </group>
   )
@@ -468,7 +527,7 @@ function mirrorCatalogId(id: string, reflected: boolean) {
   return id
 }
 
-export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen }: {
+export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen, sharedClipPlane }: {
   step: CorridorStep | undefined
   reflected: boolean
   surgeon: boolean
@@ -477,6 +536,7 @@ export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performan
   opening: BoneOpening | null
   drillingOpening: BoneOpening | null
   worldToSpecimen: THREE.Matrix4
+  sharedClipPlane: THREE.Plane
 }) {
   const { models } = useAtlasLoadState(true)
   const focusedTarget = useAppStore((state) => state.focusedTarget)
@@ -487,6 +547,9 @@ export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performan
   const selectedScenarioId = useAppStore((state) => state.selectedScenarioId)
   const mvdSubtype = useAppStore((state) => state.mvdSubtype)
   const depthCueEnabled = useAppStore((state) => state.depthCueEnabled)
+  const dualPassShells = useAppStore((state) => state.dualPassShells)
+  const clipPlaneMode = useAppStore((state) => state.clipPlaneMode)
+  const clipKeepNeurovascular = useAppStore((state) => state.clipKeepNeurovascular)
   const sharedDepthUniforms = useMemo(() => createSharedDepthCueUniforms(), [])
   const activeMvd = useMemo<{ subtype: MvdSubtype; side: MvdSide } | null>(
     () => (mode === 'study' && selectedScenarioId === 'mvd-tn-hfs'
@@ -504,10 +567,12 @@ export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performan
       <DepthCueUniformSync uniforms={sharedDepthUniforms} enabled={depthCueEnabled} />
       {ANATOMY_CATALOG.map((meta) => {
         const model = models.get(meta.id)
+        const shouldClip = clipPlaneMode !== 'off' && !(clipKeepNeurovascular && isNeurovascularLayer(meta.layer))
         return model && <AtlasStructure key={meta.id} meta={meta} model={model} surgeon={surgeon}
           focused={focus.has(meta.id)} risk={risks.has(meta.id)} attenuated={hasFocus && !focus.has(meta.id) && !risks.has(meta.id)}
           focusedTarget={focusedTarget} hiddenTargets={hiddenTargets} multiSelectedTargets={multiSelectedTargets}
           anyIsolated={anyIsolated} isolationLevel={isolationLevel} activeMvd={activeMvd} sharedDepthUniforms={sharedDepthUniforms}
+          dualPassShells={dualPassShells} sharedClipPlane={sharedClipPlane} shouldClip={shouldClip}
           {...{ reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen }} />
       })}
     </group>

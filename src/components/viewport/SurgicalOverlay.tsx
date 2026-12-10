@@ -15,7 +15,7 @@ const brass = '#C9A46A'
 const terracotta = '#C96D43'
 const incisionColor = '#7B4BC9'
 const corridorColor = '#5FB3B3'
-const order = 10
+const order = 20
 const up = new THREE.Vector3(0, 1, 0)
 const forward = new THREE.Vector3(0, 0, 1)
 const burrHoleDisc = new THREE.CircleGeometry(0.04, 30)
@@ -493,7 +493,7 @@ export function SurgicalOverlay({
     <group renderOrder={order}>
       {showHairline && hairlinePoints.length > 0 && (
         <Line points={hairlinePoints} color="#9E8B78" dashed dashSize={0.032} gapSize={0.022}
-          lineWidth={1.2} transparent opacity={0.72} depthWrite={false} renderOrder={9} />
+          lineWidth={1.2} transparent opacity={0.72} depthWrite={false} renderOrder={19} />
       )}
       <SurgicalSurface {...{ approach, geometry, reflected, showIncision, showBoneOverlay, showGuideLines, open, showLandmarks, showSulcalKeypoints }} />
       {showCorridor && <Corridor approach={approach} start={entry} target={lesion.centerRas} ratio={depthRatio} lesionRadius={lesion.radiusMm} surgeon={surgeon} reflected={reflected} />}

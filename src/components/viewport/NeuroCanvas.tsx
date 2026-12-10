@@ -21,6 +21,7 @@ export default function NeuroCanvas({ fallback, ...sceneProps }: ComponentProps<
     <Canvas dpr={performanceMode ? 1 : [1, 1.5]} events={atlasEvents} camera={canvasCamera}
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
       onCreated={({ gl }) => {
+        gl.localClippingEnabled = true
         if (!useAppStore.getState().performanceModeManual && isSoftwareOrWeakRenderer(gl.getContext())) {
           setPerformanceMode(true, false)
         }

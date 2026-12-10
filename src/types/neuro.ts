@@ -11,6 +11,7 @@ export type CameraPreset = 'overview' | 'anterior' | 'lateral' | 'basal' | 'post
 export type AppMode = 'study' | 'free' | 'selftest'
 export type ReviewStatus = 'draft' | 'surgeon-verified'
 export type InteractionMode = 'focus' | 'hide' | 'multi'
+export type ClipPlaneMode = 'off' | 'axial' | 'coronal' | 'sagittal' | 'corridor'
 
 export interface NeurovascularSubpartMeta {
   partId: string
