@@ -15,7 +15,15 @@ const priorityIds = [
   'thalamus_right', 'thalamus_left', 'hippocampus_right', 'hippocampus_left', 'corpus_callosum',
 ]
 
-type AtlasEntry = Pick<(typeof manifest.structures)[number], 'id' | 'file'>
+type AtlasEntry = Pick<(typeof manifest.structures)[number], 'id' | 'file'> &
+  Partial<Pick<(typeof manifest.structures)[number], 'vertices' | 'faces' | 'centroidRas'>>
+
+export function atlasAssetUrl(entry: AtlasEntry, baseUrl = import.meta.env.BASE_URL): string {
+  const query = entry.vertices !== undefined && entry.faces !== undefined
+    ? `?v=${entry.vertices}-${entry.faces}-${(entry.centroidRas ?? []).map((value) => Math.round(value * 10)).join('_')}`
+    : ''
+  return `${baseUrl}assets/atlas/${entry.file}${query}`
+}
 
 export function orderAtlasEntries<T extends AtlasEntry>(entries: readonly T[]): T[] {
   const priority = new Map(priorityIds.map((id, index) => [id, index]))
@@ -67,10 +75,11 @@ async function createLoader() {
   return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 }
 
-async function loadEntry({ id, file }: AtlasEntry) {
+async function loadEntry(entry: AtlasEntry) {
+  const { id } = entry
   try {
     const gltfLoader = await (loader ??= createLoader())
-    const { scene } = await gltfLoader.loadAsync(`${import.meta.env.BASE_URL}assets/atlas/${file}`)
+    const { scene } = await gltfLoader.loadAsync(atlasAssetUrl(entry))
     models.set(id, scene)
   } catch {
     failedIds.add(id)

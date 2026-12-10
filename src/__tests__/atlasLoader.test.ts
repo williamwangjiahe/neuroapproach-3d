@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import { expect, it } from 'vitest'
 import manifest from '../../public/assets/atlas/manifest.json'
-import { orderAtlasEntries, useAtlasLoadState } from '../components/viewport/atlasLoader'
+import { atlasAssetUrl, orderAtlasEntries, useAtlasLoadState } from '../components/viewport/atlasLoader'
 
 it('starts atlas requests in priority order and leaves new structures after the named tiers', () => {
   const fallback = { id: 'new_structure', file: 'new_structure.glb' }
@@ -25,4 +25,12 @@ it('returns a stable empty snapshot while loading is disabled', () => {
   rerender()
   expect(result.current).toBe(initial)
   unmount()
+})
+
+it('appends per-structure geometry versions to manifest GLB URLs', () => {
+  const posterior = manifest.structures.find(({ id }) => id === 'arteries_posterior')!
+  expect(atlasAssetUrl(posterior, '/')).toBe(
+    `/assets/atlas/${posterior.file}?v=${posterior.vertices}-${posterior.faces}-${posterior.centroidRas.map((v) => Math.round(v * 10)).join('_')}`,
+  )
+  expect(atlasAssetUrl({ id: 'custom', file: 'custom.glb' }, './')).toBe('./assets/atlas/custom.glb')
 })

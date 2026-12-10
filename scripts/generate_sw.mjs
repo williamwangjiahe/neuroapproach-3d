@@ -14,10 +14,22 @@ for (const path of files) {
   const contents = await readFile(join(dist, path))
   hash.update(`${path}\0${contents.length}\0`).update(contents)
 }
+const manifest = JSON.parse(await readFile(join(dist, 'assets/atlas/manifest.json'), 'utf8'))
+const versionByFile = new Map(
+  manifest.structures.map((entry) => [
+    entry.file,
+    `?v=${entry.vertices}-${entry.faces}-${(entry.centroidRas ?? []).map((value) => Math.round(value * 10)).join('_')}`,
+  ]),
+)
 const version = hash.digest('hex').slice(0, 12)
 const shell = ['./', './index.html', './icon.png', './manifest.webmanifest',
   ...files.filter((path) => /^assets\/[^/]+\.(js|css)$/.test(path)).map((path) => `./${path}`)]
-const atlas = files.filter((path) => /^assets\/atlas\/([^/]+\.glb|manifest\.json)$/i.test(path)).map((path) => `./${path}`)
+const atlas = files
+  .filter((path) => /^assets\/atlas\/([^/]+\.glb|manifest\.json)$/i.test(path))
+  .map((path) => {
+    const file = path.split('/').pop()
+    return `./${path}${versionByFile.get(file) ?? ''}`
+  })
 
 await writeFile(join(dist, 'sw.js'), `const CACHE_VERSION = ${JSON.stringify(version)}
 const SHELL_ASSETS = ${JSON.stringify(shell, null, 2)}
