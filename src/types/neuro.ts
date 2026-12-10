@@ -10,6 +10,7 @@ export type LesionCategory = 'tumor' | 'hemorrhage' | 'aneurysm' | 'avm' | 'trau
 export type CameraPreset = 'overview' | 'anterior' | 'lateral' | 'basal' | 'posterior' | 'surgeon-eye'
 export type AppMode = 'study' | 'free' | 'selftest'
 export type ReviewStatus = 'draft' | 'surgeon-verified'
+export type InteractionMode = 'focus' | 'hide' | 'multi'
 
 export interface NeurovascularSubpartMeta {
   partId: string

@@ -196,9 +196,35 @@ it('supports side mirroring, structure isolation focus, MVD subtypes, and compar
   expect(useAppStore.getState().focusedStructureId).toBeNull()
 
   fireEvent.click(screen.getByRole('button', { name: /^三叉神经痛与面肌痉挛微血管减压/ }))
+  expect(screen.getByText(/SCA 压迫 V 根 REZ/)).toBeDefined()
   expect(screen.getByRole('button', { name: '面神经 VII 根' })).toBeDefined()
   fireEvent.click(screen.getByRole('button', { name: '面神经 VII 根' }))
   expect(useAppStore.getState().mvdSubtype).toBe('hfs')
+  expect(screen.getByText(/AICA 压迫 VII 根 REZ/)).toBeDefined()
+
+  // Verify interaction modes (hide / multi-select) and HUD management trays
+  const hideBtn = viewport.getByRole('button', { name: /^隐藏/ })
+  const multiBtn = viewport.getByRole('button', { name: /^多选/ })
+  fireEvent.click(hideBtn)
+  expect(useAppStore.getState().interactionMode).toBe('hide')
+  fireEvent.click(multiBtn)
+  expect(useAppStore.getState().interactionMode).toBe('multi')
+
+  fireEvent.change(finder, { target: { value: 'arteries_willis_anterior::right-ica-c6-ophthalmic' } })
+  fireEvent.click(screen.getByRole('button', { name: '加入对比' }))
+  fireEvent.change(finder, { target: { value: 'arteries_willis_anterior::right-anterior-choroidal-artery' } })
+  fireEvent.click(screen.getByRole('button', { name: '加入对比' }))
+  expect(viewport.getByRole('region', { name: '多选结构对比' })).toBeDefined()
+  fireEvent.click(viewport.getByRole('button', { name: '仅显已选' }))
+  expect(useAppStore.getState().isolationLevel).toBe(1)
+
+  fireEvent.click(viewport.getByRole('button', { name: '隐藏此解剖结构' }))
+  expect(viewport.getByRole('region', { name: '已隐藏结构管理' })).toBeDefined()
+  expect(useAppStore.getState().multiSelectedTargets).toHaveLength(1)
+  fireEvent.click(viewport.getByRole('button', { name: /全部恢复/ }))
+  expect(useAppStore.getState().hiddenTargets).toEqual([])
+  fireEvent.click(viewport.getByRole('button', { name: '清空' }))
+  expect(useAppStore.getState().multiSelectedTargets).toEqual([])
 
   fireEvent.click(screen.getByRole('button', { name: /^侧脑室三角区病变与第三脑室胶样囊肿/ }))
   fireEvent.click(screen.getByRole('button', { name: /前半球间入路/ }))

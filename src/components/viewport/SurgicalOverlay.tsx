@@ -7,6 +7,7 @@ import { useAppStore } from '../../store/useAppStore'
 import type { CustomLesion, RasPoint3D, ReachRegionPrimitive, SurgicalApproach } from '../../types/neuro'
 import { reflectRas } from '../labData'
 import { Term } from '../Term'
+import { MVD_PROFILES } from './mvdDeformation'
 import { getCorridorWaypointsRas, getReachRegionMatrix, type getSurgicalGeometry, world } from './surgicalGeometry'
 import { ProjectedLabel } from './ViewportLabels'
 
@@ -364,13 +365,28 @@ export function LesionMesh({ lesion, reflected = false }: { lesion: CustomLesion
           </mesh>
         </>
       )}
-      {lesion.category === 'functional' && (
-        <mesh renderOrder={order}>
-          <torusGeometry args={[0.77, 0.15, 14, 40]} />
-          <meshStandardMaterial color="#F08A3C" emissive="#F08A3C" emissiveIntensity={0.25} roughness={0.42} />
-        </mesh>
-      )}
+      {lesion.category === 'functional' && <MvdFunctionalCue />}
     </group>
+  )
+}
+
+function MvdFunctionalCue() {
+  const mode = useAppStore((state) => state.mode)
+  const selectedScenarioId = useAppStore((state) => state.selectedScenarioId)
+  const mvdSubtype = useAppStore((state) => state.mvdSubtype)
+  const showCue = mode === 'study' && selectedScenarioId === 'mvd-tn-hfs'
+  return (
+    <>
+      <mesh renderOrder={order}>
+        <torusGeometry args={[0.77, 0.15, 14, 40]} />
+        <meshStandardMaterial color="#F08A3C" emissive="#F08A3C" emissiveIntensity={0.28} roughness={0.42} />
+      </mesh>
+      {showCue && (
+        <ProjectedLabel position={[0, 1.35, 0]} zIndex={9}>
+          <span className="landmark-label mvd-rez-label"><Term text={MVD_PROFILES[mvdSubtype].bannerLabel} /></span>
+        </ProjectedLabel>
+      )}
+    </>
   )
 }
 

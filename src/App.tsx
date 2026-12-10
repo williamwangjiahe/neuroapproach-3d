@@ -4,6 +4,7 @@ import { LeftControlPanel } from './components/LeftControlPanel'
 import { RightClinicalPanel } from './components/RightClinicalPanel'
 import { approachesById, freeCorridorSteps, reflectRas } from './components/labData'
 import { NeuroViewport } from './components/viewport/NeuroViewport'
+import { MVD_PROFILES } from './components/viewport/mvdDeformation'
 import { getActiveEntryRas } from './components/viewport/surgicalGeometry'
 import { LESION_SCENARIOS } from './data/scenarios'
 import { subpartsById } from './data/neurovascularSubparts'
@@ -106,7 +107,7 @@ export default function App() {
       domeDirectionRas: scenario.domeDirectionRas,
     }
     if (scenario.id === 'mvd-tn-hfs' && recommendation.approachId === 'retrosigmoid') {
-      base.centerRas = mvdSubtype === 'tn' ? [20.5, -18.5, -29] : [21, -22.5, -39]
+      base.centerRas = [...MVD_PROFILES[mvdSubtype].rezRightRas]
     } else if ('targetOverrideRas' in recommendation && recommendation.targetOverrideRas) {
       base.centerRas = [...recommendation.targetOverrideRas]
       if (recommendation.targetOverrideRadiusMm) base.radiusMm = recommendation.targetOverrideRadiusMm

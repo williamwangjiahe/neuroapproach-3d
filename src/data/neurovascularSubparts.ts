@@ -74,16 +74,27 @@ const mcaSeeds: readonly SubpartSeed[] = [
   ['MCA M3 rolandic opercular', '大脑中动脉 M3 中央岛盖支', 'rolandic opercular M3 branch', '邻近中央沟下端感觉运动区皮质，损伤可导致对侧运动或感觉障碍。'],
   ['MCA M3 temporal opercular', '大脑中动脉 M3 颞岛盖支', 'temporal opercular M3 branch', '邻近颞上回岛盖内侧面，经外侧裂分离颞盖时易受牵拉或热损伤。'],
   ['MCA M3 parietal opercular', '大脑中动脉 M3 顶岛盖支', 'parietal opercular M3 branch', '贴附顶叶岛盖向外侧裂后上缘行走，优势半球侧邻近角回及缘上回语言网络。'],
+  ['MCA M4 frontal cortical', '大脑中动脉 M4 额叶皮层支', 'frontal cortical M4 branch', '跨出外侧裂后行于额下回、额中回凸面软膜下隙，构成眶前额叶及前语言区皮质终末供血动脉。'],
+  ['MCA M4 rolandic cortical', '大脑中动脉 M4 中央区皮层支', 'rolandic cortical M4 branch', '沿中央前、后回凸面沟回浅出走形，经额顶凸面造瘘或硬膜切开须保护跨行运动区皮质支。'],
+  ['MCA M4 temporal cortical', '大脑中动脉 M4 颞叶皮层支', 'temporal cortical M4 branch', '越过外侧裂下缘供应颞上、颞中回外侧皮质，动静脉畸形手术须区分终末入巢支与正常跨行支。'],
+  ['MCA M4 parietal cortical', '大脑中动脉 M4 顶叶皮层支', 'parietal cortical M4 branch', '向外上斜行供应顶下小叶、缘上回及角回凸面皮质，侧脑室三角区经皮质入路应避让主要皮质干。'],
 ]
 
 export const NEUROVASCULAR_SUBPARTS: NeurovascularSubpartMeta[] = [
   ...bilateral('arteries_willis_anterior', [
-    ['ICA cavernous, clinoid and supraclinoid', '颈内动脉海绵窦段、床突段及床突上段', 'cavernous, clinoid and supraclinoid internal carotid artery', '单个复合网格，涵盖海绵窦旁、床突段与床突上段，近端与远端硬膜环构成本段控制边界。'],
+    ['ICA C1 cervical', '颈内动脉 C1 颈段', 'cervical C1 segment of internal carotid artery', '自颈总动脉分叉上行至颅底颈动脉管外口，无分支，近颅底段紧邻颈静脉孔后组脑神经及颈内静脉。'],
+    ['ICA C2 petrous', '颈内动脉 C2 岩段', 'petrous C2 segment of internal carotid artery', '穿行颞骨岩部颈动脉管内，分垂直部、膝部与水平部，构成了 Glasscock 与 Kawase 前岩骨磨除三角的外后安全界。'],
+    ['ICA C3 lacerum', '颈内动脉 C3 破裂孔段', 'lacerum C3 segment of internal carotid artery', '经岩舌韧带后内侧越过破裂孔上方纤维软骨转向海绵窦，经鼻扩展斜坡与岩尖显露需识别此弯。'],
+    ['ICA C4 cavernous', '颈内动脉 C4 海绵窦段', 'cavernous C4 segment of internal carotid artery', '穿行海绵窦内并依次呈后垂直部、后弯、水平部及前弯，外下方紧贴展神经，表面发出脑膜垂体干。'],
+    ['ICA C5 clinoid', '颈内动脉 C5 床突段', 'clinoid C5 segment of internal carotid artery', '位于近端硬膜环与远端硬膜环之间并紧贴前床突内侧壁，硬膜外磨除前床突是暴露此段与床突旁动脉瘤的关键。'],
+    ['ICA C6 ophthalmic', '颈内动脉 C6 眼段', 'ophthalmic C6 segment of internal carotid artery', '自远端硬膜环起至后交通动脉起始近侧，向前内发出眼动脉并向内侧发出垂体上动脉穿支。'],
+    ['ICA C7 communicating', '颈内动脉 C7 交通段', 'communicating C7 segment of internal carotid artery', '自后交通动脉起点延至分叉为大脑前与大脑中动脉，先后发出后交通动脉与脉络膜前动脉。'],
     ['ACA A1', '大脑前动脉 A1 交通前段', 'precommunicating A1 segment', '自颈内动脉分叉向内前方越过视神经与视交叉上方走向前交通复合体。'],
     ['ACA A2', '大脑前动脉 A2 交通后段', 'postcommunicating A2 segment', '自前交通动脉起在终板前方沿纵裂向胼胝体膝部升行，前交通夹闭需保护双侧 A2。'],
     ['ACA A3 pericallosal', '大脑前动脉 A3 胼周段', 'pericallosal A3 segment', '绕行胼胝体膝部与体部，前纵裂入路分离大脑镰下缘及扣带回时常首先显露。'],
     ['PComA', '后交通动脉', 'posterior communicating artery', '连接颈内动脉与大脑后动脉 P1/P2 交界，沿同侧动眼神经上方及内侧走行。'],
-    ['Proximal intracranial ophthalmic artery', '眼动脉颅内起始段', 'proximal intracranial ophthalmic artery', '起自床突上段颈内动脉前内侧壁并位于视神经下方，前床突切除及管内减压需重点保护。'],
+    ['Anterior choroidal artery', '脉络膜前动脉', 'anterior choroidal artery', '起自颈内动脉 C7 交通段后外侧壁并沿视束下外侧经脉络裂入侧脑室脉络丛，供应内囊后肢及视束，误伤可致偏瘫与对侧偏盲。'],
+    ['Proximal intracranial ophthalmic artery', '眼动脉颅内起始段', 'proximal intracranial ophthalmic artery', '起自颈内动脉 C6 眼段前内侧壁并位于视神经下方，前床突切除及管内减压需重点保护。'],
   ]),
   ...midline('arteries_willis_anterior', [
     ['AComA', '前交通动脉', 'anterior communicating artery', '连接双侧 A1/A2 交界，背面发出细小下丘脑及视交叉穿支，动脉瘤夹闭需避开后方穿支。'],

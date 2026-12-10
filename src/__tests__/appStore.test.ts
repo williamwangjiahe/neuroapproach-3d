@@ -142,4 +142,50 @@ describe('application store', () => {
       pickedApproachId: null, pickedRiskIds: [], submitted: false, completedCount: 1, correctCount: 1,
     })
   })
+
+  it('manages interactionMode, click-to-hide stripping, and multi-select comparison state', () => {
+    const store = useAppStore.getState()
+    const optic = { kind: 'structure', structureId: 'cn2_optic' } as const
+    const opticLeft = { kind: 'part', structureId: 'cn2_optic', partId: 'cn2_optic::left-cn-ii-optic-nerve' } as const
+    const icaC6Right = { kind: 'part', structureId: 'arteries_willis_anterior', partId: 'arteries_willis_anterior::right-ica-c6-ophthalmic' } as const
+    const achaRight = { kind: 'part', structureId: 'arteries_willis_anterior', partId: 'arteries_willis_anterior::right-anterior-choroidal-artery' } as const
+
+    expect(store.interactionMode).toBe('focus')
+    store.setInteractionMode('hide')
+    expect(useAppStore.getState().interactionMode).toBe('hide')
+
+    store.setFocusedTarget(opticLeft)
+    store.setHoveredTarget(opticLeft)
+    store.hideTarget(opticLeft)
+    expect(useAppStore.getState()).toMatchObject({
+      hiddenTargets: [opticLeft],
+      focusedTarget: null,
+      hoveredTarget: null,
+    })
+
+    // Hiding parent collapses child parts and ignores invalid targets
+    store.hideTarget(optic)
+    store.hideTarget({ kind: 'structure', structureId: 'nonexistent_structure' })
+    expect(useAppStore.getState().hiddenTargets).toEqual([optic])
+
+    store.unhideTarget(optic)
+    expect(useAppStore.getState().hiddenTargets).toEqual([])
+
+    store.setInteractionMode('multi')
+    store.toggleMultiSelectTarget(icaC6Right)
+    store.toggleMultiSelectTarget(achaRight)
+    expect(useAppStore.getState().multiSelectedTargets).toEqual([icaC6Right, achaRight])
+    expect(useAppStore.getState().isolationLevel).toBeGreaterThan(0)
+
+    store.removeMultiSelectTarget(icaC6Right)
+    expect(useAppStore.getState().multiSelectedTargets).toEqual([achaRight])
+
+    store.clearMultiSelectTargets()
+    expect(useAppStore.getState()).toMatchObject({ multiSelectedTargets: [], isolationLevel: 0 })
+
+    store.hideTarget(icaC6Right)
+    store.hideTarget(achaRight)
+    store.unhideAllTargets()
+    expect(useAppStore.getState().hiddenTargets).toEqual([])
+  })
 })

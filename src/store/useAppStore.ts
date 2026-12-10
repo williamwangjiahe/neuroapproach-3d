@@ -5,7 +5,9 @@ import { ANATOMY_CATALOG, ANATOMY_LAYERS } from '../data/anatomyCatalog'
 import { SURGICAL_APPROACHES } from '../data/approaches'
 import { subpartsById } from '../data/neurovascularSubparts'
 import { CORRIDOR_DEPTH_RATIOS, LESION_SCENARIOS } from '../data/scenarios'
-import type { AnatomyLayerId, AppMode, CameraPreset, CustomLesion, PoseAdjust, PositioningMode, RasPoint3D, SelectionTarget } from '../types/neuro'
+import type {
+  AnatomyLayerId, AppMode, CameraPreset, CustomLesion, InteractionMode, PoseAdjust, PositioningMode, RasPoint3D, SelectionTarget,
+} from '../types/neuro'
 
 type RightTab = 'comparison' | 'craniotomy' | 'corridor'
 type DepthStepIndex = 0 | 1 | 2 | 3
@@ -51,6 +53,9 @@ interface AppState extends VerificationState {
   focusedStructureId: string | null
   hoveredTarget: SelectionTarget | null
   focusedTarget: SelectionTarget | null
+  interactionMode: InteractionMode
+  hiddenTargets: SelectionTarget[]
+  multiSelectedTargets: SelectionTarget[]
   isolationLevel: number
   mirrorSide: boolean
   showSulcalKeypoints: boolean
@@ -86,6 +91,13 @@ interface AppState extends VerificationState {
   setFocusedStructureId: (id: string | null) => void
   setHoveredTarget: (target: SelectionTarget | null) => void
   setFocusedTarget: (target: SelectionTarget | null) => void
+  setInteractionMode: (mode: InteractionMode) => void
+  hideTarget: (target: SelectionTarget) => void
+  unhideTarget: (target: SelectionTarget) => void
+  unhideAllTargets: () => void
+  toggleMultiSelectTarget: (target: SelectionTarget) => void
+  removeMultiSelectTarget: (target: SelectionTarget) => void
+  clearMultiSelectTargets: () => void
   setIsolationLevel: (level: number) => void
   setMirrorSide: (mirrored: boolean) => void
   setShowSulcalKeypoints: (visible: boolean) => void
@@ -129,6 +141,35 @@ export function sameSelectionTarget(a: SelectionTarget | null, b: SelectionTarge
   if (a === b) return true
   if (!a || !b || a.kind !== b.kind || a.structureId !== b.structureId) return false
   return a.kind === 'structure' || (b.kind === 'part' && a.partId === b.partId)
+}
+
+export function selectionTargetKey(target: SelectionTarget): string {
+  return target.kind === 'part' ? `part:${target.partId}` : `structure:${target.structureId}`
+}
+
+export function isTargetHidden(
+  hiddenTargets: readonly SelectionTarget[],
+  structureId: string,
+  partId?: string,
+): boolean {
+  return hiddenTargets.some((item) =>
+    item.structureId === structureId && (item.kind === 'structure' || (partId !== undefined && item.partId === partId)),
+  )
+}
+
+export function isTargetMultiSelected(
+  selectedTargets: readonly SelectionTarget[],
+  structureId: string,
+  partId?: string,
+): boolean {
+  return selectedTargets.some((item) =>
+    item.structureId === structureId && (item.kind === 'structure' || (partId !== undefined && item.partId === partId)),
+  )
+}
+
+function targetCovers(parent: SelectionTarget, candidate: SelectionTarget | null): boolean {
+  if (!candidate || parent.structureId !== candidate.structureId) return false
+  return parent.kind === 'structure' || (candidate.kind === 'part' && parent.partId === candidate.partId)
 }
 
 function isValidSelectionTarget(target: SelectionTarget): boolean {
@@ -221,6 +262,9 @@ export const useAppStore = create<AppState>()(persist(
     focusedStructureId: null,
     hoveredTarget: null,
     focusedTarget: null,
+    interactionMode: 'focus',
+    hiddenTargets: [],
+    multiSelectedTargets: [],
     isolationLevel: 0,
     mirrorSide: false,
     showSulcalKeypoints: false,
@@ -320,7 +364,72 @@ export const useAppStore = create<AppState>()(persist(
       set((state) => ({
         focusedTarget: target,
         focusedStructureId: target?.structureId ?? null,
-        isolationLevel: target === null ? 0 : state.isolationLevel,
+        isolationLevel: target === null && state.multiSelectedTargets.length === 0 ? 0 : state.isolationLevel,
+      }))
+    },
+    setInteractionMode: (interactionMode) => set({ interactionMode }),
+    hideTarget: (target) => {
+      if (!isValidSelectionTarget(target)) return
+      set((state) => {
+        if (state.hiddenTargets.some((item) => targetCovers(item, target))) return state
+        const nextHidden = target.kind === 'structure'
+          ? [...state.hiddenTargets.filter((item) => item.structureId !== target.structureId), target]
+          : [...state.hiddenTargets, target]
+        const nextMulti = state.multiSelectedTargets.filter((item) => !targetCovers(target, item))
+        const clearHover = targetCovers(target, state.hoveredTarget)
+        const clearFocus = targetCovers(target, state.focusedTarget)
+        return {
+          hiddenTargets: nextHidden,
+          multiSelectedTargets: nextMulti,
+          hoveredTarget: clearHover ? null : state.hoveredTarget,
+          hoveredStructureId: clearHover ? null : state.hoveredStructureId,
+          focusedTarget: clearFocus ? null : state.focusedTarget,
+          focusedStructureId: clearFocus ? null : state.focusedStructureId,
+          isolationLevel: (clearFocus ? null : state.focusedTarget) === null && nextMulti.length === 0 ? 0 : state.isolationLevel,
+        }
+      })
+    },
+    unhideTarget: (target) => {
+      set((state) => ({
+        hiddenTargets: state.hiddenTargets.filter((item) => !sameSelectionTarget(item, target)),
+      }))
+    },
+    unhideAllTargets: () => set({ hiddenTargets: [] }),
+    toggleMultiSelectTarget: (target) => {
+      if (!isValidSelectionTarget(target)) return
+      set((state) => {
+        const exists = state.multiSelectedTargets.some((item) => sameSelectionTarget(item, target))
+        if (exists) {
+          const next = state.multiSelectedTargets.filter((item) => !sameSelectionTarget(item, target))
+          return {
+            multiSelectedTargets: next,
+            isolationLevel: state.focusedTarget === null && next.length === 0 ? 0 : state.isolationLevel,
+          }
+        }
+        const filtered = target.kind === 'structure'
+          ? state.multiSelectedTargets.filter((item) => item.structureId !== target.structureId)
+          : state.multiSelectedTargets
+        const nextHidden = state.hiddenTargets.filter((item) => !targetCovers(item, target))
+        return {
+          multiSelectedTargets: [...filtered, target],
+          hiddenTargets: nextHidden,
+          isolationLevel: state.isolationLevel === 0 ? 0.55 : state.isolationLevel,
+        }
+      })
+    },
+    removeMultiSelectTarget: (target) => {
+      set((state) => {
+        const next = state.multiSelectedTargets.filter((item) => !sameSelectionTarget(item, target))
+        return {
+          multiSelectedTargets: next,
+          isolationLevel: state.focusedTarget === null && next.length === 0 ? 0 : state.isolationLevel,
+        }
+      })
+    },
+    clearMultiSelectTargets: () => {
+      set((state) => ({
+        multiSelectedTargets: [],
+        isolationLevel: state.focusedTarget === null ? 0 : state.isolationLevel,
       }))
     },
     setHoveredStructureId: (id) => {

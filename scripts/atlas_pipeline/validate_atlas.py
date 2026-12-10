@@ -131,6 +131,7 @@ def _check_registration(geometry, registration):
 
     brainstem = geometry["brainstem"][0]
     cerebellum = geometry["cerebellum"][0]
+    brainstem_attached_groups = {"cn3_4_6_ocular", "cn5_trigeminal", "cn7_8_cpa", "cn9_12_lower"}
     check_groups = [
         ("arteries_posterior", geometry["arteries_posterior"][1].items()),
         ("cn3_4_6_ocular", geometry["cn3_4_6_ocular"][1].items()),
@@ -150,16 +151,35 @@ def _check_registration(geometry, registration):
         offset = 0
         for group_id, items in check_groups:
             for part_name, part_mesh in items:
-                if np.any(part_mesh.bounds[1] < obs_min) or np.any(part_mesh.bounds[0] > obs_max):
-                    continue
+                is_cn_branch = group_id in brainstem_attached_groups and any(
+                    branch in part_name for branch in ("CN V1", "CN V2", "CN V3")
+                )
+                is_root_attached = (
+                    obs_name == "brainstem"
+                    and group_id in brainstem_attached_groups
+                    and not is_cn_branch
+                )
                 verts = part_mesh.vertices
+                if is_root_attached:
+                    start_pt = verts[-2]
+                    if not obs_mesh.contains(np.asarray([start_pt])).any():
+                        raise ValueError(f"{group_id}/{part_name} root origin is detached from brainstem")
+                    _, root_depth, _ = closest_point(obs_mesh, np.asarray([start_pt]))
+                    if root_depth[0] > 1.8:
+                        raise ValueError(f"{group_id}/{part_name} root origin sits {root_depth[0]:.2f} mm deep in brainstem (> 1.8 mm)")
+                    cisternal_mask = np.linalg.norm(verts - start_pt, axis=1) > 3.5
+                    verts = verts[cisternal_mask]
+                    if not len(verts):
+                        continue
+                if np.any(verts.max(axis=0) < obs_min) or np.any(verts.min(axis=0) > obs_max):
+                    continue
                 mask = np.all((verts >= obs_min) & (verts <= obs_max), axis=1)
                 if not mask.any():
                     continue
                 filtered = verts[mask]
                 batches.append(filtered)
                 end = offset + len(filtered)
-                slices.append((group_id, part_name, len(verts), offset, end))
+                slices.append((group_id, part_name, len(part_mesh.vertices), offset, end))
                 offset = end
         if not batches:
             continue
@@ -173,7 +193,7 @@ def _check_registration(geometry, registration):
                 raise ValueError(
                     f"{group_id}/{part_name} penetrates {obs_name} ({hits}/{total_verts} vertices inside)"
                 )
-    print("PASS posterior-fossa neurovascular clearance against brainstem, cerebellum, and skull base/cervical spine.")
+    print("PASS posterior-fossa neurovascular clearance and brainstem root attachment gates.")
     _check_new_neurovascular(geometry)
 
 
@@ -248,6 +268,16 @@ def _chunked_contains(obs_mesh, points):
 
 
 def _check_new_neurovascular(geometry):
+    ica_segments = (
+        "ICA C1 cervical", "ICA C2 petrous", "ICA C3 lacerum", "ICA C4 cavernous",
+        "ICA C5 clinoid", "ICA C6 ophthalmic", "ICA C7 communicating",
+    )
+    m4_branches = (
+        ("frontal opercular", "frontal cortical"),
+        ("rolandic opercular", "rolandic cortical"),
+        ("temporal opercular", "temporal cortical"),
+        ("parietal opercular", "parietal cortical"),
+    )
     new_nodes = [
         ("cn1_olfactory", "Left Olfactory bulb"),
         ("cn1_olfactory", "Right Olfactory bulb"),
@@ -255,35 +285,66 @@ def _check_new_neurovascular(geometry):
         ("cn1_olfactory", "Right Olfactory tract"),
         ("arteries_willis_anterior", "Left Proximal intracranial ophthalmic artery"),
         ("arteries_willis_anterior", "Right Proximal intracranial ophthalmic artery"),
+        ("arteries_willis_anterior", "Left Anterior choroidal artery"),
+        ("arteries_willis_anterior", "Right Anterior choroidal artery"),
         ("arteries_posterior", "Left Paramedian pontine artery, cisternal segment"),
         ("arteries_posterior", "Right Paramedian pontine artery, cisternal segment"),
         ("veins_dural_sinuses", "Left Parietal parasagittal bridging vein"),
         ("veins_dural_sinuses", "Right Parietal parasagittal bridging vein"),
     ]
+    for side in ("Left", "Right"):
+        for seg in ica_segments:
+            new_nodes.append(("arteries_willis_anterior", f"{side} {seg}"))
+        gid_mca = f"arteries_mca_{side.lower()}"
+        for _, m4 in m4_branches:
+            new_nodes.append((gid_mca, f"{side} MCA M4 {m4}"))
+
     allowed_junctions = {
         frozenset(("Left Olfactory bulb", "Left Olfactory tract")),
         frozenset(("Right Olfactory bulb", "Right Olfactory tract")),
-        frozenset(("Left Proximal intracranial ophthalmic artery", "Left ICA cavernous, clinoid and supraclinoid")),
-        frozenset(("Right Proximal intracranial ophthalmic artery", "Right ICA cavernous, clinoid and supraclinoid")),
         frozenset(("Left Paramedian pontine artery, cisternal segment", "Basilar artery")),
         frozenset(("Right Paramedian pontine artery, cisternal segment", "Basilar artery")),
         frozenset(("Left Parietal parasagittal bridging vein", "Superior sagittal sinus")),
         frozenset(("Right Parietal parasagittal bridging vein", "Superior sagittal sinus")),
     }
+    for side in ("Left", "Right"):
+        for a, b in zip(ica_segments[:-1], ica_segments[1:]):
+            allowed_junctions.add(frozenset((f"{side} {a}", f"{side} {b}")))
+        allowed_junctions.update({
+            frozenset((f"{side} ICA C4 cavernous", f"{side} Cavernous sinus")),
+            frozenset((f"{side} ICA C5 clinoid", f"{side} Cavernous sinus")),
+            frozenset((f"{side} Proximal intracranial ophthalmic artery", f"{side} ICA C6 ophthalmic")),
+            frozenset((f"{side} ICA C6 ophthalmic", f"{side} PComA")),
+            frozenset((f"{side} ICA C7 communicating", f"{side} PComA")),
+            frozenset((f"{side} ICA C7 communicating", f"{side} Anterior choroidal artery")),
+            frozenset((f"{side} ICA C7 communicating", f"{side} ACA A1")),
+            frozenset((f"{side} ICA C7 communicating", f"{side} MCA M1")),
+        })
+        for m3, m4 in m4_branches:
+            allowed_junctions.add(frozenset((f"{side} MCA M3 {m3}", f"{side} MCA M4 {m4}")))
+
     solid_obstacles = [
         ("brainstem", geometry["brainstem"][0]),
         ("cerebellum", geometry["cerebellum"][0]),
         ("skull_base", geometry["skull_base"][0]),
         ("skull_vault", geometry["skull_vault"][0]),
+        ("cervical_spine", geometry["cervical_spine"][0]),
         ("dura_falx_tentorium", geometry["dura_falx_tentorium"][0]),
         ("cortex_left", geometry["cortex_left"][0]),
         ("cortex_right", geometry["cortex_right"][0]),
     ]
+    # Petrous ICA (C2) traverses the intraosseous temporal carotid canal in skull_vault;
+    # supraclinoid ICA (C6/C7) and proximal AChA origin sit within fsaverage5's closed medial-wall cap.
+    cortex_cisternal_cap_exempt = {"ICA C6 ophthalmic", "ICA C7 communicating", "Anterior choroidal artery"}
     for group_id, node_name in new_nodes:
         mesh = geometry[group_id][1].get(node_name)
         if mesh is None:
             raise ValueError(f"missing expected neurovascular node {group_id}/{node_name}")
         for obs_name, obs_mesh in solid_obstacles:
+            if "ICA C2 petrous" in node_name and obs_name == "skull_vault":
+                continue
+            if obs_name.startswith("cortex_") and any(item in node_name for item in cortex_cisternal_cap_exempt):
+                continue
             if np.any(mesh.bounds[1] < obs_mesh.bounds[0]) or np.any(mesh.bounds[0] > obs_mesh.bounds[1]):
                 continue
             mask = np.all((mesh.vertices >= obs_mesh.bounds[0]) & (mesh.vertices <= obs_mesh.bounds[1]), axis=1)
@@ -316,6 +377,7 @@ def _check_new_neurovascular(geometry):
     skull_base = geometry["skull_base"][0]
     sss = geometry["veins_dural_sinuses"][1]["Superior sagittal sinus"]
     basilar = geometry["arteries_posterior"][1]["Basilar artery"]
+    optic_chiasm = geometry["cn2_optic"][1]["Optic chiasm"]
     for side in ("Left", "Right"):
         pontine = geometry["arteries_posterior"][1][f"{side} Paramedian pontine artery, cisternal segment"]
         if not _chunked_contains(basilar, np.asarray([pontine.vertices[-2]])).any():
@@ -338,20 +400,51 @@ def _check_new_neurovascular(geometry):
             raise ValueError(f"{side} parasagittal bridging vein cortical origin gap {v_dist[0]:.3f} mm > 1.0 mm")
 
         oph = geometry["arteries_willis_anterior"][1][f"{side} Proximal intracranial ophthalmic artery"]
-        ica = geometry["arteries_willis_anterior"][1][f"{side} ICA cavernous, clinoid and supraclinoid"]
-        if not _chunked_contains(ica, np.asarray([oph.vertices[-2]])).any():
-            raise ValueError(f"{side} ophthalmic origin must sit inside ipsilateral ICA")
+        ica_c6 = geometry["arteries_willis_anterior"][1][f"{side} ICA C6 ophthalmic"]
+        if not _chunked_contains(ica_c6, np.asarray([oph.vertices[-2]])).any():
+            raise ValueError(f"{side} ophthalmic origin must sit inside ipsilateral ICA C6 ophthalmic")
         optic = geometry["cn2_optic"][1][f"{side} CN II optic nerve"]
         _, o_dist, _ = closest_point(optic, np.asarray([oph.vertices[-1]]))
         if not 1.0 <= o_dist[0] <= 3.0:
             raise ValueError(f"{side} ophthalmic tip-to-optic gap {o_dist[0]:.3f} mm outside 1.0–3.0 mm")
+
+        acha = geometry["arteries_willis_anterior"][1][f"{side} Anterior choroidal artery"]
+        ica_c7 = geometry["arteries_willis_anterior"][1][f"{side} ICA C7 communicating"]
+        if not _chunked_contains(ica_c7, np.asarray([acha.vertices[-2]])).any():
+            raise ValueError(f"{side} anterior choroidal artery origin must sit inside ipsilateral ICA C7 communicating")
+        acha_cisternal = acha.vertices[acha.vertices[:, 1] <= -2.0]
+        if len(acha_cisternal) and _chunked_contains(ipsi_cortex, acha_cisternal).any():
+            raise ValueError(f"{side} distal cisternal AChA penetrates {side} cortex")
+
+        # Verify zero AICA/ICA conflict and zero Optic/PComA crossing.
+        aica = geometry["arteries_posterior"][1][f"{side} AICA"]
+        for seg in ica_segments:
+            ica_seg = geometry["arteries_willis_anterior"][1][f"{side} {seg}"]
+            _, a_dist, _ = closest_point(ica_seg, aica.vertices)
+            if a_dist.min() < 3.0:
+                raise ValueError(f"{side} AICA clearance to {seg} is {a_dist.min():.2f} mm (< 3.0 mm)")
+
+        pcom = geometry["arteries_willis_anterior"][1][f"{side} PComA"]
+        optic_tract = geometry["cn2_optic"][1][f"{side} Optic tract"]
+        for optic_name, optic_mesh in (("CN II optic nerve", optic), ("Optic tract", optic_tract), ("Optic chiasm", optic_chiasm)):
+            if _meshes_intersect(pcom, optic_mesh):
+                raise ValueError(f"{side} PComA intersects {optic_name}")
+            _, p_opt_dist, _ = closest_point(optic_mesh, pcom.vertices)
+            if p_opt_dist.min() < 1.0:
+                raise ValueError(f"{side} PComA clearance to {optic_name} is {p_opt_dist.min():.2f} mm (< 1.0 mm)")
+
+        for _, m4 in m4_branches:
+            m4_mesh = geometry[f"arteries_mca_{side.lower()}"][1][f"{side} MCA M4 {m4}"]
+            _, m4_dist, _ = closest_point(ipsi_cortex, m4_mesh.vertices)
+            if m4_dist.min() > 2.8:
+                raise ValueError(f"{side} MCA M4 {m4} pial proximity {m4_dist.min():.2f} mm (> 2.8 mm)")
 
     left_tract = geometry["cn1_olfactory"][1]["Left Olfactory tract"]
     left_oph = geometry["arteries_willis_anterior"][1]["Left Proximal intracranial ophthalmic artery"]
     _, to_dist, _ = closest_point(left_oph, left_tract.vertices)
     if to_dist.min() < 0.30:
         raise ValueError(f"Left olfactory tract to ophthalmic artery clearance {to_dist.min():.3f} mm < 0.30 mm")
-    print("PASS new skull-base cranial nerve & microvessel clearance and anchoring gates (10 nodes).")
+    print("PASS segmented ICA C1–C7, AChA, MCA M4, optic/PCoA & AICA/ICA clearance gates (36 nodes).")
 
 
 def validate(directory: Path) -> bool:

@@ -264,7 +264,19 @@ ul, ol { list-style: none; padding: 0; }
 .structure-tooltip { width: min(235px, 100%); padding: 8px 10px; }
 .structure-tooltip strong { font-weight: 600; }
 .structure-tooltip p { color: var(--text-2); font-size: 11px; margin-top: 4px; }
-.focus-card { width: min(296px, 100%); max-height: 360px; overflow-y: auto; padding: 9px 10px; pointer-events: auto; }
+.focus-card, .multi-select-card, .hidden-targets-tray { width: min(296px, 100%); max-height: 360px; overflow-y: auto; padding: 9px 10px; pointer-events: auto; }
+.hidden-targets-tray { max-height: 150px; }
+.selected-target-pill { display: inline-flex; align-items: center; border: 1px solid var(--accent); border-radius: var(--r-chip); background: var(--bg-2); padding-right: 2px; }
+.selected-target-pill .branch-chip { border: 0; background: transparent; }
+.pill-remove { width: 18px; height: 18px; }
+.tool-count { font-style: normal; font: 600 10px var(--font-mono); padding: 0 4px; border-radius: 999px; background: rgba(201, 164, 106, 0.22); color: var(--accent); }
+.interaction-mode-group { display: inline-flex; align-items: center; gap: 2px; padding-right: 4px; margin-right: 2px; border-right: 1px solid var(--line); }
+.finder-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.mvd-control-box { display: grid; gap: 6px; margin: 7px 0 9px; }
+.mvd-pathology-note { border: 1px solid rgba(240, 138, 60, 0.4); border-radius: var(--r-card); background: rgba(240, 138, 60, 0.08); padding: 6px 8px; }
+.mvd-pathology-note strong { display: block; font-size: 11px; color: var(--risk); margin-bottom: 3px; }
+.mvd-pathology-note p { font-size: 11px; color: var(--text-2); margin: 0; line-height: 1.45; }
+.mvd-rez-label { border-color: var(--risk); color: var(--risk); }
 .focus-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
 .focus-card-head strong { display: block; font-size: 12px; color: var(--accent); }
 .focus-card-parent { display: block; font-size: 10px; color: var(--text-3); margin-top: 2px; }

@@ -485,9 +485,9 @@ describe('clinical knowledge integrity', () => {
     expect(bicoronal.variantDuralOpening).toContain('双侧')
   })
 
-  it('covers all 99 neurovascular subparts and 12 standardized approach categories without parentheses', () => {
-    expect(NEUROVASCULAR_SUBPARTS).toHaveLength(99)
-    expect(subpartsById.size).toBe(99)
+  it('covers all 121 neurovascular subparts including ICA C1–C7, AChA, MCA M4 and 12 standardized approach categories without parentheses', () => {
+    expect(NEUROVASCULAR_SUBPARTS).toHaveLength(121)
+    expect(subpartsById.size).toBe(121)
     const neurovascularParents = new Set(
       ANATOMY_CATALOG.filter(({ layer }) => ['arteries', 'veins', 'cranial_nerves'].includes(layer)).map(({ id }) => id),
     )

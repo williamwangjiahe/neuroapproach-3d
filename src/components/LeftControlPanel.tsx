@@ -27,7 +27,9 @@ const presets: { label: string; layers?: AnatomyLayerId[]; opacities?: Record<An
 function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) => void }) {
   const {
     layerVisibility, layerOpacity, setLayerVisibility, setLayerOpacity,
-    focusedTarget, setFocusedTarget, focusCameraOn, showBilingual,
+    focusedTarget, setFocusedTarget, hiddenTargets, multiSelectedTargets,
+    hideTarget, unhideAllTargets, toggleMultiSelectTarget, clearMultiSelectTargets,
+    focusCameraOn, showBilingual,
   } = useAppStore()
   const { partBounds } = useAtlasLoadState(false)
   const [finderQuery, setFinderQuery] = useState('')
@@ -103,10 +105,32 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
             ))}
           </select>
         </div>
-        {focusedTarget && (
-          <button type="button" className="chip reset-focus-chip" onClick={() => setFocusedTarget(null)}>
-            <Crosshair size={12} />恢复全脑透明度
-          </button>
+        {(focusedTarget || hiddenTargets.length > 0 || multiSelectedTargets.length > 0) && (
+          <div className="finder-actions">
+            {focusedTarget && (
+              <>
+                <button type="button" className="chip reset-focus-chip" onClick={() => setFocusedTarget(null)}>
+                  <Crosshair size={12} />恢复全脑透明度
+                </button>
+                <button type="button" className="chip reset-focus-chip" onClick={() => toggleMultiSelectTarget(focusedTarget)}>
+                  加入对比
+                </button>
+                <button type="button" className="chip reset-focus-chip" onClick={() => hideTarget(focusedTarget)}>
+                  隐藏此项
+                </button>
+              </>
+            )}
+            {hiddenTargets.length > 0 && (
+              <button type="button" className="chip reset-focus-chip" onClick={() => unhideAllTargets()}>
+                恢复隐藏 {hiddenTargets.length}
+              </button>
+            )}
+            {multiSelectedTargets.length > 0 && (
+              <button type="button" className="chip reset-focus-chip" onClick={() => clearMultiSelectTargets()}>
+                清空多选 {multiSelectedTargets.length}
+              </button>
+            )}
+          </div>
         )}
         <div className="layer-presets">
           {presets.map(({ label, layers, opacities }) => (

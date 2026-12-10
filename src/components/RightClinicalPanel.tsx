@@ -15,6 +15,7 @@ import { approachesById, getIncisionVariant, mirrorStructureId, structuresById }
 import { reflectRas } from './labData'
 import { SelfTestOverlay } from './SelfTestOverlay'
 import { Term } from './Term'
+import { MVD_PROFILES } from './viewport/mvdDeformation'
 
 const tabs = [
   { id: 'comparison', label: '入路对比' },
@@ -152,7 +153,8 @@ function Comparison({ scenario, evaluation, approach, compareApproach, lesion, r
   reflected: boolean
   onSelect: (id: string) => void
 }) {
-  const { mvdSubtype, setMvdSubtype } = useAppStore()
+  const { mvdSubtype, setMvdSubtype, focusCameraOn } = useAppStore()
+  const mvdProfile = MVD_PROFILES[mvdSubtype]
   const recommendations = evaluation?.recommendations ?? [...scenario.recommendations]
     .sort((a, b) => rankOrder[a.rank] - rankOrder[b.rank] || b.score - a.score)
   const activeRec = !evaluation ? scenario.recommendations.find((rec) => rec.approachId === approach.id) : undefined
@@ -162,11 +164,21 @@ function Comparison({ scenario, evaluation, approach, compareApproach, lesion, r
         <h2><Term text={evaluation?.region ?? scenario.name} /></h2>
         <p>{evaluation?.interpretation ?? scenario.imagingSummary}</p>
         {!evaluation && scenario.id === 'mvd-tn-hfs' && (
-          <div className="subtype-switch" role="group" aria-label="微血管减压靶点亚型">
-            <button type="button" className="chip" aria-pressed={mvdSubtype === 'tn'}
-              onClick={() => setMvdSubtype('tn')}>三叉神经 V 根</button>
-            <button type="button" className="chip" aria-pressed={mvdSubtype === 'hfs'}
-              onClick={() => setMvdSubtype('hfs')}>面神经 VII 根</button>
+          <div className="mvd-control-box">
+            <div className="subtype-switch" role="group" aria-label="微血管减压靶点亚型">
+              <button type="button" className="chip" aria-pressed={mvdSubtype === 'tn'}
+                onClick={() => setMvdSubtype('tn')}>三叉神经 V 根</button>
+              <button type="button" className="chip" aria-pressed={mvdSubtype === 'hfs'}
+                onClick={() => setMvdSubtype('hfs')}>面神经 VII 根</button>
+              <button type="button" className="chip"
+                onClick={() => focusCameraOn(reflectRas(mvdProfile.rezRightRas, reflected), 68)}>
+                <Crosshair size={11} /> 聚焦压迫区
+              </button>
+            </div>
+            <div className="mvd-pathology-note">
+              <strong><Term text={mvdProfile.conditionName} /> · <Term text={mvdProfile.bannerLabel} /></strong>
+              <p>{mvdProfile.primaryVesselsSummary}</p>
+            </div>
           </div>
         )}
         {activeRec?.targetOverrideLabel && (

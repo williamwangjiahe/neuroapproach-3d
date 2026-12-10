@@ -1,13 +1,17 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { ANATOMY_CATALOG, ANATOMY_LAYERS } from '../../data/anatomyCatalog'
 import { subpartsByParentId } from '../../data/neurovascularSubparts'
-import { sameSelectionTarget, useAppStore } from '../../store/useAppStore'
+import {
+  isTargetHidden, isTargetMultiSelected, sameSelectionTarget, useAppStore,
+} from '../../store/useAppStore'
 import type { AnatomyStructureMeta, CorridorStep, SelectionTarget } from '../../types/neuro'
 import type { BoneOpening } from './surgicalGeometry'
 import { useAtlasLoadState } from './atlasLoader'
 import { applyOrganicSulcalShading } from './meshShading'
+import { applyMvdDeformationToGeometry, getMvdPartIds } from './mvdDeformation'
+import type { MvdSide, MvdSubtype } from './mvdDeformation'
 
 const layerDefaults = new Map(ANATOMY_LAYERS.map(({ id, defaultOpacity }) => [id, defaultOpacity]))
 const focusColor = new THREE.Color('#F5F1E8')
@@ -148,18 +152,79 @@ function makeMaterialKey(partKey: string, vertexColors: boolean): string {
   return `${partKey}|${vertexColors ? 1 : 0}`
 }
 
-function AtlasStructure({ meta, model, focused, risk, attenuated, focusedTarget, anyIsolated, isolationLevel, surgeon, reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen }: {
+function MvdDeformationDriver({
+  parts,
+  activeMvd,
+  reducedMotion,
+}: {
+  parts: readonly THREE.Mesh[]
+  activeMvd: { subtype: MvdSubtype; side: MvdSide } | null
+  reducedMotion: boolean
+}) {
+  const blendRef = useRef(activeMvd ? 1 : 0)
+  const lastSignatureRef = useRef<string>('')
+
+  useEffect(() => {
+    if (reducedMotion || !activeMvd) {
+      blendRef.current = activeMvd ? 1 : 0
+      const signature = activeMvd ? `${activeMvd.subtype}:${activeMvd.side}:1.000` : 'rest'
+      if (lastSignatureRef.current !== signature) {
+        for (const part of parts) {
+          const partId = part.userData.partId as string | undefined
+          if (partId) {
+            applyMvdDeformationToGeometry(part.geometry, part.matrixWorld, partId, activeMvd, blendRef.current)
+          }
+        }
+        lastSignatureRef.current = signature
+      }
+    }
+  }, [parts, activeMvd, reducedMotion])
+
+  useFrame((_, delta) => {
+    const target = activeMvd ? 1 : 0
+    if (reducedMotion) {
+      blendRef.current = target
+    } else if (Math.abs(blendRef.current - target) > 1e-3) {
+      const step = Math.min(1, delta * 3.5)
+      blendRef.current = blendRef.current + (target - blendRef.current) * step
+      if (Math.abs(blendRef.current - target) <= 1e-3) blendRef.current = target
+    }
+    const signature = activeMvd
+      ? `${activeMvd.subtype}:${activeMvd.side}:${blendRef.current.toFixed(3)}`
+      : blendRef.current > 1e-3
+        ? `closing:${blendRef.current.toFixed(3)}`
+        : 'rest'
+    if (lastSignatureRef.current === signature) return
+    for (const part of parts) {
+      const partId = part.userData.partId as string | undefined
+      if (partId) {
+        applyMvdDeformationToGeometry(part.geometry, part.matrixWorld, partId, activeMvd, blendRef.current)
+      }
+    }
+    lastSignatureRef.current = signature
+  })
+
+  return null
+}
+
+function AtlasStructure({
+  meta, model, focused, risk, attenuated, focusedTarget, hiddenTargets, multiSelectedTargets,
+  anyIsolated, isolationLevel, surgeon, reducedMotion, performanceMode, activeMvd, opening, drillingOpening, worldToSpecimen,
+}: {
   meta: AnatomyStructureMeta
   model: THREE.Object3D
   focused: boolean
   risk: boolean
   attenuated: boolean
   focusedTarget: SelectionTarget | null
+  hiddenTargets: readonly SelectionTarget[]
+  multiSelectedTargets: readonly SelectionTarget[]
   anyIsolated: boolean
   isolationLevel: number
   surgeon: boolean
   reducedMotion: boolean
   performanceMode: boolean
+  activeMvd: { subtype: MvdSubtype; side: MvdSide } | null
   opening: BoneOpening | null
   drillingOpening: BoneOpening | null
   worldToSpecimen: THREE.Matrix4
@@ -170,8 +235,15 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, focusedTarget,
   const hoveredTarget = useAppStore((state) => state.hoveredTarget)
   const setHoveredTarget = useAppStore((state) => state.setHoveredTarget)
   const setFocusedTarget = useAppStore((state) => state.setFocusedTarget)
+  const hideTarget = useAppStore((state) => state.hideTarget)
+  const toggleMultiSelectTarget = useAppStore((state) => state.toggleMultiSelectTarget)
   const { params, order } = useMemo(() => style(meta), [meta])
   const hasSubparts = subpartsByParentId.has(id)
+  const mvdHost = id === 'arteries_posterior' || id === 'cn5_trigeminal' || id === 'cn7_8_cpa'
+  const mvdParts = useMemo(
+    () => (activeMvd && mvdHost ? getMvdPartIds(activeMvd.subtype, activeMvd.side) : null),
+    [activeMvd, mvdHost],
+  )
 
   const parts = useMemo(() => {
     const meshes: THREE.Mesh[] = []
@@ -195,7 +267,7 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, focusedTarget,
   const structureHovered = hoveredTarget?.structureId === id
   const baseAlpha = getOpacity(opacity, layerDefaults.get(layer)!, meta.defaultOpacity)
     * (attenuated && !structureHovered && !anyIsolated ? 0.83 : 1) * ocularAttenuation
-  const ghostScale = THREE.MathUtils.lerp(0.26, 0.04, isolationLevel)
+  const ghostScale = isolationLevel >= 0.99 ? 0 : THREE.MathUtils.lerp(0.26, 0.04, isolationLevel)
   const structuralOuter = layer === 'skull' || layer === 'skin' || layer === 'dura' || layer === 'cervical_spine'
   const compileCutaway = useBoneCutaway(layer === 'skull', opening, drillingOpening, worldToSpecimen)
 
@@ -225,9 +297,11 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, focusedTarget,
   const partStates = useMemo(() => {
     const entries = new Map<string, {
       partKey: string
+      hidden: boolean
       isolatedTarget: boolean
       hovered: boolean
       pulsing: boolean
+      mvdHighlight: boolean
       alpha: number
       transparent: boolean
       depthWrite: boolean
@@ -238,20 +312,25 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, focusedTarget,
       : new Set([''])
 
     for (const partKey of partKeys) {
-      const isolatedTarget = isParentFocused || (
-        focusedTarget?.kind === 'part' && focusedTarget.structureId === id && focusedTarget.partId === partKey
+      const hidden = isTargetHidden(hiddenTargets, id, hasSubparts && partKey ? partKey : undefined)
+      const multiSelected = isTargetMultiSelected(multiSelectedTargets, id, hasSubparts && partKey ? partKey : undefined)
+      const isolatedTarget = !hidden && (
+        isParentFocused
+        || (focusedTarget?.kind === 'part' && focusedTarget.structureId === id && focusedTarget.partId === partKey)
+        || multiSelected
       )
-      const hovered = hoveredTarget?.structureId === id && (
+      const hovered = !hidden && hoveredTarget?.structureId === id && (
         hoveredTarget.kind === 'structure' || (hasSubparts && hoveredTarget.partId === partKey)
       )
-      const alpha = isolatedTarget ? 1 : baseAlpha * (anyIsolated ? ghostScale : 1)
+      const alpha = hidden ? 0 : isolatedTarget ? 1 : baseAlpha * (anyIsolated ? ghostScale : 1)
       const transparent = alpha < 1
       const depthWrite = params.depthWrite !== false && (alpha >= 0.88 || id === 'ventricles' || isolatedTarget)
-      const pulsing = risk && !hovered && !reducedMotion && !performanceMode && !anyIsolated
-      entries.set(partKey, { partKey, isolatedTarget, hovered, pulsing, alpha, transparent, depthWrite })
+      const pulsing = !hidden && risk && !hovered && !reducedMotion && !performanceMode && !anyIsolated
+      const mvdHighlight = !hidden && mvdParts !== null && (partKey === mvdParts.culpritPartId || partKey === mvdParts.nervePartId)
+      entries.set(partKey, { partKey, hidden, isolatedTarget, hovered, pulsing, mvdHighlight, alpha, transparent, depthWrite })
     }
     return entries
-  }, [parts, hasSubparts, focusedTarget, hoveredTarget, id, baseAlpha, anyIsolated, ghostScale, params.depthWrite, risk, reducedMotion, performanceMode])
+  }, [parts, hasSubparts, hiddenTargets, multiSelectedTargets, focusedTarget, hoveredTarget, id, baseAlpha, anyIsolated, ghostScale, params.depthWrite, risk, reducedMotion, performanceMode, mvdParts])
 
   const pulsingMaterials = useMemo(() => {
     const list: AtlasMaterial[] = []
@@ -275,8 +354,18 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, focusedTarget,
       if (!state) continue
       const color = state.isolatedTarget
         ? selectedFocusColor
-        : state.hovered ? hoverColor : risk ? riskColor : (focused && !structuralOuter) ? focusColor : null
-      const intensity = state.isolatedTarget ? (hasSubparts ? 0.28 : 0.24) : state.hovered ? 0.16 : risk ? 0.7 : 0.18
+        : state.hovered
+          ? hoverColor
+          : state.mvdHighlight
+            ? riskColor
+            : risk ? riskColor : (focused && !structuralOuter) ? focusColor : null
+      const intensity = state.isolatedTarget
+        ? (hasSubparts ? 0.28 : 0.24)
+        : state.hovered
+          ? 0.16
+          : state.mvdHighlight
+            ? 0.34
+            : risk ? 0.7 : 0.18
       if (color) material.emissive.copy(color)
       else material.emissive.set(0)
       material.emissiveIntensity = intensity
@@ -298,7 +387,9 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, focusedTarget,
     if (!drawn && useAppStore.getState().hoveredTarget?.structureId === id) setHoveredTarget(null)
   }, [drawn, id, materials, partStates, setHoveredTarget])
 
-  if (!drawn) return null
+  if (!drawn) {
+    return mvdHost ? <MvdDeformationDriver parts={parts} activeMvd={activeMvd} reducedMotion={reducedMotion} /> : null
+  }
   return (
     <group
       onPointerOver={(event) => {
@@ -323,10 +414,20 @@ function AtlasStructure({ meta, model, focused, risk, attenuated, focusedTarget,
         const next: SelectionTarget = hasSubparts && partId
           ? { kind: 'part', structureId: id, partId }
           : { kind: 'structure', structureId: id }
+        const currentMode = useAppStore.getState().interactionMode
+        if (event.shiftKey || event.ctrlKey || event.metaKey || currentMode === 'multi') {
+          toggleMultiSelectTarget(next)
+          return
+        }
+        if (currentMode === 'hide') {
+          hideTarget(next)
+          return
+        }
         const current = useAppStore.getState().focusedTarget
         setFocusedTarget(sameSelectionTarget(current, next) ? null : next)
       }}
     >
+      {mvdHost && <MvdDeformationDriver parts={parts} activeMvd={activeMvd} reducedMotion={reducedMotion} />}
       {pulsingMaterials.length > 0 && <RiskPulse materials={pulsingMaterials} />}
       {parts.map((part) => {
         const useVertex = !performanceMode && part.geometry.hasAttribute('color')
@@ -366,18 +467,31 @@ export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performan
 }) {
   const { models } = useAtlasLoadState(true)
   const focusedTarget = useAppStore((state) => state.focusedTarget)
+  const hiddenTargets = useAppStore((state) => state.hiddenTargets)
+  const multiSelectedTargets = useAppStore((state) => state.multiSelectedTargets)
   const isolationLevel = useAppStore((state) => state.isolationLevel)
+  const mode = useAppStore((state) => state.mode)
+  const selectedScenarioId = useAppStore((state) => state.selectedScenarioId)
+  const mvdSubtype = useAppStore((state) => state.mvdSubtype)
+  const activeMvd = useMemo<{ subtype: MvdSubtype; side: MvdSide } | null>(
+    () => (mode === 'study' && selectedScenarioId === 'mvd-tn-hfs'
+      ? { subtype: mvdSubtype, side: reflected ? 'left' : 'right' }
+      : null),
+    [mode, selectedScenarioId, mvdSubtype, reflected],
+  )
   const focus = useMemo(() => new Set((step?.visibleStructures ?? []).map((id) => mirrorCatalogId(id, reflected))), [step, reflected])
   const risks = useMemo(() => new Set((step?.structuresAtRisk ?? []).map((id) => mirrorCatalogId(id, reflected))), [step, reflected])
   const hasFocus = focus.size > 0 || risks.size > 0
-  const anyIsolated = focusedTarget !== null && models.has(focusedTarget.structureId)
+  const anyIsolated = (focusedTarget !== null && models.has(focusedTarget.structureId))
+    || multiSelectedTargets.some((target) => models.has(target.structureId))
   return (
     <group>
       {ANATOMY_CATALOG.map((meta) => {
         const model = models.get(meta.id)
         return model && <AtlasStructure key={meta.id} meta={meta} model={model} surgeon={surgeon}
           focused={focus.has(meta.id)} risk={risks.has(meta.id)} attenuated={hasFocus && !focus.has(meta.id) && !risks.has(meta.id)}
-          focusedTarget={focusedTarget} anyIsolated={anyIsolated} isolationLevel={isolationLevel}
+          focusedTarget={focusedTarget} hiddenTargets={hiddenTargets} multiSelectedTargets={multiSelectedTargets}
+          anyIsolated={anyIsolated} isolationLevel={isolationLevel} activeMvd={activeMvd}
           {...{ reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen }} />
       })}
     </group>

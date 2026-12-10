@@ -184,9 +184,12 @@ def _build(output: Path):
 
 CALIBRATED_NEUROVASCULAR_KEYS = (
     "arteries_willis_anterior",
+    "arteries_mca_left",
+    "arteries_mca_right",
     "arteries_posterior",
     "veins_dural_sinuses",
     "cn1_olfactory",
+    "cn2_optic",
     "cn3_4_6_ocular",
     "cn5_trigeminal",
     "cn7_8_cpa",

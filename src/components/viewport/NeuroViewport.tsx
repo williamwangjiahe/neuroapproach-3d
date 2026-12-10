@@ -1,8 +1,10 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Crosshair, MonitorOff, X } from 'lucide-react'
+import { CheckSquare, Crosshair, EyeOff, MonitorOff, RotateCcw, X } from 'lucide-react'
 import { subpartsById, subpartsByParentId } from '../../data/neurovascularSubparts'
-import { sameSelectionTarget, useAppStore } from '../../store/useAppStore'
+import {
+  isTargetMultiSelected, sameSelectionTarget, selectionTargetKey, useAppStore,
+} from '../../store/useAppStore'
 import type { CameraPreset, CorridorStep, CustomLesion, RasPoint3D, SelectionTarget, SurgicalApproach } from '../../types/neuro'
 import { computeSurgeonCameraPose } from '../../utils/cameraCoordinates'
 import { reflectRas, structuresById } from '../labData'
@@ -66,8 +68,9 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
 }) {
   const {
     mode, cameraPreset, depthStepIndex, depthRatio, hoveredTarget, setHoveredTarget,
-    focusedTarget, setFocusedTarget, isolationLevel, setIsolationLevel,
-    positioningMode, annotateMode, showCorridor, focusCameraOn,
+    focusedTarget, setFocusedTarget, hiddenTargets, multiSelectedTargets,
+    hideTarget, unhideTarget, unhideAllTargets, toggleMultiSelectTarget, removeMultiSelectTarget, clearMultiSelectTargets,
+    isolationLevel, setIsolationLevel, positioningMode, annotateMode, showCorridor, focusCameraOn,
   } = useAppStore()
   const [reducedMotion, setReducedMotion] = useState(false)
   const [webgl, setWebgl] = useState<boolean | null>(null)
@@ -223,6 +226,11 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                   <button type="button" className="chip focus-parent-chip" title="聚焦整个父级解剖组"
                     onClick={() => setFocusedTarget({ kind: 'structure', structureId: focusedTarget.structureId })}>整个结构</button>
                 )}
+                <button type="button" className="icon-button" title="加入或移出多选对比"
+                  aria-pressed={isTargetMultiSelected(multiSelectedTargets, focusedTarget.structureId, focusedTarget.kind === 'part' ? focusedTarget.partId : undefined)}
+                  onClick={() => toggleMultiSelectTarget(focusedTarget)}><CheckSquare size={13} /></button>
+                <button type="button" className="icon-button" title="隐藏此解剖结构"
+                  onClick={() => hideTarget(focusedTarget)}><EyeOff size={13} /></button>
                 <button type="button" className="icon-button" title="镜头聚焦到此结构"
                   onClick={() => focusSelectionCamera(focusedTarget)}><Crosshair size={13} /></button>
                 <button type="button" className="icon-button" aria-label="退出结构聚焦"
@@ -262,6 +270,65 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
             )}
           </div>
         )}
+        {multiSelectedTargets.length > 0 && (
+          <div className="multi-select-card viewport-glass" role="region" aria-label="多选结构对比">
+            <div className="focus-card-head">
+              <strong>多选对比 · {multiSelectedTargets.length} 项</strong>
+              <div className="focus-card-actions">
+                <button type="button" className="chip focus-parent-chip" title="隐藏非选中干扰结构"
+                  onClick={() => setIsolationLevel(1)}>仅显已选</button>
+                <button type="button" className="chip focus-parent-chip"
+                  onClick={() => clearMultiSelectTargets()}>清空</button>
+              </div>
+            </div>
+            <label className="isolation-slider">
+              <span>其余虚化</span>
+              <input type="range" min={0} max={1} step={0.05} value={isolationLevel}
+                aria-label="多选背景虚化度" onChange={(event) => setIsolationLevel(event.target.valueAsNumber)} />
+              <output>{Math.round(isolationLevel * 100)}%</output>
+            </label>
+            <div className="branch-chips">
+              {multiSelectedTargets.map((target) => {
+                const display = resolveTargetDisplay(target)
+                if (!display) return null
+                return (
+                  <span key={selectionTargetKey(target)} className="selected-target-pill">
+                    <button type="button" className="chip branch-chip" aria-pressed="true"
+                      onPointerEnter={() => setHoveredTarget(target)}
+                      onPointerLeave={() => setHoveredTarget(null)}
+                      onClick={() => focusSelectionCamera(target)}>
+                      <Term text={display.name} />
+                    </button>
+                    <button type="button" className="icon-button pill-remove" aria-label={`移出对比 ${display.name.zh}`}
+                      onClick={() => removeMultiSelectTarget(target)}><X size={11} /></button>
+                  </span>
+                )
+              })}
+            </div>
+          </div>
+        )}
+        {hiddenTargets.length > 0 && (
+          <div className="hidden-targets-tray viewport-glass" role="region" aria-label="已隐藏结构管理">
+            <div className="focus-card-head">
+              <strong>已隐藏 · {hiddenTargets.length} 项</strong>
+              <button type="button" className="chip focus-parent-chip" onClick={() => unhideAllTargets()}>
+                <RotateCcw size={11} /> 全部恢复
+              </button>
+            </div>
+            <div className="branch-chips">
+              {hiddenTargets.map((target) => {
+                const display = resolveTargetDisplay(target)
+                if (!display) return null
+                return (
+                  <button key={selectionTargetKey(target)} type="button" className="chip branch-chip"
+                    title="点击恢复显示" onClick={() => unhideTarget(target)}>
+                    <Term text={display.name} /> ↺
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
         {hovered && !sameSelectionTarget(hoveredTarget, focusedTarget) && <div role="tooltip" className="structure-tooltip viewport-glass">
           <strong><Term text={hovered.name} /></strong>
           {hovered.parent && <small className="focus-card-parent"><Term text={hovered.parent.name} /></small>}
@@ -273,7 +340,7 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
         <DepthScrubberBar {...{ steps, depthMm, onCamera, recenterSurgeonView }}
           showMirror={mode === 'study'} mirrored={reflected}
           compareApproachId={compareApproach?.id ?? null} onRoll={rollView} />
-        <small className="atlas-attribution">左键 360° 旋转 · 中键拖动平移 · 滚轮缩放 · Q/E 滚转 · 单击结构聚焦孤立 · 解剖网格: fsaverage5 · Harvard-Oxford · BodyParts3D (CC-BY-SA 2.1 JP)</small>
+        <small className="atlas-attribution">左键 360° 旋转 · 中键拖动平移 · 滚轮缩放 · Q/E 滚转 · 单击聚焦或切换隐藏与多选对比 · 解剖网格: fsaverage5 · Harvard-Oxford · BodyParts3D (CC-BY-SA 2.1 JP)</small>
       </div>
     </main>
   )

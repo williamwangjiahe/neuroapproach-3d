@@ -1,7 +1,8 @@
-import { Camera, Eraser, Link2, Maximize2, Minimize2, Pencil, RotateCcw } from 'lucide-react'
+import { Camera, CheckSquare, Crosshair, Eraser, EyeOff, Link2, Maximize2, Minimize2, Pencil, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useAppStore } from '../../store/useAppStore'
+import type { InteractionMode } from '../../types/neuro'
 
 function buildShareHash(): string {
   const s = useAppStore.getState()
@@ -131,9 +132,17 @@ export function ViewportTools({
   onStrokeColor: (color: string) => void
   onClearAnnotation: () => void
 }) {
-  const { annotateMode, setAnnotateMode } = useAppStore()
+  const {
+    annotateMode, setAnnotateMode, interactionMode, setInteractionMode, hiddenTargets, multiSelectedTargets,
+  } = useAppStore()
   const [copied, setCopied] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
+
+  const interactionModes: { id: InteractionMode; label: string; title: string; count?: number }[] = [
+    { id: 'focus', label: '聚焦', title: '单击聚焦单个解剖结构' },
+    { id: 'hide', label: '隐藏', title: '点击结构将其隐藏以逐层剥离', count: hiddenTargets.length },
+    { id: 'multi', label: '多选', title: '勾选多个结构集中对比空间拓扑，或按住 Shift 点击', count: multiSelectedTargets.length },
+  ]
 
   useEffect(() => {
     const onFsChange = () => setFullscreen(Boolean(document.fullscreenElement))
@@ -199,6 +208,19 @@ export function ViewportTools({
 
   return (
     <div className="viewport-tools viewport-glass" role="toolbar" aria-label="视口教学工具">
+      <div className="interaction-mode-group" role="group" aria-label="点击交互模式">
+        {interactionModes.map((item) => (
+          <button key={item.id} type="button" className="tool-chip"
+            aria-pressed={interactionMode === item.id} title={item.title}
+            onClick={() => setInteractionMode(item.id)}>
+            {item.id === 'focus' && <Crosshair size={13} />}
+            {item.id === 'hide' && <EyeOff size={13} />}
+            {item.id === 'multi' && <CheckSquare size={13} />}
+            <span>{item.label}</span>
+            {Boolean(item.count) && <em className="tool-count">{item.count}</em>}
+          </button>
+        ))}
+      </div>
       <button type="button" className="tool-chip" aria-pressed={annotateMode}
         title="画笔批注模式" onClick={() => setAnnotateMode(!annotateMode)}>
         <Pencil size={13} /><span>{annotateMode ? '退出画笔' : '画笔批注'}</span>

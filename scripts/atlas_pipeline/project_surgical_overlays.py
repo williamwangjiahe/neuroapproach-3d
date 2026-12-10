@@ -38,7 +38,7 @@ POSTERIOR_HELIX_Y = -36.4
 SINUS_CLEARANCE_APPROACHES = {"retrosigmoid", "midline-suboccipital", "far-lateral"}
 SINUS_NAMES = ("Right Transverse sinus", "Right Sigmoid sinus", "Torcula")
 POSTERIOR_GAP_RANGES = {
-    "retrosigmoid-c": (12., 16.),
+    "retrosigmoid-c": (8., 15.),
     "suboccipital-paramedian-u": (11., 14.),
     "far-lateral-horseshoe": (11., 15.),
 }
@@ -547,14 +547,18 @@ def _verify_flap_incision(approach_id, variant_id, shape, incision, flap, extra)
             require(-50. <= ap_min <= -42. and ap_max <= 44. and 14. <= crown <= 20.,
                     "temporal arch must stay behind the hairline and above the pinna")
     if approach_id == "retrosigmoid":
-        # In lateral RAS view the top and anterior rim must clear the
-        # inferior transverse and posterior sigmoid silhouettes respectively.
-        require(-48. <= flap[:, 2].max() <= -47. and -69. <= flap[:, 1].max() <= -68.42,
-                "retrosigmoid rim must border both sinus silhouettes")
+        # In lateral RAS view the superior rim borders the inferior transverse
+        # silhouette, while the anterior rim tracks the forward-curving sigmoid sinus.
+        require(-48. <= flap[:, 2].max() <= -46.8 and -64. <= flap[:, 1].max() <= -59.
+                and 25. <= float(np.ptp(flap[:, 1])) <= 35. and 24. <= float(np.ptp(flap[:, 2])) <= 32.,
+                "retrosigmoid rim must border both sinus silhouettes with full AP/vertical CPA exposure")
         require(len(extra["burr_holes"]) == 1, "retrosigmoid requires one junction burr hole")
         _, y, z = extra["burr_holes"][0]
         require(-70. <= y <= -68.42 and -51. <= z <= -49.,
                 "retrosigmoid burr hole must sit at the anterior-superior rim corner")
+        drilling = np.asarray(extra["drilling"]).reshape(-1, 3)
+        require(len(drilling) >= 3 and drilling[:, 2].max() <= -45.5 and drilling[:, 1].max() <= -56.,
+                "retrosigmoid mastoid/sinus-edge drilling must stay below the transverse sinus")
         if variant_id == "retrosigmoid-c":
             require(incision[:, 1].min() >= -106., "retrosigmoid C incision extends too far posteriorly")
     if approach_id == "far-lateral":

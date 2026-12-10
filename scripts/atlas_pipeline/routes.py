@@ -11,18 +11,32 @@ def route(radii, *points, aspect=1):
     return points, radii, aspect
 
 
-ICA_TIP = (13, 6, -9)
-PCOM_ORIGIN = (14, 1, -15)
-PCA_JUNCTION = (12, -14, -13)
+def path_meshes(routes, side=None):
+    sign = -1 if side == "left" else 1
+    prefix = f"{side.title()} " if side else ""
+    return {
+        prefix + name: tube([(sign * x, y, z) for x, y, z in points], radii, aspect=aspect)
+        for name, (points, radii, aspect) in routes.items()
+    }
+
+
+def bilateral(routes):
+    return {**path_meshes(routes, "left"), **path_meshes(routes, "right")}
+
+
+ICA_TIP = (13.0, 6.0, -9.0)
+PCOM_ORIGIN = (14.0, 1.5, -15.5)
+ACHA_ORIGIN = (13.7, 3.2, -13.0)
+PCA_JUNCTION = (12.0, -14.0, -13.5)
 BASILAR_TIP = (0.0, -14.5, -15.5)
-ACOM = (1.5, 19, -3)
-TORCULA = (0, -117, -37)
-GALEN = (0, -41, 5)
-SOF = (27, 31, -22)
+ACOM = (1.5, 19.0, -3.0)
+TORCULA = (0.0, -117.0, -37.0)
+GALEN = (0.0, -41.0, 5.0)
+SOF = (27.0, 31.0, -22.0)
 IAC = (43.0, -28.0, -37.5)
-JUGULAR = (25, -33, -62)
-TRANSVERSE_SIGMOID = (66, -67, -43)
-PETROSAL_SIGMOID = (63, -58, -47)
+JUGULAR = (25.0, -33.0, -62.0)
+TRANSVERSE_SIGMOID = (66.0, -67.0, -43.0)
+PETROSAL_SIGMOID = (63.0, -58.0, -47.0)
 TRANSVERSE_PATH = (TORCULA, (28, -118, -39), (42, -103, -40), (52, -88, -40), TRANSVERSE_SIGMOID)
 STRAIGHT_PATH = (GALEN, (0, -51, 6), (0, -61, 5), (0, -70, -3), (0, -76, -6),
                  (0, -84, -16), TORCULA)
@@ -31,31 +45,80 @@ SAGITTAL_PATH = (
     (0, -88, 52), (0, -105, 36), (0, -118, 19), (0, -123, 2), (0, -123, -19), TORCULA,
 )
 
+# Bilateral Bouthillier ICA C1–C7 segmentation + Anterior choroidal artery (AChA).
 WILLIS = {
-    "ICA cavernous, clinoid and supraclinoid": route(
-        (2.1, 2.1, 1.9, 1.9, 1.7, 1.6, 1.55),
-        (18, -10, -38), (17, -8, -29), (16, 3, -26), (13, 10, -23),
-        (13, 8, -19), PCOM_ORIGIN, ICA_TIP),
+    "ICA C1 cervical": route(
+        (2.4, 2.35, 2.32, 2.3),
+        (26.0, -7.5, -112.0), (26.0, -8.0, -96.0), (25.5, -10.5, -83.0), (25.5, -12.8, -73.5),
+    ),
+    "ICA C2 petrous": route(
+        (2.3, 2.2, 2.1, 2.05),
+        (25.5, -12.8, -73.5), (25.0, -14.0, -56.0), (22.5, -10.5, -42.5), (18.0, -6.5, -38.0),
+    ),
+    "ICA C3 lacerum": route(
+        (2.05, 2.0, 1.95),
+        (18.0, -6.5, -38.0), (16.0, -4.5, -33.5), (15.5, -2.5, -29.5),
+    ),
+    "ICA C4 cavernous": route(
+        (1.95, 1.9, 1.85, 1.8),
+        (15.5, -2.5, -29.5), (15.5, 3.0, -26.5), (14.0, 9.2, -24.5), (13.2, 10.5, -22.5),
+    ),
+    "ICA C5 clinoid": route(
+        (1.8, 1.75, 1.7),
+        (13.2, 10.5, -22.5), (13.0, 9.9, -21.4), (13.1, 9.1, -20.1),
+    ),
+    "ICA C6 ophthalmic": route(
+        (1.7, 1.68, 1.65, 1.6),
+        (13.1, 9.1, -20.1), (13.4, 6.2, -18.0), (13.8, 4.0, -16.8), PCOM_ORIGIN,
+    ),
+    "ICA C7 communicating": route(
+        (1.6, 1.59, 1.57, 1.55),
+        PCOM_ORIGIN, ACHA_ORIGIN, (13.5, 4.4, -11.6), ICA_TIP,
+    ),
     "ACA A1": route((1.25, 1.15, 1.0), ICA_TIP, (8, 11, -7), ACOM),
     "ACA A2": route((1.0, .95, .85, .8), ACOM, (3, 28, 3), (4, 34, 11), (4, 35, 20)),
     "ACA A3 pericallosal": route((.8, .75, .6, .5, .32),
                                 (4, 35, 20), (4, 28, 29), (5, 14, 35), (5, -8, 34), (5, -27, 31)),
-    "PComA": route((.85, .75, .7), PCOM_ORIGIN, (13, -7, -14), PCA_JUNCTION),
+    "PComA": route((.85, .75, .7), PCOM_ORIGIN, (13.2, -6.5, -15.0), PCA_JUNCTION),
+    "Anterior choroidal artery": route(
+        (.48, .44, .38, .31, .25),
+        ACHA_ORIGIN, (15.0, -2.5, -14.2), (17.8, -9.5, -14.5), (20.5, -16.5, -14.0), (23.0, -22.5, -13.0),
+    ),
     "Proximal intracranial ophthalmic artery": route(
         (.75, .75, .73, .70, .68, .65, .65),
-        (13, 8, -19), (12.4, 9, -19.4), (12.1, 10, -19.6), (12.1, 12, -19.4),
-        (12.4, 13.5, -19.1), (13, 15, -18.5), (13.3, 15.55, -18.45),
+        (13.8, 4.8, -17.3), (11.5, 6.6, -17.9), (10.5, 9.2, -18.7), (11.8, 12.0, -20.6),
+        (12.6, 13.6, -19.8), (13.1, 15.0, -18.9), (13.3, 15.55, -18.45),
     ),
 }
 
-MCA = {
+MCA_TRUNK = {
     "MCA M1": route((1.5, 1.4, 1.25), ICA_TIP, (22, 3, -9), (33, 0, -7)),
     "MCA superior M2": route((1.05, .93, .75), (33, 0, -7), (38, -5, 0), (47, -9, 9)),
     "MCA inferior M2": route((1.01, .88, .73), (33, 0, -7), (40, -11, -5), (49, -20, 1)),
-    "MCA M3 frontal opercular": route((.75, .61, .45), (47, -9, 9), (51, 0, 14), (56, 12, 23)),
-    "MCA M3 rolandic opercular": route((.68, .54, .42), (47, -9, 9), (55, -13, 15), (61, -15, 25)),
-    "MCA M3 temporal opercular": route((.73, .60, .40), (49, -20, 1), (55, -23, 1), (63, -33, 5)),
-    "MCA M3 parietal opercular": route((.60, .53, .34), (49, -20, 1), (55, -30, 9), (60, -39, 18)),
+}
+
+# Hemisphere-specific M3->M4 junction points sit on the exterior pial/opercular surface
+# so M4 cortical branches hug each hemisphere cleanly with zero cortex penetration.
+MCA_DISTAL_LEFT = {
+    "Left MCA M3 frontal opercular": route((.75, .61, .45), (-47, -9, 9), (-53, 2, 16), (-60.45, 13.89, 24.12)),
+    "Left MCA M3 rolandic opercular": route((.68, .54, .42), (-47, -9, 9), (-56, -13, 17), (-66.91, -14.99, 26.56)),
+    "Left MCA M3 temporal opercular": route((.73, .60, .40), (-49, -20, 1), (-58, -26, 3), (-69.04, -35.41, 4.49)),
+    "Left MCA M3 parietal opercular": route((.60, .53, .34), (-49, -20, 1), (-57, -31, 11), (-66.75, -41.07, 20.37)),
+    "Left MCA M4 frontal cortical": route((.45, .39, .32, .25), (-60.45, 13.89, 24.12), (-58.13, 17.11, 27.05), (-50.46, 26.0, 34.98), (-41.0, 34.32, 41.01)),
+    "Left MCA M4 rolandic cortical": route((.42, .36, .30, .24), (-66.91, -14.99, 26.56), (-65.5, -15.54, 33.36), (-61.71, -16.5, 42.96), (-54.88, -15.9, 55.72)),
+    "Left MCA M4 temporal cortical": route((.40, .34, .29, .24), (-69.04, -35.41, 4.49), (-68.42, -41.39, 2.93), (-67.58, -48.5, 0.88), (-64.95, -54.59, -1.56)),
+    "Left MCA M4 parietal cortical": route((.36, .32, .28, .23), (-66.75, -41.07, 20.37), (-64.74, -46.58, 26.4), (-60.56, -53.45, 34.19), (-54.34, -59.44, 41.83)),
+}
+
+MCA_DISTAL_RIGHT = {
+    "Right MCA M3 frontal opercular": route((.75, .61, .45), (47, -9, 9), (53, 2, 16), (62.51, 14.24, 23.78)),
+    "Right MCA M3 rolandic opercular": route((.68, .54, .42), (47, -9, 9), (56, -13, 17), (68.28, -14.89, 26.9)),
+    "Right MCA M3 temporal opercular": route((.73, .60, .40), (49, -20, 1), (58, -26, 3), (70.39, -35.57, 4.62)),
+    "Right MCA M3 parietal opercular": route((.60, .53, .34), (49, -20, 1), (57, -31, 11), (67.99, -41.49, 20.5)),
+    "Right MCA M4 frontal cortical": route((.45, .39, .32, .25), (62.51, 14.24, 23.78), (60.01, 18.01, 27.67), (52.13, 26.85, 35.67), (41.59, 34.74, 41.51)),
+    "Right MCA M4 rolandic cortical": route((.42, .36, .30, .24), (68.28, -14.89, 26.9), (66.77, -15.48, 33.66), (63.01, -16.11, 43.6), (55.87, -16.31, 56.1)),
+    "Right MCA M4 temporal cortical": route((.40, .34, .29, .24), (70.39, -35.57, 4.62), (69.73, -41.57, 3.01), (68.05, -48.53, 0.95), (64.62, -54.43, -1.49)),
+    "Right MCA M4 parietal cortical": route((.36, .32, .28, .23), (67.99, -41.49, 20.5), (64.71, -46.59, 26.39), (59.99, -53.14, 34.0), (54.04, -59.33, 41.66)),
 }
 
 POSTERIOR = {
@@ -63,14 +126,14 @@ POSTERIOR = {
                   (13.5, -23.0, -53.5), (16.5, -31.0, -58.0), (15.0, -42.0, -67.0),
                   (12.0, -53.0, -68.5), (16.0, -64.0, -65.5), (25.0, -72.0, -62.5)),
     "AICA": route((.85, .74, .61, .50, .42),
-                  (0.0, -9.2, -35.0), (11.5, -9.5, -35.5), (21.5, -15.5, -36.8),
-                  (29.5, -24.5, -37.5), (38.0, -26.5, -37.8)),
+                  (0.0, -9.2, -35.0), (9.5, -10.5, -35.8), (19.0, -18.5, -37.2),
+                  (28.5, -24.8, -37.8), (37.5, -26.8, -38.0)),
     "SCA": route((.99, .85, .72, .60, .51),
                  (0.0, -9.4, -20.0), (11.0, -10.5, -19.5), (19.0, -17.5, -18.5),
                  (22.0, -29.0, -16.5), (27.0, -45.0, -13.5)),
-    "PCA P1": route((1.38, 1.28, 1.16), BASILAR_TIP, (6.0, -13.2, -14.0), PCA_JUNCTION),
+    "PCA P1": route((1.38, 1.28, 1.16), BASILAR_TIP, (6.0, -13.2, -14.2), PCA_JUNCTION),
     "PCA P2": route((1.16, 1.05, .91, .73, .56),
-                    PCA_JUNCTION, (19, -18, -14), (23, -27, -12), (23, -37, -9), (21, -50, -6)),
+                    PCA_JUNCTION, (18.5, -18.0, -16.2), (23.0, -27.0, -14.8), (23.0, -37.0, -10.5), (21.0, -50.0, -6.0)),
     "Paramedian pontine artery, cisternal segment": route(
         (.25, .24, .20, .16),
         (.78, -9.39, -27), (1.3, -9.62, -27.2), (2, -10.3, -27.5), (2.2, -10.95, -27.6),
@@ -160,51 +223,107 @@ DEEP_VEINS = {
 
 OPTIC = {
     "CN II optic nerve": route((1.8, 1.7, 1.6, 1.65), (29, 47, -21), (22, 32, -20), (15, 19, -16), (4, 10, -13)),
-    "Optic tract": route((1.65, 1.45, 1.16), (4, 10, -13), (16, -6, -13), (25, -23, -8)),
+    "Optic tract": route((1.65, 1.52, 1.38, 1.16), (4, 10, -13), (11.0, 2.0, -10.0), (17.5, -7.0, -9.0), (25, -23, -8)),
 }
 
+# Bilateral brainstem-origin cranial nerves: proximal caps anchor 0.85 mm inside brainstem exit zones
+# so cranial nerves emerge seamlessly from the brainstem parenchyma without floating gaps.
 OCULAR = {
-    "CN III oculomotor": route((1.03, .89, .78, .62),
-                               (4.2, -16.2, -16.5), (9.5, -10.5, -20.5), (16.0, 3.0, -22.0), SOF),
-    "CN IV trochlear": route((.45, .48, .44, .40, .37),
-                             (5.0, -43.0, -3.5), (16.0, -35.0, -6.5), (19.0, -21.0, -14.0), (17.5, -6.0, -19.5), (27.0, 31.0, -21.0)),
-    "CN VI abducens": route((.54, .57, .50, .44),
-                            (4.5, -12.8, -41.0), (8.5, -9.0, -33.0), (14.5, -6.5, -26.0), (27.0, 31.0, -23.0)),
+    "Right CN III oculomotor": route(
+        (1.03, .98, .89, .78, .62),
+        (4.2, -18.2, -19.32), (4.92, -16.0, -17.87), (9.5, -10.5, -20.5), (16.0, 3.0, -22.0), SOF,
+    ),
+    "Left CN III oculomotor": route(
+        (1.03, .98, .89, .78, .62),
+        (-4.2, -18.2, -19.32), (-4.92, -16.0, -17.87), (-9.5, -10.5, -20.5), (-16.0, 3.0, -22.0), (-SOF[0], SOF[1], SOF[2]),
+    ),
+    "Right CN IV trochlear": route(
+        (.45, .46, .48, .44, .40, .37),
+        (4.55, -39.03, -6.58), (6.27, -40.36, -5.13), (16.0, -35.0, -6.5), (19.0, -21.0, -14.0), (17.5, -6.0, -19.5), (27.0, 31.0, -21.0),
+    ),
+    "Left CN IV trochlear": route(
+        (.45, .46, .48, .44, .40, .37),
+        (-4.6, -38.85, -6.53), (-6.3, -40.19, -5.06), (-16.0, -35.0, -6.5), (-19.0, -21.0, -14.0), (-17.5, -6.0, -19.5), (-27.0, 31.0, -21.0),
+    ),
+    "Right CN VI abducens": route(
+        (.54, .55, .57, .50, .44),
+        (4.35, -15.13, -40.16), (4.99, -12.49, -39.94), (8.5, -9.0, -33.0), (14.5, -6.5, -26.0), (27.0, 31.0, -23.0),
+    ),
+    "Left CN VI abducens": route(
+        (.54, .55, .57, .50, .44),
+        (-4.5, -15.11, -40.17), (-5.01, -12.45, -39.94), (-8.5, -9.0, -33.0), (-14.5, -6.5, -26.0), (-27.0, 31.0, -23.0),
+    ),
 }
 
-TRIGEMINAL = {
-    "CN V root and Meckel cave": route((1.9, 2.3, 3.05, 3.1),
-                                       (20.5, -18.5, -29.0), (23.0, -14.5, -28.8), (25.0, -11.0, -28.4), (26.0, -9.0, -28.0), aspect=.72),
+TRIGEMINAL_ROOTS = {
+    "Right CN V root and Meckel cave": route(
+        (1.85, 2.0, 2.35, 3.05, 3.1),
+        (17.39, -20.83, -29.01), (19.52, -18.95, -28.98), (23.0, -14.5, -28.8), (25.0, -11.0, -28.4), (26.0, -9.0, -28.0), aspect=.72,
+    ),
+    "Left CN V root and Meckel cave": route(
+        (1.85, 2.0, 2.35, 3.05, 3.1),
+        (-15.8, -19.36, -29.32), (-18.48, -18.47, -29.07), (-23.0, -14.5, -28.8), (-25.0, -11.0, -28.4), (-26.0, -9.0, -28.0), aspect=.72,
+    ),
+}
+TRIGEMINAL_DIVISIONS = {
     "CN V1 ophthalmic": route((1.35, 1.15, .92), (26, -9, -28), (23, 3, -25), SOF),
     "CN V2 maxillary": route((1.42, 1.3, 1.1), (26, -9, -28), (27, 1, -31), (29, 13, -35)),
     "CN V3 mandibular": route((1.61, 1.48, 1.22), (26, -9, -28), (31, -8, -34), (34, -7, -45)),
 }
 
 CPA = {
-    "CN VII facial": route((.71, .75, .68, .67), (21.0, -22.5, -39.0), (28.0, -24.5, -38.5), (36.0, -26.5, -38.0), IAC),
-    "CN VIII vestibulocochlear": route((1.22, 1.25, 1.22, 1.05), (22.5, -24.5, -40.2), (29.5, -26.2, -39.5), (37.0, -27.8, -38.8), (43.0, -29.2, -38.5)),
+    "Right CN VII facial": route(
+        (.70, .72, .75, .68, .67),
+        (18.48, -25.02, -37.81), (20.9, -23.69, -38.3), (28.0, -24.5, -38.5), (36.0, -26.5, -38.0), IAC,
+    ),
+    "Left CN VII facial": route(
+        (.70, .72, .75, .68, .67),
+        (-17.94, -25.49, -37.9), (-20.37, -24.12, -38.18), (-28.0, -24.5, -38.5), (-36.0, -26.5, -38.0), (-IAC[0], IAC[1], IAC[2]),
+    ),
+    "Right CN VIII vestibulocochlear": route(
+        (1.18, 1.22, 1.25, 1.22, 1.05),
+        (19.57, -26.56, -38.23), (22.01, -25.6, -39.25), (29.5, -26.2, -39.5), (37.0, -27.8, -38.8), (43.0, -29.2, -38.5),
+    ),
+    "Left CN VIII vestibulocochlear": route(
+        (1.18, 1.22, 1.25, 1.22, 1.05),
+        (-18.92, -26.83, -37.99), (-21.35, -25.85, -39.02), (-29.5, -26.2, -39.5), (-37.0, -27.8, -38.8), (-43.0, -29.2, -38.5),
+    ),
 }
 
 LOWER = {
-    "CN IX glossopharyngeal": route((.65, .82, .74, .68), (16.0, -23.5, -45.5), (20.5, -26.5, -50.0), (23.5, -30.0, -56.0), JUGULAR),
-    "CN X vagus": route((.71, .96, .92, .83), (14.5, -24.5, -48.5), (19.5, -28.0, -53.5), (23.5, -31.0, -58.5), (26.0, -33.0, -64.0)),
-    "CN XI accessory": route((.55, .70, .73, .67, .57),
-                              (10.5, -40.5, -80.0), (11.5, -36.5, -68.0), (15.5, -33.0, -59.0), (21.5, -33.0, -61.0), (27.0, -34.0, -64.0)),
-    "CN XII hypoglossal": route((.68, .86, .83, .74), (8.0, -21.0, -51.0), (12.0, -24.0, -56.0), (16.0, -27.5, -61.0), (19.0, -31.0, -65.0)),
+    "Right CN IX glossopharyngeal": route(
+        (.65, .72, .82, .74, .68),
+        (13.5, -24.39, -43.05), (15.51, -24.18, -45.03), (20.5, -26.5, -50.0), (23.5, -30.0, -56.0), JUGULAR,
+    ),
+    "Left CN IX glossopharyngeal": route(
+        (.65, .72, .82, .74, .68),
+        (-13.02, -24.45, -42.52), (-15.02, -24.27, -44.52), (-20.5, -26.5, -50.0), (-23.5, -30.0, -56.0), (-JUGULAR[0], JUGULAR[1], JUGULAR[2]),
+    ),
+    "Right CN X vagus": route(
+        (.71, .82, .96, .92, .83),
+        (11.93, -25.08, -45.47), (13.81, -25.19, -47.59), (19.5, -28.0, -53.5), (23.5, -31.0, -58.5), (26.0, -33.0, -64.0),
+    ),
+    "Left CN X vagus": route(
+        (.71, .82, .96, .92, .83),
+        (-10.92, -25.33, -45.43), (-13.04, -25.26, -47.31), (-19.5, -28.0, -53.5), (-23.5, -31.0, -58.5), (-26.0, -33.0, -64.0),
+    ),
+    "Right CN XI accessory": route(
+        (.55, .62, .70, .73, .67, .57),
+        (6.16, -41.34, -79.54), (8.65, -40.65, -78.66), (11.5, -36.5, -68.0), (15.5, -33.0, -59.0), (21.5, -33.0, -61.0), (27.0, -34.0, -64.0),
+    ),
+    "Left CN XI accessory": route(
+        (.55, .62, .70, .73, .67, .57),
+        (-5.09, -41.76, -79.6), (-7.55, -40.86, -78.75), (-11.5, -36.5, -68.0), (-15.5, -33.0, -59.0), (-21.5, -33.0, -61.0), (-27.0, -34.0, -64.0),
+    ),
+    "Right CN XII hypoglossal": route(
+        (.68, .76, .86, .83, .74),
+        (6.68, -22.42, -47.82), (8.06, -21.79, -50.19), (12.0, -24.0, -56.0), (16.0, -27.5, -61.0), (19.0, -31.0, -65.0),
+    ),
+    "Left CN XII hypoglossal": route(
+        (.68, .76, .86, .83, .74),
+        (-6.82, -23.47, -47.82), (-7.82, -22.43, -50.23), (-12.0, -24.0, -56.0), (-16.0, -27.5, -61.0), (-19.0, -31.0, -65.0),
+    ),
 }
-
-
-def path_meshes(routes, side=None):
-    sign = -1 if side == "left" else 1
-    prefix = f"{side.title()} " if side else ""
-    return {
-        prefix + name: tube([(sign * x, y, z) for x, y, z in points], radii, aspect=aspect)
-        for name, (points, radii, aspect) in routes.items()
-    }
-
-
-def bilateral(routes):
-    return {**path_meshes(routes, "left"), **path_meshes(routes, "right")}
 
 
 def neurovascular():
@@ -213,8 +332,8 @@ def neurovascular():
             **bilateral(WILLIS),
             "AComA": tube([(-ACOM[0], *ACOM[1:]), ACOM], .85),
         },
-        "arteries_mca_left": path_meshes(MCA, "left"),
-        "arteries_mca_right": path_meshes(MCA, "right"),
+        "arteries_mca_left": {**path_meshes(MCA_TRUNK, "left"), **path_meshes(MCA_DISTAL_LEFT)},
+        "arteries_mca_right": {**path_meshes(MCA_TRUNK, "right"), **path_meshes(MCA_DISTAL_RIGHT)},
         "arteries_posterior": {
             **bilateral(POSTERIOR),
             **{name: tube(points, VERTEBRAL_RADII) for name, points in VERTEBRAL_PATHS.items()},
@@ -240,8 +359,8 @@ def neurovascular():
             **bilateral(OPTIC),
             "Optic chiasm": tube([(-4, 10, -13), (0, 9, -13), (4, 10, -13)], 1.65),
         },
-        "cn3_4_6_ocular": bilateral(OCULAR),
-        "cn5_trigeminal": bilateral(TRIGEMINAL),
-        "cn7_8_cpa": bilateral(CPA),
-        "cn9_12_lower": bilateral(LOWER),
+        "cn3_4_6_ocular": path_meshes(OCULAR),
+        "cn5_trigeminal": {**path_meshes(TRIGEMINAL_ROOTS), **bilateral(TRIGEMINAL_DIVISIONS)},
+        "cn7_8_cpa": path_meshes(CPA),
+        "cn9_12_lower": path_meshes(LOWER),
     }
