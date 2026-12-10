@@ -284,6 +284,75 @@ it('navigates continuous ICA C1-C7 segments, toggles depth cueing, and operates 
   expect(useAppStore.getState().clipPlaneMode).toBe('off')
 })
 
+it('preserves WYSIWYG camera position on single selection, switches ACA/MCA/lobes/brainstem/cerebellum, and isolates with one click', () => {
+  render(<App />)
+  const viewport = within(screen.getByRole('main', { name: '三维解剖视窗' }))
+  const left = screen.getByRole('complementary', { name: '病例与图层' })
+  const finder = within(left).getByRole('combobox', { name: '定位解剖结构' })
+
+  // Selecting Heubner, lenticulostriates, ACA, cortical lobes, brainstem subdivisions, and cerebellum must NOT trigger cameraFocusTarget
+  fireEvent.change(finder, { target: { value: 'arteries_willis_anterior::right-recurrent-artery-of-heubner' } })
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'arteries_willis_anterior',
+    partId: 'arteries_willis_anterior::right-recurrent-artery-of-heubner',
+  })
+  expect(useAppStore.getState().cameraFocusTarget).toBeNull()
+
+  fireEvent.change(finder, { target: { value: 'arteries_mca_right::right-lateral-lenticulostriate-artery' } })
+  expect(useAppStore.getState().cameraFocusTarget).toBeNull()
+  const mcaGroup = viewport.getByRole('group', { name: '大脑中动脉分段切换' })
+  expect(within(mcaGroup).getAllByRole('button')).toHaveLength(11)
+
+  fireEvent.change(finder, { target: { value: 'arteries_willis_anterior::right-aca-a1' } })
+  const acaGroup = viewport.getByRole('group', { name: '大脑前动脉分段切换' })
+  expect(within(acaGroup).getAllByRole('button')).toHaveLength(3)
+  fireEvent.click(within(acaGroup).getByRole('button', { name: 'A3' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'arteries_willis_anterior',
+    partId: 'arteries_willis_anterior::right-aca-a3-pericallosal',
+  })
+  expect(useAppStore.getState().cameraFocusTarget).toBeNull()
+
+  // Cortical lobe quick-select + one-click isolation
+  const lobeQuickGroup = within(left).getByRole('group', { name: '大脑脑叶快速选择' })
+  fireEvent.click(within(lobeQuickGroup).getByRole('button', { name: '颞叶' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'cortex_right',
+    partId: 'cortex_right::right-temporal-lobe',
+  })
+  expect(useAppStore.getState().cameraFocusTarget).toBeNull()
+
+  const isolateBtn = viewport.getByRole('button', { name: '独立显示' })
+  fireEvent.click(isolateBtn)
+  expect(useAppStore.getState().isolationLevel).toBe(1)
+  fireEvent.click(isolateBtn)
+  expect(useAppStore.getState().isolationLevel).toBe(0)
+
+  // Brainstem subdivisions (Midbrain/Pons/Medulla) + Cerebellum quick-select without camera auto-jump
+  const pfQuickGroup = within(left).getByRole('group', { name: '脑干分段与小脑快速选择' })
+  fireEvent.click(within(pfQuickGroup).getByRole('button', { name: '脑桥' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'brainstem',
+    partId: 'brainstem::pons',
+  })
+  expect(useAppStore.getState().cameraFocusTarget).toBeNull()
+
+  fireEvent.click(within(pfQuickGroup).getByRole('button', { name: '小脑' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'structure',
+    structureId: 'cerebellum',
+  })
+  expect(useAppStore.getState().cameraFocusTarget).toBeNull()
+
+  // Explicit crosshair focus button DOES focus camera on user demand
+  fireEvent.click(viewport.getByRole('button', { name: '镜头聚焦到此结构' }))
+  expect(useAppStore.getState().cameraFocusTarget).not.toBeNull()
+})
+
 it('starts with overlays hidden and keeps them off across variant changes, presets, and surgeon eye', () => {
   render(<App />)
   expect(useAppStore.getState()).toMatchObject({

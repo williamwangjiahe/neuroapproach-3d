@@ -35,6 +35,41 @@ def bilateral_segmented(segment_defs, *, sides=16):
     return out
 
 
+def _mca_meshes(side, distal_routes):
+    sign = -1 if side == "Left" else 1
+    def side_pts(points):
+        return [(sign * x, y, z) for x, y, z in points]
+
+    out = {
+        f"{side} MCA M1": tube(side_pts(MCA_M1_POINTS), MCA_M1_RADII, sides=16),
+        f"{side} MCA superior M2": tube(side_pts(MCA_SUP_M2_POINTS), MCA_SUP_M2_RADII, sides=14),
+        f"{side} MCA inferior M2": tube(side_pts(MCA_INF_M2_POINTS), MCA_INF_M2_RADII, sides=14),
+    }
+    for name, (points, radii, aspect) in MCA_LENTICULOSTRIATES.items():
+        out[f"{side} {name}"] = tube(side_pts(points), radii, sides=12, aspect=aspect)
+
+    parent_embeds = {
+        "frontal opercular": (sign * 46.52, -8.78, 8.48),
+        "rolandic opercular": (sign * 46.52, -8.78, 8.48),
+        "temporal opercular": (sign * 48.50, -19.50, 0.66),
+        "parietal opercular": (sign * 48.50, -19.50, 0.66),
+    }
+    for m3_suf, m4_suf in (
+        ("frontal opercular", "frontal cortical"),
+        ("rolandic opercular", "rolandic cortical"),
+        ("temporal opercular", "temporal cortical"),
+        ("parietal opercular", "parietal cortical"),
+    ):
+        k3 = f"{side} MCA M3 {m3_suf}"
+        k4 = f"{side} MCA M4 {m4_suf}"
+        p3, r3, _ = distal_routes[k3]
+        p4, r4, _ = distal_routes[k4]
+        pts3 = (parent_embeds[m3_suf],) + tuple(p3)
+        rad3 = (r3[0],) + tuple(r3[:-1]) + (r4[0],)
+        out.update(segmented_tube([(k3, rad3, pts3), (k4, r4, p4)], sides=14))
+    return out
+
+
 ICA_TIP = (13.0, 6.0, -9.0)
 PCOM_ORIGIN = (13.6, 5.1, -15.4)
 ACHA_ORIGIN = (13.4, 5.4, -12.6)
@@ -95,11 +130,29 @@ ICA_SEGMENTS = [
     ),
 ]
 
+ACA_SEGMENTS = [
+    (
+        "ACA A1",
+        (1.25, 1.25, 1.15, 1.05, 1.00),
+        ((13.1, 5.85, -9.6), ICA_TIP, (8.5, 11.2, -7.2), (4.2, 16.2, -5.0), ACOM),
+    ),
+    (
+        "ACA A2",
+        (1.00, 0.96, 0.88, 0.80),
+        (ACOM, (2.2, 24.5, 0.5), (3.6, 32.5, 9.5), (4.0, 35.0, 20.0)),
+    ),
+    (
+        "ACA A3 pericallosal",
+        (0.80, 0.74, 0.62, 0.50, 0.34),
+        ((4.0, 35.0, 20.0), (4.2, 28.5, 29.0), (5.0, 14.0, 35.0), (5.0, -8.0, 34.0), (5.0, -27.0, 31.0)),
+    ),
+]
+
 WILLIS = {
-    "ACA A1": route((1.25, 1.15, 1.0), ICA_TIP, (8, 11, -7), ACOM),
-    "ACA A2": route((1.0, .95, .85, .8), ACOM, (3, 28, 3), (4, 34, 11), (4, 35, 20)),
-    "ACA A3 pericallosal": route((.8, .75, .6, .5, .32),
-                                (4, 35, 20), (4, 28, 29), (5, 14, 35), (5, -8, 34), (5, -27, 31)),
+    "Recurrent artery of Heubner": route(
+        (.34, .32, .30, .28, .24),
+        (1.55, 20.8, -1.8), (4.6, 19.4, -0.5), (9.0, 15.8, -2.2), (13.2, 11.4, -3.5), (16.2, 8.6, -2.0),
+    ),
     "PComA": route((.85, .75, .7), (13.55, 5.25, -14.7), (13.2, -5.5, -15.0), PCA_JUNCTION),
     "Anterior choroidal artery": route(
         (.48, .44, .38, .31, .25),
@@ -112,10 +165,21 @@ WILLIS = {
     ),
 }
 
-MCA_TRUNK = {
-    "MCA M1": route((1.5, 1.4, 1.25), ICA_TIP, (22, 3, -9), (33, 0, -7)),
-    "MCA superior M2": route((1.05, .93, .75), (33, 0, -7), (38, -5, 0), (47, -9, 9)),
-    "MCA inferior M2": route((1.01, .88, .73), (33, 0, -7), (40, -11, -5), (49, -20, 1)),
+MCA_M1_RADII = (1.45, 1.50, 1.40, 1.25)
+MCA_M1_POINTS = ((13.15, 6.2, -9.5), ICA_TIP, (22.0, 3.0, -9.0), (33.0, 0.0, -7.0))
+MCA_SUP_M2_RADII = (1.02, 1.05, 0.93, 0.75)
+MCA_SUP_M2_POINTS = ((32.25, 0.22, -7.14), (33.0, 0.0, -7.0), (38.0, -5.0, 0.0), (47.0, -9.0, 9.0))
+MCA_INF_M2_RADII = (1.00, 1.01, 0.88, 0.73)
+MCA_INF_M2_POINTS = ((32.25, 0.22, -7.14), (33.0, 0.0, -7.0), (40.0, -11.0, -5.0), (49.0, -20.0, 1.0))
+MCA_LENTICULOSTRIATES = {
+    "Medial lenticulostriate artery": route(
+        (.32, .30, .27, .22),
+        (19.5, 3.8, -8.9), (19.0, 4.0, -6.2), (17.5, 4.3, -2.8), (16.5, 4.8, 1.0),
+    ),
+    "Lateral lenticulostriate artery": route(
+        (.38, .35, .31, .25),
+        (25.5, 2.0, -8.5), (27.2, 1.6, -5.8), (26.2, 1.8, -1.5), (24.0, 2.5, 3.2),
+    ),
 }
 
 # Hemisphere-specific M3->M4 junction points sit on the exterior pial/opercular surface
@@ -351,11 +415,12 @@ def neurovascular():
     return {
         "arteries_willis_anterior": {
             **bilateral_segmented(ICA_SEGMENTS, sides=16),
+            **bilateral_segmented(ACA_SEGMENTS, sides=16),
             **bilateral(WILLIS),
             "AComA": tube([(-ACOM[0], *ACOM[1:]), ACOM], .85),
         },
-        "arteries_mca_left": {**path_meshes(MCA_TRUNK, "left"), **path_meshes(MCA_DISTAL_LEFT)},
-        "arteries_mca_right": {**path_meshes(MCA_TRUNK, "right"), **path_meshes(MCA_DISTAL_RIGHT)},
+        "arteries_mca_left": _mca_meshes("Left", MCA_DISTAL_LEFT),
+        "arteries_mca_right": _mca_meshes("Right", MCA_DISTAL_RIGHT),
         "arteries_posterior": {
             **bilateral(POSTERIOR),
             **{name: tube(points, VERTEBRAL_RADII) for name, points in VERTEBRAL_PATHS.items()},

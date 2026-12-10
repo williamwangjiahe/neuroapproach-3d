@@ -29,6 +29,10 @@ function makeEntry(
   }
 }
 
+function joinZhSide(sidePrefix: string, zh: string): string {
+  return /^[A-Za-z0-9]/.test(zh) ? `${sidePrefix} ${zh}` : `${sidePrefix}${zh}`
+}
+
 function bilateral(parentId: string, seeds: readonly SubpartSeed[]): NeurovascularSubpartMeta[] {
   return seeds.flatMap(([rawSuffix, zh, en, clinicalNote]) => {
     const leftRaw = `Left ${rawSuffix}`
@@ -36,8 +40,8 @@ function bilateral(parentId: string, seeds: readonly SubpartSeed[]): Neurovascul
     const leftId = makePartId(parentId, leftRaw)
     const rightId = makePartId(parentId, rightRaw)
     return [
-      makeEntry(parentId, leftRaw, 'left', rightId, { zh: `左侧${zh}`, en: `Left ${en}` }, clinicalNote),
-      makeEntry(parentId, rightRaw, 'right', leftId, { zh: `右侧${zh}`, en: `Right ${en}` }, clinicalNote),
+      makeEntry(parentId, leftRaw, 'left', rightId, { zh: joinZhSide('左侧', zh), en: `Left ${en}` }, clinicalNote),
+      makeEntry(parentId, rightRaw, 'right', leftId, { zh: joinZhSide('右侧', zh), en: `Right ${en}` }, clinicalNote),
     ]
   })
 }
@@ -53,8 +57,8 @@ function bilateralSplitParents(
     const leftId = makePartId(leftParentId, leftRaw)
     const rightId = makePartId(rightParentId, rightRaw)
     return [
-      makeEntry(leftParentId, leftRaw, 'left', rightId, { zh: `左侧${zh}`, en: `Left ${en}` }, clinicalNote),
-      makeEntry(rightParentId, rightRaw, 'right', leftId, { zh: `右侧${zh}`, en: `Right ${en}` }, clinicalNote),
+      makeEntry(leftParentId, leftRaw, 'left', rightId, { zh: joinZhSide('左侧', zh), en: `Left ${en}` }, clinicalNote),
+      makeEntry(rightParentId, rightRaw, 'right', leftId, { zh: joinZhSide('右侧', zh), en: `Right ${en}` }, clinicalNote),
     ]
   })
 }
@@ -66,8 +70,19 @@ function midline(parentId: string, seeds: readonly SubpartSeed[]): Neurovascular
   })
 }
 
+const cortexLobeSeeds: readonly SubpartSeed[] = [
+  ['Frontal lobe', '额叶', 'frontal lobe', '包含额上回、额中回、额下回、中央前回及眶回；翼点与额下入路抬高额底需保护 Broca 区及眶额皮质静脉。'],
+  ['Parietal lobe', '顶叶', 'parietal lobe', '包含中央后回、顶上小叶、缘上回、角回及楔前叶；顶部及三角区经皮质通道需保护感觉区与语言联系区。'],
+  ['Temporal lobe', '颞叶', 'temporal lobe', '包含颞上、中、下回及底面梭状回；颞下入路抬高颞叶须严格保护 Labbé 静脉及优势侧颞上回听觉语言中枢。'],
+  ['Occipital lobe', '枕叶', 'occipital lobe', '包含楔叶、舌回及距状沟周围初级视皮质；经小脑幕或枕下通道须避免过度牵拉距状皮质引发同向偏盲。'],
+  ['Insular lobe', '岛叶', 'insular lobe', '深藏于外侧裂深面并由环岛沟环绕，紧邻外囊、豆纹动脉与 M2 岛段分支，经外侧裂分离须沿软膜下界保护穿支。'],
+  ['Limbic lobe', '边缘叶', 'limbic lobe', '包含扣带回及海马旁回，围绕胼胝体与中脑环池分布，前纵裂及经幕入路需注意识别胼周动脉与基底静脉。'],
+]
+
 const mcaSeeds: readonly SubpartSeed[] = [
   ['MCA M1', '大脑中动脉 M1 蝶段', 'sphenoidal M1 segment', '外侧裂深部水平段主干，豆纹动脉常起自此段并向内上穿入前穿质。'],
+  ['Medial lenticulostriate artery', '内侧豆纹动脉', 'medial lenticulostriate artery', '起自近中段 MCA M1 上后壁并垂直穿入前穿质内侧，供应苍白球与内囊前肢邻区，M1 动脉瘤夹闭须避免误夹。'],
+  ['Lateral lenticulostriate artery', '外侧豆纹动脉', 'lateral lenticulostriate artery', '起自中远段 MCA M1 并呈 S 形穿入壳核、尾状核体及内囊膝后肢，是高血压基底节脑出血最常见责任血管及术中严禁牺牲穿支。'],
   ['MCA superior M2', '大脑中动脉 M2 岛段上干', 'superior M2 division', '沿岛叶表面向上干额顶岛盖方向走行，显露前岛病灶时需重点识别。'],
   ['MCA inferior M2', '大脑中动脉 M2 岛段下干', 'inferior M2 division', '沿岛叶下干颞侧岛盖方向走行，与上干共同包绕岛阈及环岛沟分支。'],
   ['MCA M3 frontal opercular', '大脑中动脉 M3 额岛盖支', 'frontal opercular M3 branch', '贴附额叶岛盖内侧面向外侧裂浅出，经外侧裂分离时注意区分跨行支与供血支。'],
@@ -81,6 +96,12 @@ const mcaSeeds: readonly SubpartSeed[] = [
 ]
 
 export const NEUROVASCULAR_SUBPARTS: NeurovascularSubpartMeta[] = [
+  ...bilateralSplitParents('cortex_left', 'cortex_right', cortexLobeSeeds),
+  ...midline('brainstem', [
+    ['Midbrain', '中脑', 'Midbrain', '包括大脑脚、被盖与四叠体顶盖，腹侧紧邻基底动脉顶端及动眼神经，背侧邻松果体及环池滑车神经。'],
+    ['Pons', '脑桥', 'Pons', '腹侧基底沟容纳基底动脉并向双侧发出桥旁正中动脉，外侧为三叉神经入脑干区及小脑中脚。'],
+    ['Medulla', '延髓', 'Medulla oblongata', '经枕骨大孔延续为上颈髓，橄榄前沟发出舌下神经，橄榄后沟发出舌咽、迷走与副神经颅根，紧邻椎动脉与 PICA。'],
+  ]),
   ...bilateral('arteries_willis_anterior', [
     ['ICA C1 cervical', '颈内动脉 C1 颈段', 'cervical C1 segment of internal carotid artery', '自颈总动脉分叉上行至颅底颈动脉管外口，无分支，近颅底段紧邻颈静脉孔后组脑神经及颈内静脉。'],
     ['ICA C2 petrous', '颈内动脉 C2 岩段', 'petrous C2 segment of internal carotid artery', '穿行颞骨岩部颈动脉管内，分垂直部、膝部与水平部，构成了 Glasscock 与 Kawase 前岩骨磨除三角的外后安全界。'],
@@ -90,8 +111,9 @@ export const NEUROVASCULAR_SUBPARTS: NeurovascularSubpartMeta[] = [
     ['ICA C6 ophthalmic', '颈内动脉 C6 眼段', 'ophthalmic C6 segment of internal carotid artery', '自远端硬膜环起至后交通动脉起始近侧，向前内发出眼动脉并向内侧发出垂体上动脉穿支。'],
     ['ICA C7 communicating', '颈内动脉 C7 交通段', 'communicating C7 segment of internal carotid artery', '自后交通动脉起点延至分叉为大脑前与大脑中动脉，先后发出后交通动脉与脉络膜前动脉。'],
     ['ACA A1', '大脑前动脉 A1 交通前段', 'precommunicating A1 segment', '自颈内动脉分叉向内前方越过视神经与视交叉上方走向前交通复合体。'],
-    ['ACA A2', '大脑前动脉 A2 交通后段', 'postcommunicating A2 segment', '自前交通动脉起在终板前方沿纵裂向胼胝体膝部升行，前交通夹闭需保护双侧 A2。'],
+    ['ACA A2', '大脑前动脉 A2 交通后段', 'postcommunicating A2 segment', '自前交通动脉起在终板前方沿纵裂向胼胝体膝部升行，近端发出 Heubner 回返动脉，前交通夹闭需保护双侧 A2。'],
     ['ACA A3 pericallosal', '大脑前动脉 A3 胼周段', 'pericallosal A3 segment', '绕行胼胝体膝部与体部，前纵裂入路分离大脑镰下缘及扣带回时常首先显露。'],
+    ['Recurrent artery of Heubner', 'Heubner 回返动脉', 'recurrent artery of Heubner', '最粗大内侧纹状体穿支动脉，多起自近端 A2 或前交通交界处并折返伴行 A1 上前方穿入前穿质，供应尾状核头及内囊前肢。'],
     ['PComA', '后交通动脉', 'posterior communicating artery', '连接颈内动脉与大脑后动脉 P1/P2 交界，沿同侧动眼神经上方及内侧走行。'],
     ['Anterior choroidal artery', '脉络膜前动脉', 'anterior choroidal artery', '起自颈内动脉 C7 交通段后外侧壁并沿视束下外侧经脉络裂入侧脑室脉络丛，供应内囊后肢及视束，误伤可致偏瘫与对侧偏盲。'],
     ['Proximal intracranial ophthalmic artery', '眼动脉颅内起始段', 'proximal intracranial ophthalmic artery', '起自颈内动脉 C6 眼段前内侧壁并位于视神经下方，前床突切除及管内减压需重点保护。'],

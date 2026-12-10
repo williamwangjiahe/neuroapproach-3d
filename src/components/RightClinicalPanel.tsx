@@ -10,7 +10,6 @@ import type {
   ApproachRecommendation, BilingualText, CorridorStep, CoverageEvaluation, CustomLesion, LesionScenario, PoseAdjust,
   ReferenceCitation, SelectionTarget, SpatialEvaluationResult, SurgicalApproach, SurgicalReachEnvelope,
 } from '../types/neuro'
-import { useAtlasLoadState } from './viewport/atlasLoader'
 import { approachesById, getIncisionVariant, mirrorStructureId, structuresById } from './labData'
 import { reflectRas } from './labData'
 import { SelfTestOverlay } from './SelfTestOverlay'
@@ -393,8 +392,6 @@ function StructureList({ ids, risk = false, reflected = false }: { ids: string[]
   const setHoveredTarget = useAppStore((state) => state.setHoveredTarget)
   const focusedTarget = useAppStore((state) => state.focusedTarget)
   const setFocusedTarget = useAppStore((state) => state.setFocusedTarget)
-  const focusCameraOn = useAppStore((state) => state.focusCameraOn)
-  const { partBounds } = useAtlasLoadState(false)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   if (!ids.length) return null
   const preferredSide = reflected ? 'left' : 'right'
@@ -420,7 +417,6 @@ function StructureList({ ids, risk = false, reflected = false }: { ids: string[]
                 onClick={() => {
                   const next: SelectionTarget | null = isGroupFocused ? null : { kind: 'structure', structureId: id }
                   setFocusedTarget(next)
-                  if (next) focusCameraOn(item.centroidRas, 185)
                 }}>
                 <span className="dot" /><Term text={item.name} />
               </button>
@@ -443,15 +439,6 @@ function StructureList({ ids, risk = false, reflected = false }: { ids: string[]
                       onClick={() => {
                         const next: SelectionTarget | null = active ? null : { kind: 'part', structureId: id, partId: part.partId }
                         setFocusedTarget(next)
-                        if (next) {
-                          const bounds = partBounds.get(part.partId)
-                          if (bounds) {
-                            const dist = Math.min(185, Math.max(55, (Math.max(bounds.radiusMm, 4) * 1.2) / Math.tan((37 * Math.PI / 180) / 2)))
-                            focusCameraOn(bounds.centroidRas, dist)
-                          } else {
-                            focusCameraOn(item.centroidRas, 185)
-                          }
-                        }
                       }}>
                       <Term text={part.name} />
                     </button>

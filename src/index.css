@@ -302,9 +302,10 @@ ul, ol { list-style: none; padding: 0; }
 .mvd-pathology-note p { font-size: 11px; color: var(--text-2); margin: 0; line-height: 1.45; }
 .mvd-rez-label { border-color: var(--risk); color: var(--risk); }
 .focus-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
-.focus-card-head strong { display: block; font-size: 12px; color: var(--accent); }
+.focus-card > .focus-card-head { flex-direction: column; align-items: stretch; gap: 5px; }
+.focus-card-head strong { display: block; font-size: 12px; color: var(--accent); line-height: 1.35; }
 .focus-card-parent { display: block; font-size: 10px; color: var(--text-3); margin-top: 2px; }
-.focus-card-actions { display: flex; align-items: center; gap: 2px; flex: none; }
+.focus-card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; flex: none; }
 .focus-parent-chip { font-size: 10px; padding: 2px 6px; }
 .focus-card p { color: var(--text-2); font-size: 11px; margin: 5px 0 8px; line-height: 1.45; }
 .focus-branch-list { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); }
@@ -312,6 +313,10 @@ ul, ol { list-style: none; padding: 0; }
 .ica-segment-bar { margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--line); display: grid; gap: 5px; }
 .ica-segment-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 10px; color: var(--accent); }
 .ica-segment-chips { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.aca-segment-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.lobe-segment-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.layer-group { display: grid; gap: 4px; }
+.layer-subchips { display: flex; flex-wrap: wrap; gap: 3px; padding: 0 0 4px 18px; }
 .ica-seg-chip { justify-content: center; padding: 3px 0; font: 600 10px/1.2 var(--font-mono); }
 .isolation-slider { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 11px; }
 .isolation-slider input { min-width: 0; width: 100%; }

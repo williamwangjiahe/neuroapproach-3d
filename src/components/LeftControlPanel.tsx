@@ -7,8 +7,7 @@ import { useAppStore } from '../store/useAppStore'
 import type { AnatomyLayerId, ApproachRecommendation, LesionCategory, SelectionTarget, SpatialEvaluationResult } from '../types/neuro'
 import { searchApproachesAndCategories } from '../utils/approachSearch'
 import { matchesBilingualQuery } from '../utils/bilingual'
-import { useAtlasLoadState } from './viewport/atlasLoader'
-import { categoryLabels, lesionCategories, rasLimits, structuresById } from './labData'
+import { categoryLabels, lesionCategories, rasLimits } from './labData'
 import { Term } from './Term'
 
 const presets: { label: string; layers?: AnatomyLayerId[]; opacities?: Record<AnatomyLayerId, number> }[] = [
@@ -29,12 +28,14 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
     layerVisibility, layerOpacity, setLayerVisibility, setLayerOpacity,
     focusedTarget, setFocusedTarget, hiddenTargets, multiSelectedTargets,
     hideTarget, unhideAllTargets, toggleMultiSelectTarget, clearMultiSelectTargets,
-    focusCameraOn, showBilingual,
+    isolationLevel, setIsolationLevel, mirrorSide, showBilingual,
   } = useAppStore()
-  const { partBounds } = useAtlasLoadState(false)
   const [finderQuery, setFinderQuery] = useState('')
   const trimmedFinder = finderQuery.trim()
   const selectedValue = focusedTarget?.kind === 'part' ? focusedTarget.partId : focusedTarget?.structureId ?? ''
+  const cortexStructureId = mirrorSide ? 'cortex_left' : 'cortex_right'
+  const cortexLobes = subpartsByParentId.get(cortexStructureId) ?? []
+  const brainstemParts = subpartsByParentId.get('brainstem') ?? []
 
   const filteredCatalog = ANATOMY_CATALOG.filter((item) => matchesBilingualQuery(item.name, trimmedFinder))
   const neurovascularGroups = ANATOMY_CATALOG
@@ -47,6 +48,17 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
     }))
     .filter((group) => group.parts.length > 0)
 
+  function groupSuffix(parentId: string) {
+    if (parentId === 'cortex_left' || parentId === 'cortex_right') return '脑叶'
+    if (parentId === 'brainstem') return '分段'
+    return '分支'
+  }
+
+  function selectSubpart(target: SelectionTarget) {
+    const active = focusedTarget?.kind === 'part' && target.kind === 'part' && focusedTarget.partId === target.partId
+    setFocusedTarget(active ? null : target)
+  }
+
   return (
     <details className="layers" open={open} onToggle={(event) => onToggle(event.currentTarget.open)}>
       <summary><Layers3 size={15} />图谱图层与结构检索</summary>
@@ -56,7 +68,7 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
           <input
             type="search"
             aria-label="筛选结构与神经血管分支"
-            placeholder="筛选结构或单支神经血管"
+            placeholder="筛选脑叶、脑干分段或单支神经血管"
             value={finderQuery}
             onChange={(event) => setFinderQuery(event.target.value)}
           />
@@ -71,21 +83,10 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
               }
               const part = subpartsById.get(value)
               if (part) {
-                const target: SelectionTarget = { kind: 'part', structureId: part.parentId, partId: part.partId }
-                setFocusedTarget(target)
-                const bounds = partBounds.get(part.partId)
-                const parent = structuresById.get(part.parentId)
-                if (bounds) {
-                  const distance = Math.min(185, Math.max(55, (Math.max(bounds.radiusMm, 4) * 1.2) / Math.tan((37 * Math.PI / 180) / 2)))
-                  focusCameraOn(bounds.centroidRas, distance)
-                } else if (parent) {
-                  focusCameraOn(parent.centroidRas, 185)
-                }
+                setFocusedTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })
                 return
               }
               setFocusedTarget({ kind: 'structure', structureId: value })
-              const target = structuresById.get(value)
-              if (target) focusCameraOn(target.centroidRas, 185)
             }}
           >
             <option value="">{showBilingual ? '全部显示 · All structures' : '全部显示'}</option>
@@ -94,21 +95,28 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
                 {showBilingual ? `${item.name.zh} · ${item.name.en}` : item.name.zh}
               </option>
             ))}
-            {neurovascularGroups.map(({ parent, parts }) => (
-              <optgroup key={'group-' + parent.id} label={showBilingual ? `${parent.name.zh} · 分支` : `${parent.name.zh}分支`}>
-                {parts.map((part) => (
-                  <option key={part.partId} value={part.partId}>
-                    {showBilingual ? `${part.name.zh} · ${part.name.en}` : part.name.zh}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
+            {neurovascularGroups.map(({ parent, parts }) => {
+              const suffix = groupSuffix(parent.id)
+              return (
+                <optgroup key={'group-' + parent.id} label={showBilingual ? `${parent.name.zh} · ${suffix}` : `${parent.name.zh}${suffix}`}>
+                  {parts.map((part) => (
+                    <option key={part.partId} value={part.partId}>
+                      {showBilingual ? `${part.name.zh} · ${part.name.en}` : part.name.zh}
+                    </option>
+                  ))}
+                </optgroup>
+              )
+            })}
           </select>
         </div>
         {(focusedTarget || hiddenTargets.length > 0 || multiSelectedTargets.length > 0) && (
           <div className="finder-actions">
             {focusedTarget && (
               <>
+                <button type="button" className="chip reset-focus-chip" aria-pressed={isolationLevel >= 0.99}
+                  onClick={() => setIsolationLevel(isolationLevel >= 0.99 ? 0 : 1)}>
+                  独立显示
+                </button>
                 <button type="button" className="chip reset-focus-chip" onClick={() => setFocusedTarget(null)}>
                   <Crosshair size={12} />恢复全脑透明度
                 </button>
@@ -145,12 +153,48 @@ function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) =
           ))}
         </div>
         {ANATOMY_LAYERS.map((layer) => (
-          <div key={layer.id} className="layer-setting">
-            <label><input type="checkbox" checked={layerVisibility[layer.id]}
-              onChange={(event) => setLayerVisibility(layer.id, event.target.checked)} /><Term text={layer.label} /></label>
-            <input type="range" min={0} max={1} step={0.01} value={layerOpacity[layer.id]}
-              aria-label={layer.label.zh + '透明度'} onChange={(event) => setLayerOpacity(layer.id, event.target.valueAsNumber)} />
-            <output>{Math.round(layerOpacity[layer.id] * 100)}%</output>
+          <div key={layer.id} className="layer-group">
+            <div className="layer-setting">
+              <label><input type="checkbox" checked={layerVisibility[layer.id]}
+                onChange={(event) => setLayerVisibility(layer.id, event.target.checked)} /><Term text={layer.label} /></label>
+              <input type="range" min={0} max={1} step={0.01} value={layerOpacity[layer.id]}
+                aria-label={layer.label.zh + '透明度'} onChange={(event) => setLayerOpacity(layer.id, event.target.valueAsNumber)} />
+              <output>{Math.round(layerOpacity[layer.id] * 100)}%</output>
+            </div>
+            {layer.id === 'cortex' && cortexLobes.length > 0 && (
+              <div className="layer-subchips" role="group" aria-label="大脑脑叶快速选择">
+                {cortexLobes.map((lobe) => {
+                  const active = focusedTarget?.kind === 'part' && focusedTarget.partId === lobe.partId
+                  return (
+                    <button key={lobe.partId} type="button" className="chip branch-chip" aria-pressed={active}
+                      onClick={() => selectSubpart({ kind: 'part', structureId: lobe.parentId, partId: lobe.partId })}>
+                      {lobe.name.zh.replace(/^[左右]侧/, '')}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+            {layer.id === 'posterior_fossa' && (
+              <div className="layer-subchips" role="group" aria-label="脑干分段与小脑快速选择">
+                {brainstemParts.map((part) => {
+                  const active = focusedTarget?.kind === 'part' && focusedTarget.partId === part.partId
+                  return (
+                    <button key={part.partId} type="button" className="chip branch-chip" aria-pressed={active}
+                      onClick={() => selectSubpart({ kind: 'part', structureId: 'brainstem', partId: part.partId })}>
+                      {part.name.zh}
+                    </button>
+                  )
+                })}
+                <button type="button" className="chip branch-chip"
+                  aria-pressed={focusedTarget?.kind === 'structure' && focusedTarget.structureId === 'cerebellum'}
+                  onClick={() => {
+                    const active = focusedTarget?.kind === 'structure' && focusedTarget.structureId === 'cerebellum'
+                    setFocusedTarget(active ? null : { kind: 'structure', structureId: 'cerebellum' })
+                  }}>
+                  小脑
+                </button>
+              </div>
+            )}
           </div>
         ))}
       </div>

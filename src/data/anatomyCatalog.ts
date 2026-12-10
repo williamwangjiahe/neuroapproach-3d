@@ -2,8 +2,8 @@ import manifest from '../../public/assets/atlas/manifest.json'
 import type { AnatomyLayer, AnatomyStructureMeta, BilingualText, CraniometricLandmark, RasPoint3D } from '../types/neuro'
 
 const descriptions = {
-  cortex_left: [{ zh: '左大脑皮质', en: 'Left cerebral cortex' }, '经皮质或经脑沟通道需个体化评估语言优势、运动区与皮质引流静脉。'],
-  cortex_right: [{ zh: '右大脑皮质', en: 'Right cerebral cortex' }, '评估中央区运动定位、注意网络和皮质引流静脉，语言优势仍需结合个体化功能影像确认。'],
+  cortex_left: [{ zh: '左大脑皮质脑叶', en: 'Left cerebral cortex lobes' }, '已按额、顶、颞、枕、岛叶与边缘叶解剖分区细分，支持单点击高亮与独立显示。'],
+  cortex_right: [{ zh: '右大脑皮质脑叶', en: 'Right cerebral cortex lobes' }, '已按额、顶、颞、枕、岛叶与边缘叶解剖分区细分，支持单点击高亮与独立显示。'],
   ventricles: [{ zh: '脑室系统', en: 'Ventricular system' }, '包含侧脑室及颞角、枕角延伸、室间孔、第三脑室、中脑导水管与第四脑室，分别对应不同脑脊液梗阻位点。'],
   basal_ganglia_left: [{ zh: '左基底节', en: 'Left basal ganglia' }, '壳核外侧邻外囊、屏状核及岛叶，内侧邻内囊与豆纹动脉；图谱为合并网格，传导束界限需结合个体 DTI 与影像确认。'],
   basal_ganglia_right: [{ zh: '右基底节', en: 'Right basal ganglia' }, '壳核外侧邻外囊、屏状核及岛叶，内侧邻内囊与豆纹动脉，深部界限应结合个体影像判断。'],
@@ -21,9 +21,9 @@ const descriptions = {
   skull_base: [{ zh: '颅底', en: 'Cranial base' }, '展示眼眶缘、前中后颅窝底、岩骨及枕骨大孔代表关系；乳突气房与内听道气化变异需结合薄层 CT。'],
   cervical_spine: [{ zh: '上颈椎', en: 'Upper cervical spine' }, '显示 C1–C4 椎体、寰椎后弓椎动脉沟及上颈段椎管，为枕颈交界与远外侧入路提供稳定性及骨性参照。'],
   skin_head_neck: [{ zh: '头颈部皮肤', en: 'Head and neck skin' }, '显示头颈外表面与切口线投影；浅筋膜、颞浅动脉与面神经分支层次需结合局部解剖保护。'],
-  arteries_willis_anterior: [{ zh: '大脑动脉环前部', en: 'Anterior circle of Willis' }, '前交通复合体及床突旁颈内动脉示意主干；眼动脉、Heubner 回返动脉及前脉络膜动脉等穿支需结合 CTA 或 DSA。'],
-  arteries_mca_left: [{ zh: '左大脑中动脉', en: 'Left middle cerebral artery' }, '外侧裂通道需分辨主干 M1、岛叶段 M2 与皮质供血支，并保护内侧豆纹动脉穿支。'],
-  arteries_mca_right: [{ zh: '右大脑中动脉', en: 'Right middle cerebral artery' }, '外侧裂通道需识别 M1、岛叶段 M2 与长岛叶/豆纹动脉穿支，分辨跨行支与终末供血支。'],
+  arteries_willis_anterior: [{ zh: '大脑动脉环前部', en: 'Anterior circle of Willis' }, '包含连续分段 ICA C1–C7、ACA A1–A3、Heubner 回返动脉、眼动脉及脉络膜前动脉等关键前循环穿支。'],
+  arteries_mca_left: [{ zh: '左大脑中动脉', en: 'Left middle cerebral artery' }, '包含连续分段 M1 至 M4 各支与内外侧豆纹动脉穿支，外侧裂分离与夹闭须严密保护前穿质穿支。'],
+  arteries_mca_right: [{ zh: '右大脑中动脉', en: 'Right middle cerebral artery' }, '包含连续分段 M1 至 M4 各支与内外侧豆纹动脉穿支，外侧裂分离须分辨跨行支与终末供血支。'],
   arteries_posterior: [{ zh: '椎基底及后循环动脉', en: 'Vertebrobasilar and posterior circulation arteries' }, '包含椎动脉、基底动脉、小脑后下/前下/小脑上动脉及大脑后动脉示意路径，穿支及袢曲存在个体差异。'],
   veins_dural_sinuses: [{ zh: '硬脑膜静脉窦与邻近静脉', en: 'Dural venous sinuses and adjacent veins' }, '包含上矢状窦、直窦、横窦、乙状窦、海绵窦及 Labbé、岩静脉等邻近属支；术前应通过 MRV 或 CTV 评估优势侧回流。'],
   veins_deep_galen: [{ zh: '深静脉与大脑大静脉', en: 'Deep cerebral veins and vein of Galen' }, '大脑内静脉与基底静脉汇入大脑大静脉并延续为直窦，松果体及后第三脑室病变常将其推挤移位。'],

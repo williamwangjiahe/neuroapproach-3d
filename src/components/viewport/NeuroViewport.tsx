@@ -135,26 +135,11 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     return () => preference.removeEventListener('change', update)
   }, [])
 
-  const lastFramedPartRef = useRef<string | null>(null)
   const getViewportAspect = useCallback(() => {
     const el = viewportRef.current
     if (!el || el.clientHeight <= 0) return 16 / 9
     return el.clientWidth / el.clientHeight
   }, [])
-  useEffect(() => {
-    if (focusedTarget?.kind !== 'part') {
-      lastFramedPartRef.current = null
-      return
-    }
-    if (lastFramedPartRef.current === focusedTarget.partId) return
-    const bounds = partBounds.get(focusedTarget.partId)
-    if (!bounds) {
-      lastFramedPartRef.current = null
-      return
-    }
-    lastFramedPartRef.current = focusedTarget.partId
-    focusCameraOn(bounds.centroidRas, computePartFocusDistance(bounds, getViewportAspect()))
-  }, [partBounds, focusedTarget, focusCameraOn, getViewportAspect])
 
   const hovered = useMemo(() => resolveTargetDisplay(hoveredTarget), [hoveredTarget])
   const focused = useMemo(() => resolveTargetDisplay(focusedTarget), [focusedTarget])
@@ -171,6 +156,36 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     return allWillis
       .filter((part) => part.partId.startsWith(`arteries_willis_anterior::${side}-ica-c`))
       .sort((a, b) => a.partId.localeCompare(b.partId))
+  }, [focusedTarget])
+  const acaChainParts = useMemo(() => {
+    if (focusedTarget?.kind !== 'part') return []
+    const match = /^arteries_willis_anterior::(left|right)-aca-a[1-3]/.exec(focusedTarget.partId)
+    if (!match) return []
+    const side = match[1]
+    const allWillis = subpartsByParentId.get('arteries_willis_anterior') ?? []
+    return allWillis
+      .filter((part) => part.partId.startsWith(`arteries_willis_anterior::${side}-aca-a`))
+      .sort((a, b) => a.partId.localeCompare(b.partId))
+  }, [focusedTarget])
+  const mcaChainParts = useMemo(() => {
+    if (!focusedTarget || (focusedTarget.structureId !== 'arteries_mca_left' && focusedTarget.structureId !== 'arteries_mca_right')) return []
+    if (focusedTarget.kind !== 'part') return []
+    const allMca = subpartsByParentId.get(focusedTarget.structureId) ?? []
+    const mcaOrder = ['mca-m1', 'mca-superior-m2', 'mca-inferior-m2', 'mca-m3-frontal', 'mca-m3-rolandic', 'mca-m3-temporal', 'mca-m3-parietal', 'mca-m4-frontal', 'mca-m4-rolandic', 'mca-m4-temporal', 'mca-m4-parietal']
+    const items = allMca.filter((part) => mcaOrder.some((slug) => part.partId.includes(`-${slug}`)))
+    return items.sort((a, b) => {
+      const ia = mcaOrder.findIndex((slug) => a.partId.includes(`-${slug}`))
+      const ib = mcaOrder.findIndex((slug) => b.partId.includes(`-${slug}`))
+      return ia - ib
+    })
+  }, [focusedTarget])
+  const cortexLobeParts = useMemo(() => {
+    if (!focusedTarget || (focusedTarget.structureId !== 'cortex_left' && focusedTarget.structureId !== 'cortex_right')) return []
+    return subpartsByParentId.get(focusedTarget.structureId) ?? []
+  }, [focusedTarget])
+  const brainstemParts = useMemo(() => {
+    if (!focusedTarget || focusedTarget.structureId !== 'brainstem') return []
+    return subpartsByParentId.get('brainstem') ?? []
   }, [focusedTarget])
   const surgeon = !!entry && cameraPreset === 'surgeon-eye'
   const spatialComparisons = useMemo(() => {
@@ -212,16 +227,13 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     if (target.kind === 'part') {
       const bounds = partBounds.get(target.partId)
       if (bounds) {
-        lastFramedPartRef.current = target.partId
         focusCameraOn(bounds.centroidRas, computePartFocusDistance(bounds, getViewportAspect()))
       } else {
-        lastFramedPartRef.current = null
         const parent = structuresById.get(target.structureId)
         if (parent) focusCameraOn(parent.centroidRas, 185)
       }
       return
     }
-    lastFramedPartRef.current = null
     const structure = structuresById.get(target.structureId)
     if (structure) focusCameraOn(structure.centroidRas, 185)
   }
@@ -314,6 +326,9 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                 {focused.parent && <small className="focus-card-parent"><Term text={focused.parent.name} /></small>}
               </div>
               <div className="focus-card-actions">
+                <button type="button" className="chip focus-parent-chip" title="一键独立显示选中结构并隐藏其余干扰"
+                  aria-pressed={isolationLevel >= 0.99}
+                  onClick={() => setIsolationLevel(isolationLevel >= 0.99 ? 0 : 1)}>独立显示</button>
                 {focusedTarget.kind === 'part' && (
                   <button type="button" className="chip focus-parent-chip" title="聚焦整个父级解剖组"
                     onClick={() => setFocusedTarget({ kind: 'structure', structureId: focusedTarget.structureId })}>整个结构</button>
@@ -323,7 +338,7 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                   onClick={() => toggleMultiSelectTarget(focusedTarget)}><CheckSquare size={13} /></button>
                 <button type="button" className="icon-button" title="隐藏此解剖结构"
                   onClick={() => hideTarget(focusedTarget)}><EyeOff size={13} /></button>
-                <button type="button" className="icon-button" title="镜头聚焦到此结构"
+                <button type="button" className="icon-button" aria-label="镜头聚焦到此结构" title="镜头聚焦到此结构"
                   onClick={() => focusSelectionCamera(focusedTarget)}><Crosshair size={13} /></button>
                 <button type="button" className="icon-button" aria-label="退出结构聚焦"
                   onClick={() => setFocusedTarget(null)}><X size={13} /></button>
@@ -353,12 +368,110 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                         aria-pressed={active} title={part.name.zh}
                         onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}
                         onPointerLeave={() => setHoveredTarget(null)}
-                        onClick={() => {
-                          const next: SelectionTarget = { kind: 'part', structureId: part.parentId, partId: part.partId }
-                          setFocusedTarget(next)
-                          focusSelectionCamera(next)
-                        }}>
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}>
                         C{idx + 1}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {acaChainParts.length === 3 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>大脑前动脉 A1–A3 连续分段</span>
+                  <button type="button" className="chip focus-parent-chip" title="高亮整条同侧大脑前动脉"
+                    onClick={() => selectMultiTargets(acaChainParts.map((part) => ({
+                      kind: 'part' as const, structureId: part.parentId, partId: part.partId,
+                    })))}>整条大脑前动脉</button>
+                </div>
+                <div className="aca-segment-chips" role="group" aria-label="大脑前动脉分段切换">
+                  {acaChainParts.map((part, idx) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip ica-seg-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}>
+                        A{idx + 1}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {mcaChainParts.length > 0 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>大脑中动脉 M1–M4 分段</span>
+                  <button type="button" className="chip focus-parent-chip" title="高亮整侧大脑中动脉"
+                    onClick={() => selectMultiTargets(mcaChainParts.map((part) => ({
+                      kind: 'part' as const, structureId: part.parentId, partId: part.partId,
+                    })))}>整侧大脑中动脉</button>
+                </div>
+                <div className="branch-chips" role="group" aria-label="大脑中动脉分段切换">
+                  {mcaChainParts.map((part) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    const shortLabel = part.name.zh.replace(/^[左右]侧大脑中动脉\s*/, '')
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}>
+                        {shortLabel}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {cortexLobeParts.length > 0 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>大脑脑叶细分</span>
+                  {focusedTarget.kind === 'part' && (
+                    <button type="button" className="chip focus-parent-chip"
+                      onClick={() => setFocusedTarget({ kind: 'structure', structureId: focusedTarget.structureId })}>整侧大脑皮质</button>
+                  )}
+                </div>
+                <div className="lobe-segment-chips" role="group" aria-label="大脑脑叶切换">
+                  {cortexLobeParts.map((part) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    const shortLabel = part.name.zh.replace(/^[左右]侧/, '')
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}>
+                        {shortLabel}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+            {brainstemParts.length > 0 && (
+              <div className="ica-segment-bar">
+                <div className="ica-segment-head">
+                  <span>脑干解剖分段</span>
+                  {focusedTarget.kind === 'part' && (
+                    <button type="button" className="chip focus-parent-chip"
+                      onClick={() => setFocusedTarget({ kind: 'structure', structureId: 'brainstem' })}>整个脑干</button>
+                  )}
+                </div>
+                <div className="aca-segment-chips" role="group" aria-label="脑干分段切换">
+                  {brainstemParts.map((part) => {
+                    const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                    return (
+                      <button key={part.partId} type="button" className="chip branch-chip ica-seg-chip"
+                        aria-pressed={active} title={part.name.zh}
+                        onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}
+                        onPointerLeave={() => setHoveredTarget(null)}
+                        onClick={() => setFocusedTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}>
+                        {part.name.zh}
                       </button>
                     )
                   })}
@@ -367,7 +480,7 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
             )}
             {siblingParts.length > 0 && (
               <div className="focus-branch-list" aria-label="同组细分分支">
-                <span>同组分支</span>
+                <span>{focusedTarget.structureId.startsWith('cortex_') ? '同侧脑叶' : focusedTarget.structureId === 'brainstem' ? '脑干结构' : '同组分支'}</span>
                 <div className="branch-chips">
                   {siblingParts.map((part) => {
                     const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
@@ -380,7 +493,6 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                             ? { kind: 'structure', structureId: part.parentId }
                             : { kind: 'part', structureId: part.parentId, partId: part.partId }
                           setFocusedTarget(next)
-                          focusSelectionCamera(next)
                         }}>
                         <Term text={part.name} />
                       </button>
@@ -423,7 +535,7 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                     <button type="button" className="chip branch-chip" aria-pressed="true"
                       onPointerEnter={() => setHoveredTarget(target)}
                       onPointerLeave={() => setHoveredTarget(null)}
-                      onClick={() => focusSelectionCamera(target)}>
+                      onClick={() => setFocusedTarget(target)}>
                       <Term text={display.name} />
                     </button>
                     {index > 0 && (

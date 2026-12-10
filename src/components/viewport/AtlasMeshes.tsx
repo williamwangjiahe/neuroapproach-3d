@@ -288,7 +288,7 @@ function AtlasStructure({
   const ghostScale = isolationLevel >= 0.99 ? 0 : THREE.MathUtils.lerp(0.26, 0.04, isolationLevel)
   const structuralOuter = layer === 'skull' || layer === 'skin' || layer === 'dura' || layer === 'cervical_spine'
   const compileCutaway = useBoneCutaway(layer === 'skull', opening, drillingOpening, worldToSpecimen)
-  const canDualPass = dualPassShells && !performanceMode && !hasSubparts && isDualPassShellLayer(layer)
+  const canDualPass = dualPassShells && !performanceMode && isDualPassShellLayer(layer)
   const backOpacityFactor = useMemo(() => getBackPassOpacityFactor(layer), [layer])
 
   const { materials, backMaterials } = useMemo(() => {
@@ -510,7 +510,12 @@ function AtlasStructure({
         nodes.push(
           <mesh key={part.uuid} name={hasSubparts && partKey ? partKey : id}
             geometry={part.geometry} material={materials.get(matKey)}
-            userData={{ ...part.userData, pickThrough: order > 0 && alpha < 0.7 }}
+            userData={{
+              ...part.userData,
+              pickBias: alpha < 0.7
+                ? (layer === 'skin' ? 1.2 : layer === 'skull' || layer === 'cervical_spine' ? 1.0 : layer === 'dura' ? 0.85 : layer === 'cortex' ? 0.45 : 0)
+                : 0,
+            }}
             matrix={part.matrixWorld} matrixAutoUpdate={false} dispose={null}
             renderOrder={frontOrder} />,
         )

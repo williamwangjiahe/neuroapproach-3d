@@ -485,16 +485,19 @@ describe('clinical knowledge integrity', () => {
     expect(bicoronal.variantDuralOpening).toContain('双侧')
   })
 
-  it('covers all 121 neurovascular subparts including ICA C1–C7, AChA, MCA M4 and 12 standardized approach categories without parentheses', () => {
-    expect(NEUROVASCULAR_SUBPARTS).toHaveLength(121)
-    expect(subpartsById.size).toBe(121)
-    const neurovascularParents = new Set(
-      ANATOMY_CATALOG.filter(({ layer }) => ['arteries', 'veins', 'cranial_nerves'].includes(layer)).map(({ id }) => id),
-    )
-    expect(subpartsByParentId.size).toBe(neurovascularParents.size)
+  it('covers all 142 neurovascular, cortical lobe, and brainstem subparts without parentheses', () => {
+    expect(NEUROVASCULAR_SUBPARTS).toHaveLength(142)
+    expect(subpartsById.size).toBe(142)
+    const subdividedParents = new Set([
+      ...ANATOMY_CATALOG.filter(({ layer }) => ['arteries', 'veins', 'cranial_nerves'].includes(layer)).map(({ id }) => id),
+      'cortex_left',
+      'cortex_right',
+      'brainstem',
+    ])
+    expect(subpartsByParentId.size).toBe(subdividedParents.size)
     const rawKeys = new Set<string>()
     for (const part of NEUROVASCULAR_SUBPARTS) {
-      expect(neurovascularParents.has(part.parentId), part.partId).toBe(true)
+      expect(subdividedParents.has(part.parentId), part.partId).toBe(true)
       expect(structures.has(part.parentId), part.partId).toBe(true)
       expectBilingual(part.name)
       expect(part.clinicalNote.length).toBeGreaterThan(10)
@@ -509,6 +512,27 @@ describe('clinical knowledge integrity', () => {
         expect(mirror!.mirrorPartId).toBe(part.partId)
         expect(mirror!.side).toBe(part.side === 'left' ? 'right' : 'left')
       }
+    }
+
+    for (const expectedPartId of [
+      'arteries_willis_anterior::right-recurrent-artery-of-heubner',
+      'arteries_willis_anterior::left-recurrent-artery-of-heubner',
+      'arteries_mca_right::right-medial-lenticulostriate-artery',
+      'arteries_mca_right::right-lateral-lenticulostriate-artery',
+      'arteries_mca_left::left-medial-lenticulostriate-artery',
+      'arteries_mca_left::left-lateral-lenticulostriate-artery',
+      'cortex_right::right-frontal-lobe',
+      'cortex_right::right-parietal-lobe',
+      'cortex_right::right-temporal-lobe',
+      'cortex_right::right-occipital-lobe',
+      'cortex_right::right-insular-lobe',
+      'cortex_right::right-limbic-lobe',
+      'cortex_left::left-frontal-lobe',
+      'brainstem::midbrain',
+      'brainstem::pons',
+      'brainstem::medulla',
+    ]) {
+      expect(subpartsById.has(expectedPartId), expectedPartId).toBe(true)
     }
 
     expect(Object.keys(APPROACH_CATEGORIES)).toHaveLength(12)

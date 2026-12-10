@@ -8,8 +8,8 @@ import { NeuroScene } from './NeuroScene'
 const atlasEvents: NonNullable<ComponentProps<typeof Canvas>['events']> = (store) => ({
   ...events(store),
   filter: (hits) => hits.sort((a, b) => (
-    a.distance + (a.object.userData.pickThrough ? 0.68 : 0)
-    - (b.distance + (b.object.userData.pickThrough ? 0.68 : 0))
+    a.distance + ((a.object.userData.pickBias as number | undefined) ?? 0)
+    - (b.distance + ((b.object.userData.pickBias as number | undefined) ?? 0))
   )),
 })
 const canvasCamera: ComponentProps<typeof Canvas>['camera'] = { fov: 39, near: 0.025, far: 28, position: [-2.65, 1.88, 3] }

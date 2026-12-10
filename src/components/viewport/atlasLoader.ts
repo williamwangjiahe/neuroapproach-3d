@@ -5,6 +5,7 @@ import manifest from '../../../public/assets/atlas/manifest.json'
 import { subpartByRawNode, subpartsByParentId } from '../../data/neurovascularSubparts'
 import type { RasPoint3D } from '../../types/neuro'
 import { threeToRas } from '../../utils/coordinates'
+import { splitCortexIntoLobes } from './cortexLobeSplitter'
 
 const tierOneIds = ['skin_head_neck', 'skull_vault', 'skull_base', 'cortex_right', 'cortex_left']
 const priorityIds = [
@@ -161,6 +162,9 @@ async function loadEntry(entry: AtlasEntry) {
   try {
     const gltfLoader = await (loader ??= createLoader())
     const gltf = await gltfLoader.loadAsync(atlasAssetUrl(entry))
+    if (id === 'cortex_left' || id === 'cortex_right') {
+      splitCortexIntoLobes(id, gltf.scene)
+    }
     indexNeurovascularSubparts(id, gltf.scene, gltf.parser)
     models.set(id, gltf.scene)
   } catch {

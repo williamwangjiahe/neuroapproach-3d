@@ -272,6 +272,7 @@ def _check_new_neurovascular(geometry):
         "ICA C1 cervical", "ICA C2 petrous", "ICA C3 lacerum", "ICA C4 cavernous",
         "ICA C5 clinoid", "ICA C6 ophthalmic", "ICA C7 communicating",
     )
+    aca_segments = ("ACA A1", "ACA A2", "ACA A3 pericallosal")
     m4_branches = (
         ("frontal opercular", "frontal cortical"),
         ("rolandic opercular", "rolandic cortical"),
@@ -287,13 +288,19 @@ def _check_new_neurovascular(geometry):
         ("arteries_willis_anterior", "Right Proximal intracranial ophthalmic artery"),
         ("arteries_willis_anterior", "Left Anterior choroidal artery"),
         ("arteries_willis_anterior", "Right Anterior choroidal artery"),
+        ("arteries_willis_anterior", "Left Recurrent artery of Heubner"),
+        ("arteries_willis_anterior", "Right Recurrent artery of Heubner"),
+        ("arteries_mca_left", "Left Medial lenticulostriate artery"),
+        ("arteries_mca_right", "Right Medial lenticulostriate artery"),
+        ("arteries_mca_left", "Left Lateral lenticulostriate artery"),
+        ("arteries_mca_right", "Right Lateral lenticulostriate artery"),
         ("arteries_posterior", "Left Paramedian pontine artery, cisternal segment"),
         ("arteries_posterior", "Right Paramedian pontine artery, cisternal segment"),
         ("veins_dural_sinuses", "Left Parietal parasagittal bridging vein"),
         ("veins_dural_sinuses", "Right Parietal parasagittal bridging vein"),
     ]
     for side in ("Left", "Right"):
-        for seg in ica_segments:
+        for seg in (*ica_segments, *aca_segments):
             new_nodes.append(("arteries_willis_anterior", f"{side} {seg}"))
         gid_mca = f"arteries_mca_{side.lower()}"
         for _, m4 in m4_branches:
@@ -306,9 +313,15 @@ def _check_new_neurovascular(geometry):
         frozenset(("Right Paramedian pontine artery, cisternal segment", "Basilar artery")),
         frozenset(("Left Parietal parasagittal bridging vein", "Superior sagittal sinus")),
         frozenset(("Right Parietal parasagittal bridging vein", "Superior sagittal sinus")),
+        frozenset(("Left ACA A1", "AComA")),
+        frozenset(("Right ACA A1", "AComA")),
+        frozenset(("Left ACA A2", "AComA")),
+        frozenset(("Right ACA A2", "AComA")),
     }
     for side in ("Left", "Right"):
         for a, b in zip(ica_segments[:-1], ica_segments[1:]):
+            allowed_junctions.add(frozenset((f"{side} {a}", f"{side} {b}")))
+        for a, b in zip(aca_segments[:-1], aca_segments[1:]):
             allowed_junctions.add(frozenset((f"{side} {a}", f"{side} {b}")))
         allowed_junctions.update({
             frozenset((f"{side} ICA C4 cavernous", f"{side} Cavernous sinus")),
@@ -319,6 +332,10 @@ def _check_new_neurovascular(geometry):
             frozenset((f"{side} ICA C7 communicating", f"{side} Anterior choroidal artery")),
             frozenset((f"{side} ICA C7 communicating", f"{side} ACA A1")),
             frozenset((f"{side} ICA C7 communicating", f"{side} MCA M1")),
+            frozenset((f"{side} ACA A1", f"{side} MCA M1")),
+            frozenset((f"{side} ACA A2", f"{side} Recurrent artery of Heubner")),
+            frozenset((f"{side} MCA M1", f"{side} Medial lenticulostriate artery")),
+            frozenset((f"{side} MCA M1", f"{side} Lateral lenticulostriate artery")),
         })
         for m3, m4 in m4_branches:
             allowed_junctions.add(frozenset((f"{side} MCA M3 {m3}", f"{side} MCA M4 {m4}")))
@@ -334,16 +351,29 @@ def _check_new_neurovascular(geometry):
         ("cortex_right", geometry["cortex_right"][0]),
     ]
     # Petrous ICA (C2) traverses the intraosseous temporal carotid canal in skull_vault;
-    # supraclinoid ICA (C6/C7) and proximal AChA origin sit within fsaverage5's closed medial-wall cap.
-    cortex_cisternal_cap_exempt = {"ICA C6 ophthalmic", "ICA C7 communicating", "Anterior choroidal artery"}
+    # supraclinoid/interhemispheric medial trunks and proximal Heubner traverse fsaverage5's closed medial-wall cap.
+    cortex_cisternal_cap_exempt = {
+        "ICA C6 ophthalmic", "ICA C7 communicating", "Anterior choroidal artery",
+        "ACA A1", "ACA A2", "ACA A3 pericallosal", "Recurrent artery of Heubner",
+    }
+    # Deep M1 perforators (medial/lateral lenticulostriate arteries) ascend through the anterior perforated substance
+    # inside the hemisphere interior (surrounded by the closed fsaverage5 volume), while remaining surface-intersection free.
+    cortex_deep_perforator_exempt = {
+        "Medial lenticulostriate artery", "Lateral lenticulostriate artery",
+    }
     for group_id, node_name in new_nodes:
         mesh = geometry[group_id][1].get(node_name)
         if mesh is None:
             raise ValueError(f"missing expected neurovascular node {group_id}/{node_name}")
+        is_deep_perf = any(item in node_name for item in cortex_deep_perforator_exempt)
         for obs_name, obs_mesh in solid_obstacles:
             if "ICA C2 petrous" in node_name and obs_name == "skull_vault":
                 continue
             if obs_name.startswith("cortex_") and any(item in node_name for item in cortex_cisternal_cap_exempt):
+                continue
+            if obs_name.startswith("cortex_") and is_deep_perf:
+                if _meshes_intersect(mesh, obs_mesh):
+                    raise ValueError(f"{group_id}/{node_name} intersects surface of {obs_name}")
                 continue
             if np.any(mesh.bounds[1] < obs_mesh.bounds[0]) or np.any(mesh.bounds[0] > obs_mesh.bounds[1]):
                 continue
@@ -444,8 +474,9 @@ def _check_new_neurovascular(geometry):
     _, to_dist, _ = closest_point(left_oph, left_tract.vertices)
     if to_dist.min() < 0.30:
         raise ValueError(f"Left olfactory tract to ophthalmic artery clearance {to_dist.min():.3f} mm < 0.30 mm")
-    print("PASS segmented ICA C1–C7, AChA, MCA M4, optic/PCoA & AICA/ICA clearance gates (36 nodes).")
-    _check_ica_continuity(geometry, ica_segments)
+    print("PASS segmented ICA C1–C7, ACA A1–A3, MCA M3–M4, Heubner, lenticulostriate & clearance gates.")
+    _check_chain_continuity(geometry, ica_segments, aca_segments, m4_branches)
+    _check_bifurcation_seating(geometry, m4_branches)
 
 
 def _cap_ring_indices(mesh, cap_vertex_index):
@@ -464,56 +495,88 @@ def _plane_normal(points, center):
     return vh[-1]
 
 
-def _check_ica_continuity(geometry, ica_segments):
+def _check_segment_sequence(part_map, seg_names):
+    seg_meshes = [part_map[name] for name in seg_names]
+    for idx in range(len(seg_meshes) - 1):
+        a_name, b_name = seg_names[idx], seg_names[idx + 1]
+        ma, mb = seg_meshes[idx], seg_meshes[idx + 1]
+        cap_idx_a = len(ma.vertices) - 1
+        cap_idx_b = len(mb.vertices) - 2
+        cap_a = ma.vertices[cap_idx_a]
+        cap_b = mb.vertices[cap_idx_b]
+        center_gap = float(np.linalg.norm(cap_a - cap_b))
+        if center_gap > 0.001:
+            raise ValueError(f"{a_name}->{b_name} center gap {center_gap:.4f} mm > 0.001 mm")
+
+        idx_ring_a = _cap_ring_indices(ma, cap_idx_a)
+        idx_ring_b = _cap_ring_indices(mb, cap_idx_b)
+        if len(idx_ring_a) < 12 or len(idx_ring_a) != len(idx_ring_b):
+            raise ValueError(f"{a_name}->{b_name} boundary ring counts mismatch ({len(idx_ring_a)} vs {len(idx_ring_b)})")
+
+        ring_a = ma.vertices[idx_ring_a]
+        ring_b = mb.vertices[idx_ring_b]
+        dists = np.linalg.norm(ring_a[:, None, :] - ring_b[None, :, :], axis=2)
+        perm = np.argmin(dists, axis=1)
+        if len(set(perm.tolist())) != len(idx_ring_a):
+            raise ValueError(f"{a_name}->{b_name} boundary ring vertices fail 1-to-1 bijection")
+        max_vert_gap = float(dists[np.arange(len(idx_ring_a)), perm].max())
+        if max_vert_gap > 0.002:
+            raise ValueError(f"{a_name}->{b_name} ring vertex mismatch {max_vert_gap:.4f} mm > 0.002 mm")
+
+        plane_a = _plane_normal(ring_a, cap_a)
+        plane_b = _plane_normal(ring_b, cap_b)
+        tangent_jump = float(np.rad2deg(np.arccos(np.clip(abs(np.dot(plane_a, plane_b)), 0.0, 1.0))))
+        if tangent_jump > 0.5:
+            raise ValueError(f"{a_name}->{b_name} tangent jump {tangent_jump:.2f} deg > 0.5 deg")
+
+        norm_a = ma.vertex_normals[idx_ring_a]
+        norm_b = mb.vertex_normals[[idx_ring_b[j] for j in perm]]
+        dot = np.clip(np.einsum("ij,ij->i", norm_a, norm_b), -1.0, 1.0)
+        norm_jump = float(np.rad2deg(np.arccos(dot)).max())
+        if norm_jump > 1.5:
+            raise ValueError(f"{a_name}->{b_name} outward normal crease {norm_jump:.2f} deg > 1.5 deg")
+
+    for i in range(len(seg_meshes)):
+        for j in range(i + 2, len(seg_meshes)):
+            if _meshes_intersect(seg_meshes[i], seg_meshes[j]):
+                raise ValueError(f"Non-adjacent {seg_names[i]} intersects {seg_names[j]}")
+
+
+def _check_chain_continuity(geometry, ica_segments, aca_segments, m4_branches):
+    willis_parts = geometry["arteries_willis_anterior"][1]
+    junction_count = 0
+    for side in ("Left", "Right"):
+        _check_segment_sequence(willis_parts, [f"{side} {seg}" for seg in ica_segments])
+        junction_count += len(ica_segments) - 1
+        _check_segment_sequence(willis_parts, [f"{side} {seg}" for seg in aca_segments])
+        junction_count += len(aca_segments) - 1
+        mca_parts = geometry[f"arteries_mca_{side.lower()}"][1]
+        for m3, m4 in m4_branches:
+            _check_segment_sequence(mca_parts, [f"{side} MCA M3 {m3}", f"{side} MCA M4 {m4}"])
+            junction_count += 1
+    print(f"PASS bilateral ICA/ACA/MCA mesh, tangent, and normal continuity gates ({junction_count} junctions).")
+
+
+def _check_bifurcation_seating(geometry, m4_branches):
     willis_parts = geometry["arteries_willis_anterior"][1]
     for side in ("Left", "Right"):
-        seg_meshes = [willis_parts[f"{side} {seg}"] for seg in ica_segments]
-        for idx in range(len(seg_meshes) - 1):
-            a_name = f"{side} {ica_segments[idx]}"
-            b_name = f"{side} {ica_segments[idx + 1]}"
-            ma, mb = seg_meshes[idx], seg_meshes[idx + 1]
-            cap_idx_a = len(ma.vertices) - 1
-            cap_idx_b = len(mb.vertices) - 2
-            cap_a = ma.vertices[cap_idx_a]
-            cap_b = mb.vertices[cap_idx_b]
-            center_gap = float(np.linalg.norm(cap_a - cap_b))
-            if center_gap > 0.001:
-                raise ValueError(f"{a_name}->{b_name} center gap {center_gap:.4f} mm > 0.001 mm")
-
-            idx_ring_a = _cap_ring_indices(ma, cap_idx_a)
-            idx_ring_b = _cap_ring_indices(mb, cap_idx_b)
-            if len(idx_ring_a) < 12 or len(idx_ring_a) != len(idx_ring_b):
-                raise ValueError(f"{a_name}->{b_name} boundary ring counts mismatch ({len(idx_ring_a)} vs {len(idx_ring_b)})")
-
-            ring_a = ma.vertices[idx_ring_a]
-            ring_b = mb.vertices[idx_ring_b]
-            dists = np.linalg.norm(ring_a[:, None, :] - ring_b[None, :, :], axis=2)
-            perm = np.argmin(dists, axis=1)
-            if len(set(perm.tolist())) != len(idx_ring_a):
-                raise ValueError(f"{a_name}->{b_name} boundary ring vertices fail 1-to-1 bijection")
-            max_vert_gap = float(dists[np.arange(len(idx_ring_a)), perm].max())
-            if max_vert_gap > 0.002:
-                raise ValueError(f"{a_name}->{b_name} ring vertex mismatch {max_vert_gap:.4f} mm > 0.002 mm")
-
-            plane_a = _plane_normal(ring_a, cap_a)
-            plane_b = _plane_normal(ring_b, cap_b)
-            tangent_jump = float(np.rad2deg(np.arccos(np.clip(abs(np.dot(plane_a, plane_b)), 0.0, 1.0))))
-            if tangent_jump > 0.5:
-                raise ValueError(f"{a_name}->{b_name} tangent jump {tangent_jump:.2f} deg > 0.5 deg")
-
-            norm_a = ma.vertex_normals[idx_ring_a]
-            norm_b = mb.vertex_normals[[idx_ring_b[j] for j in perm]]
-            dot = np.clip(np.einsum("ij,ij->i", norm_a, norm_b), -1.0, 1.0)
-            norm_jump = float(np.rad2deg(np.arccos(dot)).max())
-            if norm_jump > 1.5:
-                raise ValueError(f"{a_name}->{b_name} outward normal crease {norm_jump:.2f} deg > 1.5 deg")
-
-        for i in range(len(seg_meshes)):
-            for j in range(i + 2, len(seg_meshes)):
-                if _meshes_intersect(seg_meshes[i], seg_meshes[j]):
-                    raise ValueError(f"Non-adjacent {side} {ica_segments[i]} intersects {ica_segments[j]}")
-
-    print("PASS bilateral ICA C1–C7 mesh, tangent, and normal continuity gates (12 junctions).")
+        mca_parts = geometry[f"arteries_mca_{side.lower()}"][1]
+        pairs = [
+            (willis_parts[f"{side} ACA A1"], willis_parts[f"{side} ICA C7 communicating"], f"{side} ACA A1", f"{side} ICA C7"),
+            (mca_parts[f"{side} MCA M1"], willis_parts[f"{side} ICA C7 communicating"], f"{side} MCA M1", f"{side} ICA C7"),
+            (mca_parts[f"{side} MCA superior M2"], mca_parts[f"{side} MCA M1"], f"{side} MCA superior M2", f"{side} MCA M1"),
+            (mca_parts[f"{side} MCA inferior M2"], mca_parts[f"{side} MCA M1"], f"{side} MCA inferior M2", f"{side} MCA M1"),
+            (willis_parts[f"{side} Recurrent artery of Heubner"], willis_parts[f"{side} ACA A2"], f"{side} Heubner", f"{side} ACA A2"),
+            (mca_parts[f"{side} Medial lenticulostriate artery"], mca_parts[f"{side} MCA M1"], f"{side} Medial LSA", f"{side} MCA M1"),
+            (mca_parts[f"{side} Lateral lenticulostriate artery"], mca_parts[f"{side} MCA M1"], f"{side} Lateral LSA", f"{side} MCA M1"),
+        ]
+        for m3, _ in m4_branches:
+            parent_m2 = "MCA superior M2" if m3 in ("frontal opercular", "rolandic opercular") else "MCA inferior M2"
+            pairs.append((mca_parts[f"{side} MCA M3 {m3}"], mca_parts[f"{side} {parent_m2}"], f"{side} MCA M3 {m3}", f"{side} {parent_m2}"))
+        for child_mesh, parent_mesh, child_name, parent_name in pairs:
+            if not _chunked_contains(parent_mesh, np.asarray([child_mesh.vertices[-2]])).any():
+                raise ValueError(f"{child_name} origin is not seated inside {parent_name}")
+    print("PASS bilateral bifurcation and perforator lumen-seating gates (22 origins).")
 
 
 def validate(directory: Path) -> bool:
