@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import manifest from '../../public/assets/atlas/manifest.json'
+import { getActiveEntryRas, getCorridorLengthMm } from '../components/viewport/surgicalGeometry'
+import { SURGICAL_APPROACHES } from '../data/approaches'
 import { evaluateFreeLesion } from '../engine/spatialAdvisor'
 import type { LesionCategory, RasPoint3D } from '../types/neuro'
+import { distanceRasMm } from '../utils/coordinates'
 
 const classicCases: {
   label: string
@@ -124,5 +127,50 @@ describe('free lesion spatial advisor', () => {
     const olfactory = evaluateFreeLesion([9, 24, -26], 4, 'tumor')
     expect(olfactory.nearestStructures[0].structureId).toBe('cn1_olfactory')
     expect(olfactory.nearestStructures[0].distanceMm).toBeLessThan(0.5)
+  })
+
+  it('uses independent bilateral optic nerve lines and reports distance provenance', () => {
+    const opticDistance = (x: number) => evaluateFreeLesion([x, 21, -16], 2, 'tumor')
+      .nearestStructures.find(({ structureId }) => structureId === 'cn2_optic')
+    const right = opticDistance(11)
+    const left = opticDistance(-11)
+    expect(right).toMatchObject({ distanceSource: 'centerline' })
+    expect(right!.distanceMm).toBe(left!.distanceMm)
+    expect(right!.distanceMm).toBeCloseTo(4.1, 1)
+
+    const sella = evaluateFreeLesion([0, 8, -18], 8, 'tumor')
+    expect(sella.nearestStructures).toContainEqual(expect.objectContaining({
+      structureId: 'pituitary_sella', distanceSource: 'centroid',
+    }))
+    const aica = evaluateFreeLesion([18.5, -17, -39.2], 2, 'functional')
+    expect(aica.nearestStructures).toContainEqual(expect.objectContaining({
+      structureId: 'arteries_posterior', distanceMm: 0, distanceSource: 'centerline',
+    }))
+  })
+
+  it.each([
+    { ras: [0, 8, -18], radius: 8, approachId: 'endoscopic-endonasal' },
+    { ras: [0, -31, 3], radius: 10, approachId: 'supracerebellar-infratentorial' },
+  ] satisfies { ras: RasPoint3D; radius: number; approachId: string }[])(
+    'scores $approachId using its viewport entry and curved length', ({ ras, radius, approachId }) => {
+      const approach = SURGICAL_APPROACHES.find(({ id }) => id === approachId)!
+      const entry = getActiveEntryRas(approach, null, false)
+      const route = evaluateFreeLesion(ras, radius, 'tumor').recommendations[0]
+      expect(route.approachId).toBe(approachId)
+      expect(route.entryRas).toEqual(entry)
+      expect(route.corridorLengthMm).toBeCloseTo(getCorridorLengthMm(approach, entry, ras))
+      expect(route.corridorLengthMm).toBeGreaterThan(distanceRasMm(entry, ras))
+      if (approachId === 'endoscopic-endonasal') {
+        expect(entry).toEqual([0, 128, -90])
+      } else {
+        expect(route.clearanceMm.duralSinuses).toBeCloseTo(2.1, 1)
+        expect(route.clearanceMm.brainstem).toBeCloseTo(13.4, 1)
+      }
+    },
+  )
+
+  it.each([18.1, -18.1])('ranks retrosigmoid first for CN V REZ MVD at RAS x=%s', (x) => {
+    const result = evaluateFreeLesion([x, -20.3, -29], 5, 'functional')
+    expect(result.recommendations[0].approachId).toBe('retrosigmoid')
   })
 })

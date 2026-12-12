@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { PointerEvent } from 'react'
 import { useAppStore } from '../../store/useAppStore'
 import type { RasPoint3D } from '../../types/neuro'
-import { projectRasToAxial, projectRasToCoronal, projectRasToSagittal } from '../../utils/coordinates'
+import { projectRasToAxial, projectRasToCoronal, projectRasToSagittal, threeToRas } from '../../utils/coordinates'
 import { rasLimits } from '../labData'
 import { Term } from '../Term'
+import { createCorridorCurve } from './surgicalGeometry'
 
 export type SlicePlane = 'axial' | 'coronal' | 'sagittal'
 
@@ -88,17 +89,18 @@ const schematicSlices: VolumeSliceProvider = {
   },
 }
 
-function MiniSlice({ config, center, entry, provider }: {
+function MiniSlice({ config, center, corridorPoints, provider }: {
   config: (typeof planes)[number]
   center: RasPoint3D
-  entry: RasPoint3D | null
+  corridorPoints: RasPoint3D[]
   provider: VolumeSliceProvider
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const { mode, setCustomLesion } = useAppStore()
-  const free = mode === 'free'
-  const horizontal = scale(rasLimits[config.axes[0]], width, true)
-  const vertical = scale(rasLimits[config.axes[1]], height, true)
+  const free = useAppStore((state) => state.mode === 'free')
+  const setCustomLesion = useAppStore((state) => state.setCustomLesion)
+  const [horizontalAxis, verticalAxis] = config.axes
+  const horizontal = useMemo(() => scale(rasLimits[horizontalAxis], width, true), [horizontalAxis])
+  const vertical = useMemo(() => scale(rasLimits[verticalAxis], height, true), [verticalAxis])
 
   useEffect(() => {
     if (typeof CanvasRenderingContext2D === 'undefined') return
@@ -117,11 +119,10 @@ function MiniSlice({ config, center, entry, provider }: {
     }
     provider.drawSlice(context, { plane: config.id, centerRas: center, width, height, project })
     const [x, y] = project(center)
-    if (entry) {
-      const [sx, sy] = project(entry)
+    if (corridorPoints.length > 1) {
       context.beginPath()
-      context.moveTo(sx, sy)
-      context.lineTo(x, y)
+      context.moveTo(...project(corridorPoints[0]))
+      for (let i = 1; i < corridorPoints.length; i++) context.lineTo(...project(corridorPoints[i]))
       context.strokeStyle = '#5FB3B3'
       context.stroke()
     }
@@ -140,7 +141,7 @@ function MiniSlice({ config, center, entry, provider }: {
     context.fillText(config.edges.right, width - 8, height / 2 + 3)
     context.fillText(config.edges.top, width / 2 - 3, 9)
     context.fillText(config.edges.bottom, width / 2 - 3, height - 3)
-  }, [center, config, entry, horizontal, provider, vertical])
+  }, [center, config, corridorPoints, horizontal, provider, vertical])
 
   function place(event: PointerEvent<HTMLCanvasElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
@@ -167,14 +168,20 @@ function MiniSlice({ config, center, entry, provider }: {
   )
 }
 
-export function TriPlanarMiniView({ center, entry, provider = schematicSlices }: {
+export function TriPlanarMiniView({ center, entry, corridorWaypointsRas, provider = schematicSlices }: {
   center: RasPoint3D
   entry: RasPoint3D | null
+  corridorWaypointsRas?: RasPoint3D[]
   provider?: VolumeSliceProvider
 }) {
+  const corridorPoints = useMemo(() => {
+    const waypoints = corridorWaypointsRas && corridorWaypointsRas.length > 2
+      ? corridorWaypointsRas : entry ? [entry, center] : []
+    return createCorridorCurve(waypoints)?.getSpacedPoints(16).map((point) => threeToRas(point.toArray())) ?? waypoints
+  }, [center, entry, corridorWaypointsRas])
   return (
     <section className="tri-planar viewport-glass" aria-label="MNI152 三平面定位">
-      {planes.map((config) => <MiniSlice key={config.id} {...{ config, center, entry, provider }} />)}
+      {planes.map((config) => <MiniSlice key={config.id} {...{ config, center, corridorPoints, provider }} />)}
     </section>
   )
 }

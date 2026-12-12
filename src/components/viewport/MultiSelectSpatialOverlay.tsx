@@ -8,7 +8,7 @@ import {
   CameraDepthBridge,
   computeCameraDepthDeltaMm,
   computeRelativeSpatialDelta,
-  resolveSelectionTargetRas,
+  resolveSelectionTargetRasStrict,
 } from '../../utils/spatialRelation'
 import { useAtlasLoadState } from './atlasLoader'
 import { world } from './surgicalGeometry'
@@ -30,27 +30,31 @@ export function MultiSelectSpatialOverlay({
   const { partBounds } = useAtlasLoadState(true)
 
   const anchorTarget = multiSelectedTargets[0]
-  const anchorRas = anchorTarget ? resolveSelectionTargetRas(anchorTarget, partBounds) : null
+  const anchorRas = anchorTarget ? resolveSelectionTargetRasStrict(anchorTarget, partBounds).ras : null
+  const anchorLocal = useMemo(() => (anchorRas ? world(anchorRas) : null), [anchorRas])
 
   const pairs = useMemo(() => {
     if (!anchorTarget || !anchorRas || multiSelectedTargets.length < 2) return []
     const anchorKey = selectionTargetKey(anchorTarget)
-    const anchorLocal = world(anchorRas)
-    return multiSelectedTargets.slice(1, 1 + MAX_COMPARISON_PAIRS).flatMap((target) => {
-      const targetRas = resolveSelectionTargetRas(target, partBounds)
+    return multiSelectedTargets.slice(1).flatMap((target) => {
+      const { ras: targetRas } = resolveSelectionTargetRasStrict(target, partBounds)
       if (!targetRas) return []
-      const targetLocal = world(targetRas)
-      const midpointLocal = anchorLocal.clone().add(targetLocal).multiplyScalar(0.5)
       return [{
         pairKey: `${anchorKey}::${selectionTargetKey(target)}`,
-        targetLocal,
-        midpointLocal,
-        delta: computeRelativeSpatialDelta(anchorRas, targetRas),
+        targetLocal: world(targetRas),
+        targetRas,
       }]
     })
   }, [anchorTarget, anchorRas, multiSelectedTargets, partBounds])
 
-  const anchorLocal = useMemo(() => (anchorRas ? world(anchorRas) : null), [anchorRas])
+  const visiblePairs = useMemo(() => {
+    if (!showMultiSelectRulers || !anchorRas || !anchorLocal) return []
+    return pairs.slice(0, MAX_COMPARISON_PAIRS).map((pair) => ({
+      ...pair,
+      midpointLocal: anchorLocal.clone().add(pair.targetLocal).multiplyScalar(0.5),
+      delta: computeRelativeSpatialDelta(anchorRas, pair.targetRas),
+    }))
+  }, [anchorRas, anchorLocal, pairs, showMultiSelectRulers])
 
   useEffect(() => {
     cameraDepthBridge.prune(new Set(pairs.map((pair) => pair.pairKey)))
@@ -91,14 +95,14 @@ export function MultiSelectSpatialOverlay({
     }
   })
 
-  if (!showMultiSelectRulers || !anchorLocal || pairs.length === 0) return null
+  if (!anchorLocal || visiblePairs.length === 0) return null
 
   return (
     <group>
       <mesh position={anchorLocal} geometry={anchorDotGeometry} renderOrder={22}>
         <meshBasicMaterial color="#C9A46A" depthTest={false} toneMapped={false} />
       </mesh>
-      {pairs.map((pair) => {
+      {visiblePairs.map((pair) => {
         const currentDepth = cameraDepthBridge.get(pair.pairKey)
         return (
           <group key={pair.pairKey}>

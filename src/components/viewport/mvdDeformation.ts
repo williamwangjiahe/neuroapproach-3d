@@ -50,9 +50,9 @@ export const MVD_PROFILES: Record<MvdSubtype, MvdCulpritProfile> = {
     nerveLabel: { zh: '面神经 VII 根出脑干区', en: 'Facial VII root exit zone' },
     primaryVesselsSummary: '原发性面肌痉挛常见责任血管为小脑前下动脉约 40% 至 60%、小脑后下动脉约 30% 至 40% 及迂曲椎动脉，可单支或联合压迫出脑干区。',
     rezRightRas: [19.1, -24.4, -38.0],
-    vesselAnchorRightRas: [18.5, -18.5, -37.2],
-    vesselShiftRightMm: [0.5, -5.2, -0.8],
-    vesselSigmaMm: 9.2,
+    vesselAnchorRightRas: [18.5, -17.0, -38.8],
+    vesselShiftRightMm: [0.6, -7.0, 1.0],
+    vesselSigmaMm: 10.5,
     nerveShiftRightMm: [0.2, -1.1, 0.4],
     nerveSigmaMm: 4.2,
     contactCueRas: [19.6, -24.0, -38.0],
@@ -139,6 +139,21 @@ export function computeMvdVertexOffset(
 const scratchVertex = new THREE.Vector3()
 const scratchInverse = new THREE.Matrix4()
 
+function ensureMutableFloat32Attribute(geometry: THREE.BufferGeometry, name: 'position' | 'normal') {
+  const attr = geometry.getAttribute(name)
+  if (!attr) return undefined
+  if (attr instanceof THREE.BufferAttribute && !attr.normalized && attr.array instanceof Float32Array) {
+    return attr
+  }
+
+  const fresh = new THREE.BufferAttribute(new Float32Array(attr.count * 3), 3)
+  for (let i = 0; i < attr.count; i++) {
+    fresh.setXYZ(i, attr.getX(i), attr.getY(i), attr.getZ(i))
+  }
+  geometry.setAttribute(name, fresh)
+  return fresh
+}
+
 export function applyMvdDeformationToGeometry(
   geometry: THREE.BufferGeometry,
   matrixWorld: THREE.Matrix4,
@@ -147,18 +162,17 @@ export function applyMvdDeformationToGeometry(
   blendWeight: number,
 ): boolean {
   if (!isMvdDeformablePart(partId)) return false
-  const position = geometry.getAttribute('position') as THREE.BufferAttribute | undefined
+  const position = ensureMutableFloat32Attribute(geometry, 'position')
   if (!position) return false
+  const normal = ensureMutableFloat32Attribute(geometry, 'normal')
 
   let restPosition = geometry.userData.mvdRestPosition as Float32Array | undefined
   if (!restPosition || restPosition.length !== position.array.length) {
     restPosition = new Float32Array(position.array as ArrayLike<number>)
     geometry.userData.mvdRestPosition = restPosition
-    const normal = geometry.getAttribute('normal') as THREE.BufferAttribute | undefined
-    if (normal) {
-      geometry.userData.mvdRestNormal = new Float32Array(normal.array as ArrayLike<number>)
-    }
+    geometry.userData.mvdRestNormal = normal ? new Float32Array(normal.array) : undefined
     geometry.userData.mvdLastKey = ''
+    geometry.userData.mvdWasDeformed = false
   }
 
   const effectiveWeight = active ? THREE.MathUtils.clamp(blendWeight, 0, 1) : 0
@@ -168,18 +182,31 @@ export function applyMvdDeformationToGeometry(
   if (geometry.userData.mvdLastKey === stateKey) return false
 
   const targetArray = position.array as Float32Array
-  if (stateKey === 'rest' || !active) {
+  const restore = () => {
     targetArray.set(restPosition)
     position.needsUpdate = true
     const restNormal = geometry.userData.mvdRestNormal as Float32Array | undefined
-    const normal = geometry.getAttribute('normal') as THREE.BufferAttribute | undefined
     if (restNormal && normal && restNormal.length === normal.array.length) {
-      ;(normal.array as Float32Array).set(restNormal)
+      const normalArray = normal.array as Float32Array
+      normalArray.set(restNormal)
       normal.needsUpdate = true
     } else {
       geometry.computeVertexNormals()
     }
-    geometry.userData.mvdLastKey = 'rest'
+    geometry.computeBoundingBox()
+    geometry.computeBoundingSphere()
+    geometry.userData.mvdWasDeformed = false
+  }
+  geometry.userData.mvdLastKey = stateKey
+  if (stateKey === 'rest' || !active) {
+    restore()
+    return true
+  }
+
+  const { culpritPartId, nervePartId } = getMvdPartIds(active.subtype, active.side)
+  if (partId !== culpritPartId && partId !== nervePartId) {
+    if (!geometry.userData.mvdWasDeformed) return false
+    restore()
     return true
   }
 
@@ -213,7 +240,12 @@ export function applyMvdDeformationToGeometry(
   if (modified) {
     position.needsUpdate = true
     geometry.computeVertexNormals()
+    geometry.computeBoundingBox()
+    geometry.computeBoundingSphere()
+    geometry.userData.mvdWasDeformed = true
+  } else if (geometry.userData.mvdWasDeformed) {
+    restore()
+    return true
   }
-  geometry.userData.mvdLastKey = stateKey
   return modified
 }

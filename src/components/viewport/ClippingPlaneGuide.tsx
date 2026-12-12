@@ -15,11 +15,13 @@ export function ClippingPlaneGuide({
   sharedClipPlane,
   entryRas,
   targetRas,
+  corridorWaypointsRas,
 }: {
   specimenGroupRef: RefObject<THREE.Group | null>
   sharedClipPlane: THREE.Plane
   entryRas: RasPoint3D
   targetRas: RasPoint3D
+  corridorWaypointsRas?: RasPoint3D[]
 }) {
   const clipPlaneMode = useAppStore((state) => state.clipPlaneMode)
   const clipPlanePosition = useAppStore((state) => state.clipPlanePosition)
@@ -34,8 +36,9 @@ export function ClippingPlaneGuide({
           flipped: clipPlaneFlipped,
           entryRas,
           targetRas,
+          corridorWaypointsRas,
         })
-  ), [clipPlaneMode, clipPlanePosition, clipPlaneFlipped, entryRas, targetRas])
+  ), [clipPlaneMode, clipPlanePosition, clipPlaneFlipped, entryRas, targetRas, corridorWaypointsRas])
 
   const orientation = useMemo(() => {
     if (!spec) return null

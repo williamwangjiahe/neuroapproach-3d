@@ -1,3 +1,4 @@
+import { getActiveEntryRas, getCorridorLengthMm, sampleCorridorPath } from '../components/viewport/surgicalGeometry'
 import { ANATOMY_CATALOG } from '../data/anatomyCatalog'
 import { SURGICAL_APPROACHES } from '../data/approaches'
 import type {
@@ -63,10 +64,7 @@ const regions: Region[] = [
 ]
 
 type Polyline = RasPoint3D[]
-
-function bilateral(...points: RasPoint3D[]): RasPoint3D[] {
-  return [...points, ...points.map(([x, y, z]): RasPoint3D => [-x, y, z])]
-}
+type AtlasStructureDistance = SpatialStructureDistance & { distanceSource: 'centerline' | 'centroid' }
 
 function bilateralLines(...lines: Polyline[]): Polyline[] {
   return [...lines, ...lines.map((line) => line.map(([x, y, z]): RasPoint3D => [-x, y, z]))]
@@ -99,7 +97,7 @@ const structurePolylines: Partial<Record<string, Polyline[]>> = {
     [[8, 46, -28.2], [8, 41, -28.5], [8, 37, -27.9], [8.3, 33, -26.55], [8.7, 28, -26.2], [9, 24, -26], [9.4, 20, -24.7], [10.1, 16, -22.5], [11, 12, -19]],
     [[-10, 46, -28.2], [-10, 41, -28.5], [-10, 37, -27.9], [-10.4, 33, -26.4], [-10.5, 28, -25.6], [-11, 24, -24], [-11.9, 20, -21.7], [-13.4, 16, -21.3], [-14.2, 12, -18.9]],
   ],
-  cn2_optic: [bilateral([0, 10, -13], [4, 10, -13], [15, 19, -16], [22, 32, -20]), ...bilateralLines([[0, 10, -13], [11.0, 2.0, -10.0], [17.5, -7.0, -9.0], [25, -23, -8]])],
+  cn2_optic: bilateralLines([[0, 10, -13], [4, 10, -13], [15, 19, -16], [22, 32, -20]], [[0, 10, -13], [11.0, 2.0, -10.0], [17.5, -7.0, -9.0], [25, -23, -8]]),
   cn3_4_6_ocular: bilateralLines([[4.2, -18.2, -19.32], [16, 3, -22], [27, 31, -22]], [[4.55, -39.03, -6.58], [19.0, -21.0, -14.0], [27, 31, -21]], [[4.35, -15.13, -40.16], [14.5, -6.5, -26.0], [27, 31, -23]]),
   cn5_trigeminal: bilateralLines([[17.39, -20.83, -29.01], [23.0, -14.5, -28.8], [26, -9, -28], [29, 13, -35]]),
   cn7_8_cpa: bilateralLines([[18.48, -25.02, -37.81], [28.0, -24.5, -38.5], [36.0, -26.5, -38.0], [43.0, -28.0, -37.5]]),
@@ -123,7 +121,7 @@ const structurePolylines: Partial<Record<string, Polyline[]>> = {
     [[-19.5, 3.8, -8.9], [-16.5, 4.8, 1.0]],
     [[-25.5, 2.0, -8.5], [-24.0, 2.5, 3.2]],
   ],
-  arteries_posterior: [[[0, -14.5, -15.5], [0, -8.2, -27], [0, -9.2, -35], [0, -12.0, -43]], ...bilateralLines([[11.5, -34.5, -67], [13.8, -22.5, -53], [8.0, -14.5, -45.5], [0, -12.0, -43]], [[0, -9.2, -35.0], [19.0, -18.5, -37.2], [37.5, -26.8, -38.0]], [[0, -14.5, -15.5], [19.0, -17.5, -18.5], [23, -37, -9]])],
+  arteries_posterior: [[[0, -14.5, -15.5], [0, -8.2, -27], [0, -9.2, -35], [0, -12.0, -43]], ...bilateralLines([[11.5, -34.5, -67], [13.8, -22.5, -53], [8.0, -14.5, -45.5], [0, -12.0, -43]], [[0, -9.2, -35.0], [9.5, -10.5, -36.0], [18.5, -17.0, -39.2], [27.5, -21.2, -40.5], [36.5, -23.5, -40.8]], [[0, -14.5, -15.5], [19.0, -17.5, -18.5], [23, -37, -9]])],
 }
 
 const criticalLayers = new Set(['deep', 'posterior_fossa', 'arteries', 'veins', 'cranial_nerves'])
@@ -165,7 +163,10 @@ const categoryAffinity: Record<LesionCategory, Partial<Record<string, Partial<Re
     sylvian: { 'trauma-hemispheric-flap': 34 },
     parasagittal: { 'trauma-hemispheric-flap': 18 },
   },
-  functional: { cpa: { retrosigmoid: 23, 'far-lateral': 6 } },
+  functional: {
+    cpa: { retrosigmoid: 23, 'far-lateral': 6 },
+    petroclival: { retrosigmoid: 28, 'subtemporal-kawase': -10, 'modified-subtemporal': -10 },
+  },
 }
 
 const regionalRationale: Record<string, string> = {
@@ -274,16 +275,6 @@ function obstacleClearance(start: RasPoint3D, end: RasPoint3D, anchors: RasPoint
   return Math.max(0, Math.min(...anchors.map((point) => segmentDistance(point, start, end))) - bufferMm)
 }
 
-function corridorEdge(start: RasPoint3D, center: RasPoint3D, lengthMm: number, radiusMm: number): RasPoint3D {
-  if (lengthMm <= radiusMm) return start
-  const fraction = (lengthMm - radiusMm) / lengthMm
-  return [
-    start[0] + (center[0] - start[0]) * fraction,
-    start[1] + (center[1] - start[1]) * fraction,
-    start[2] + (center[2] - start[2]) * fraction,
-  ]
-}
-
 function formatMm(distance: number): string {
   return distance.toFixed(1)
 }
@@ -295,15 +286,27 @@ function scoreApproach(
   category: LesionCategory,
   region: Region,
 ): Omit<SpatialApproachScore, 'rank' | 'score'> & { rawScore: number } {
-  const [x, y, z] = approach.defaultEntryRas
-  const entryRas: RasPoint3D = [center[0] < 0 && x !== 0 ? -x : x, y, z]
-  const corridorLengthMm = distanceRasMm(entryRas, center)
-  const end = corridorEdge(entryRas, center, corridorLengthMm, radiusMm)
+  const reflected = center[0] < 0
+  const entryRas = getActiveEntryRas(approach, null, reflected)
+  const corridorLengthMm = getCorridorLengthMm(approach, entryRas, center, reflected)
+  const edgeRatio = corridorLengthMm > radiusMm ? 1 - radiusMm / corridorLengthMm : 0
+  const path = sampleCorridorPath(approach, entryRas, center, reflected, edgeRatio)
+  const sampleCount = Math.max(1, Math.ceil(edgeRatio * (path.sampledPointsRas.length - 1)))
+  const corridor = [...path.sampledPointsRas.slice(0, sampleCount), path.positionRas]
   const clearanceMm = {
-    midline: entryRas[0] * end[0] <= 0 ? 0 : Math.min(Math.abs(entryRas[0]), Math.abs(end[0])),
-    brainstem: polylineClearance(entryRas, end, [brainstemPolyline], 8),
-    duralSinuses: polylineClearance(entryRas, end, sinusPolylines, 2.5),
-    opticChiasm: obstacleClearance(entryRas, end, [opticChiasm], 3),
+    midline: Infinity,
+    brainstem: Infinity,
+    duralSinuses: Infinity,
+    opticChiasm: Infinity,
+  }
+  for (let i = 1; i < corridor.length; i++) {
+    const start = corridor[i - 1]
+    const end = corridor[i]
+    const midline = start[0] * end[0] <= 0 ? 0 : Math.min(Math.abs(start[0]), Math.abs(end[0]))
+    clearanceMm.midline = Math.min(clearanceMm.midline, midline)
+    clearanceMm.brainstem = Math.min(clearanceMm.brainstem, polylineClearance(start, end, [brainstemPolyline], 8))
+    clearanceMm.duralSinuses = Math.min(clearanceMm.duralSinuses, polylineClearance(start, end, sinusPolylines, 2.5))
+    clearanceMm.opticChiasm = Math.min(clearanceMm.opticChiasm, obstacleClearance(start, end, [opticChiasm], 3))
   }
   const anatomicalFit = region.affinity[approach.id] ?? -15
   const categoryFit = categoryAffinity[category][region.id]?.[approach.id] ?? 0
@@ -311,7 +314,7 @@ function scoreApproach(
   const brainstemPenalty = Math.max(0, 10 - clearanceMm.brainstem) * 1.2
   const sinusPenalty = Math.max(0, 7 - clearanceMm.duralSinuses) * 0.8
   const opticPenalty = Math.max(0, 6 - clearanceMm.opticChiasm) * 1.15
-  const coverage = evaluateApproachCoverage(approach, { centerRas: center, radiusMm }, center[0] < 0)
+  const coverage = evaluateApproachCoverage(approach, { centerRas: center, radiusMm }, reflected)
   const reachBoost = 0.02 * coverage.coreCoveragePct + 0.03 * coverage.totalCoveragePct
   const rawScore = 51 + anatomicalFit + categoryFit + reachBoost - corridorLengthMm * 0.09
     - midlinePenalty - brainstemPenalty - sinusPenalty - opticPenalty
@@ -334,14 +337,14 @@ function scoreApproach(
   }
 }
 
-export function evaluateFreeLesion(centerRas: RasPoint3D, radiusMm: number, category: LesionCategory): SpatialEvaluationResult {
+export function evaluateFreeLesion(centerRas: RasPoint3D, radiusMm: number, category: LesionCategory) {
   if (!centerRas.every(Number.isFinite) || !Number.isFinite(radiusMm) || radiusMm < 0) {
     throw new RangeError('A lesion requires a finite RAS center and a non-negative finite radius')
   }
 
   const region = closestRegion(centerRas)
   const isOutsideCranium = isPointOutsideCranium(centerRas)
-  const nearestStructures: SpatialStructureDistance[] = criticalStructures.map((structure) => {
+  const nearestStructures = criticalStructures.map<AtlasStructureDistance>((structure) => {
     const lines = structurePolylines[structure.id]
     const distanceMm = lines
       ? closestPolylineDistance(centerRas, lines)
@@ -351,6 +354,7 @@ export function evaluateFreeLesion(centerRas: RasPoint3D, radiusMm: number, cate
       name: structure.name,
       distanceMm,
       edgeDistanceMm: Math.max(0, distanceMm - radiusMm),
+      distanceSource: lines ? 'centerline' : 'centroid',
     }
   }).sort((a, b) => a.distanceMm - b.distanceMm).slice(0, 5)
 
@@ -372,6 +376,6 @@ export function evaluateFreeLesion(centerRas: RasPoint3D, radiusMm: number, cate
     recommendations,
     interpretation: isOutsideCranium
       ? '提示：当前坐标位于标准图谱颅腔外，下列排序、净距与覆盖率仅作示意参考，无法用于常规颅内入路评估。'
-      : '教学排序依据图谱连续结构中心线、直线走廊、可达范围和病变类别。净距与覆盖率为图谱示意估计，具体解剖、血管走行和可行入路需结合个体影像确认。',
-  }
+      : '教学排序依据图谱连续结构中心线、入路轨迹、可达范围和病变类别。净距与覆盖率为图谱示意估计，具体解剖、血管走行和可行入路需结合个体影像确认。',
+  } satisfies SpatialEvaluationResult
 }

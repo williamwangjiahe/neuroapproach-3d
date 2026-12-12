@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { createCorridorCurve } from '../components/viewport/surgicalGeometry'
 import type { AnatomyLayerId, ClipPlaneMode, RasPoint3D } from '../types/neuro'
 import { rasToThree } from './coordinates'
 
@@ -81,12 +82,14 @@ export function computeLocalClipPlane({
   flipped,
   entryRas,
   targetRas,
+  corridorWaypointsRas,
 }: {
   mode: Exclude<ClipPlaneMode, 'off'>
   position: number
   flipped: boolean
   entryRas: RasPoint3D
   targetRas: RasPoint3D
+  corridorWaypointsRas?: RasPoint3D[]
 }): ClipPlaneSpec {
   const t = Math.min(1, Math.max(0, Number.isFinite(position) ? position : 0.5))
 
@@ -132,14 +135,16 @@ export function computeLocalClipPlane({
     }
   }
 
+  const curve = corridorWaypointsRas ? createCorridorCurve(corridorWaypointsRas) : null
   const entryThree = new THREE.Vector3(...rasToThree(entryRas))
   const targetThree = new THREE.Vector3(...rasToThree(targetRas))
   const vec = targetThree.clone().sub(entryThree)
   const lenMm = Math.max(10, vec.length() * 100)
   const axis = vec.lengthSq() > 1e-6 ? vec.normalize() : new THREE.Vector3(0, 0, -1)
-  const depthMm = THREE.MathUtils.lerp(-15, lenMm + 25, t)
-  const centerLocal = entryThree.clone().addScaledVector(axis, depthMm * 0.01)
-  const normalLocal = flipped ? axis.clone().negate() : axis.clone()
+  const depthMm = curve ? curve.getLength() * 100 * t : THREE.MathUtils.lerp(-15, lenMm + 25, t)
+  const centerLocal = curve ? curve.getPointAt(t) : entryThree.clone().addScaledVector(axis, depthMm * 0.01)
+  const normalLocal = curve && curve.getLength() > 0 ? curve.getTangentAt(t) : axis
+  if (flipped) normalLocal.negate()
 
   return {
     localPlane: new THREE.Plane().setFromNormalAndCoplanarPoint(normalLocal, centerLocal),

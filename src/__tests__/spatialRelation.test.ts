@@ -1,12 +1,28 @@
 // @vitest-environment node
 import * as THREE from 'three'
-import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it, vi } from 'vitest'
+import { MultiSelectSpatialOverlay } from '../components/viewport/MultiSelectSpatialOverlay'
+import { selectionTargetKey } from '../store/useAppStore'
 import {
   CameraDepthBridge,
   computeCameraDepthDeltaMm,
   computeRelativeSpatialDelta,
   resolveSelectionTargetRas,
+  resolveSelectionTargetRasStrict,
 } from '../utils/spatialRelation'
+import type { RasPoint3D, SelectionTarget } from '../types/neuro'
+
+const overlayHooks = vi.hoisted(() => ({ useFrame: vi.fn(), useAppStore: vi.fn(), useAtlasLoadState: vi.fn() }))
+vi.mock('@react-three/fiber', () => ({ useFrame: overlayHooks.useFrame }))
+vi.mock('@react-three/drei', () => ({ Line: () => null }))
+vi.mock('../components/viewport/ViewportLabels', () => ({ ProjectedLabel: () => null }))
+vi.mock('../components/viewport/atlasLoader', () => ({ useAtlasLoadState: overlayHooks.useAtlasLoadState }))
+vi.mock('../store/useAppStore', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../store/useAppStore')>(),
+  useAppStore: overlayHooks.useAppStore,
+}))
 
 describe('spatialRelation', () => {
   it('computes anatomical axis labels using lateral/medial for same hemisphere and right/left across midline', () => {
@@ -69,5 +85,41 @@ describe('spatialRelation', () => {
     bridge.prune(new Set())
     expect(calls).toBe(2)
     unsub()
+  })
+
+  it('marks unloaded subpart centroids pending until real bounds arrive', () => {
+    const target: SelectionTarget = { kind: 'part', structureId: 'cn2_optic', partId: 'cn2_optic::left-cn-ii-optic-nerve' }
+    const bounds = new Map<string, { centroidRas: RasPoint3D }>()
+    expect(resolveSelectionTargetRas(target, bounds)).toBeTruthy()
+    expect(resolveSelectionTargetRasStrict(target, bounds)).toEqual({ ras: null, isPending: true })
+    bounds.set(target.partId, { centroidRas: [-12, 18, -14] })
+    expect(resolveSelectionTargetRasStrict(target, bounds)).toEqual({ ras: [-12, 18, -14], isPending: false })
+
+    const structure: SelectionTarget = { kind: 'structure', structureId: 'brainstem' }
+    expect(resolveSelectionTargetRasStrict(structure, bounds)).toEqual({
+      ras: resolveSelectionTargetRas(structure, bounds), isPending: false,
+    })
+  })
+
+  it('updates camera depth beyond five comparisons and skips pending subparts', () => {
+    const targets = Array.from({ length: 8 }, (_, i) => ({
+      kind: 'part', structureId: 'cn2_optic', partId: `part-${i}`,
+    } as const))
+    const bounds = new Map<string, { centroidRas: RasPoint3D }>(targets.slice(0, 7).map((target, i) => [
+      target.partId, { centroidRas: [0, i * 2, 0] },
+    ]))
+    const state = { multiSelectedTargets: targets, showMultiSelectRulers: false }
+    overlayHooks.useAppStore.mockImplementation((select: (appState: typeof state) => unknown) => select(state))
+    overlayHooks.useAtlasLoadState.mockReturnValue({ partBounds: bounds })
+    const bridge = new CameraDepthBridge()
+    renderToStaticMarkup(createElement(MultiSelectSpatialOverlay, { cameraDepthBridge: bridge, specimenGroupRef: { current: null } }))
+    const camera = new THREE.PerspectiveCamera()
+    camera.position.z = 4
+    const frame = overlayHooks.useFrame.mock.calls.at(-1)![0]
+    frame({ camera })
+
+    const key = (i: number) => `${selectionTargetKey(targets[0])}::${selectionTargetKey(targets[i])}`
+    expect(bridge.get(key(6))).toEqual({ deltaMm: -12, relation: 'nearer', label: '更近镜头 12.0 mm' })
+    expect(bridge.get(key(7))).toBeUndefined()
   })
 })

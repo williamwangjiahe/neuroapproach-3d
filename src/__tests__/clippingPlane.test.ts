@@ -1,6 +1,9 @@
 // @vitest-environment node
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
+import { sampleCorridorPath } from '../components/viewport/surgicalGeometry'
+import { SURGICAL_APPROACHES } from '../data/approaches'
+import type { RasPoint3D } from '../types/neuro'
 import {
   applySpecimenMatrixToPlane,
   computeLocalClipPlane,
@@ -106,5 +109,24 @@ describe('clippingPlane', () => {
     const localKept = new THREE.Vector3(...rasToThree([0, 0, -40]))
     const worldKept = localKept.clone().applyMatrix4(matrix)
     expect(worldPlane.distanceToPoint(worldKept)).toBeGreaterThan(0)
+  })
+
+  it('follows the curved corridor at the same arc-length ratio as the depth ring', () => {
+    const approach = SURGICAL_APPROACHES.find(({ id }) => id === 'supracerebellar-infratentorial')!
+    const entryRas = approach.defaultEntryRas
+    const targetRas: RasPoint3D = [0, -31, 3]
+    const position = 0.4
+    const path = sampleCorridorPath(approach, entryRas, targetRas, false, position)
+    const options = { mode: 'corridor', position, entryRas, targetRas } as const
+    const curved = computeLocalClipPlane({ ...options, flipped: false, corridorWaypointsRas: path.waypointsRas })
+    const flipped = computeLocalClipPlane({ ...options, flipped: true, corridorWaypointsRas: path.waypointsRas })
+    const straight = computeLocalClipPlane({ ...options, flipped: false })
+    expect(curved.centerLocal.distanceTo(new THREE.Vector3(...rasToThree(path.positionRas)))).toBeLessThan(1e-10)
+    expect(curved.normalLocal.dot(new THREE.Vector3(...rasToThree(path.tangentRas)).normalize())).toBeCloseTo(1)
+    expect(curved.centerLocal.distanceTo(straight.centerLocal)).toBeGreaterThan(0.01)
+    expect(curved.label).toContain(`${Math.round(position * path.lengthMm)} mm`)
+    expect(flipped.centerLocal).toEqual(curved.centerLocal)
+    expect(flipped.normalLocal.dot(curved.normalLocal)).toBeCloseTo(-1)
+    expect(curved.localPlane.distanceToPoint(curved.centerLocal)).toBeCloseTo(0)
   })
 })

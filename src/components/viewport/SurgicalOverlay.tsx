@@ -8,7 +8,7 @@ import type { CustomLesion, RasPoint3D, ReachRegionPrimitive, SurgicalApproach }
 import { reflectRas } from '../labData'
 import { Term } from '../Term'
 import { MVD_PROFILES } from './mvdDeformation'
-import { getCorridorWaypointsRas, getReachRegionMatrix, type getSurgicalGeometry, world } from './surgicalGeometry'
+import { createCorridorCurve, getCorridorWaypointsRas, getReachRegionMatrix, type getSurgicalGeometry, world } from './surgicalGeometry'
 import { ProjectedLabel } from './ViewportLabels'
 
 const brass = '#C9A46A'
@@ -403,14 +403,8 @@ function Corridor({ approach, start, target, ratio, lesionRadius, surgeon, refle
     () => getCorridorWaypointsRas(approach, start, target, reflected),
     [approach, start, target, reflected],
   )
-  const waypoints = useMemo(() => waypointsRas.map((pt) => world(pt)), [waypointsRas])
-  const isCurved = waypoints.length > 2
-  const curve = useMemo(
-    () => isCurved ? new THREE.CatmullRomCurve3(waypoints, false, 'centripetal') : null,
-    [isCurved, waypoints],
-  )
-  const from = waypoints[0]
-  const to = waypoints[waypoints.length - 1]
+  const curve = useMemo(() => createCorridorCurve(waypointsRas), [waypointsRas])
+  const { from, to } = useMemo(() => ({ from: world(start), to: world(target) }), [start, target])
   const totalLength = useMemo(() => {
     if (curve) return curve.getLength()
     return to.distanceTo(from)
@@ -433,8 +427,8 @@ function Corridor({ approach, start, target, ratio, lesionRadius, surgeon, refle
   const endRingRotation = new THREE.Quaternion().setFromUnitVectors(forward, endTangent)
 
   return (
-    <group key={approach.id + (isCurved ? '-curved' : '-straight')}>
-      {isCurved && curve ? (
+    <group key={approach.id + (curve ? '-curved' : '-straight')}>
+      {curve ? (
         <mesh renderOrder={order}>
           <tubeGeometry args={[curve, 48, 0.055, 14, false]} />
           <meshBasicMaterial color={corridorColor} transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} />

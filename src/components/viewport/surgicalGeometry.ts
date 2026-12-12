@@ -1,6 +1,6 @@
 import { CatmullRomCurve3, Euler, MathUtils, Matrix4, Vector2, Vector3 } from 'three'
 import type { RasPoint3D, ReachRegionPrimitive, SurgicalApproach } from '../../types/neuro'
-import { distanceRasMm, rasToThree } from '../../utils/coordinates'
+import { distanceRasMm, rasToThree, threeToRas } from '../../utils/coordinates'
 import { getIncisionVariant, reflectRas } from '../labData'
 
 export function world(point: RasPoint3D) {
@@ -39,7 +39,7 @@ export function getActiveEntryRas(
 ): RasPoint3D {
   if (approach.id === 'endoscopic-endonasal') {
     // True nostril entry corridor point in MNI152 RAS+.
-    return reflectRas([0, 128, -90], reflected)
+    return [0, 128, -90]
   }
   const variant = getIncisionVariant(approach, selectedIncisionVariantId)
   if (reflected && variant?.leftSideGeometry?.defaultEntryRas) {
@@ -67,14 +67,12 @@ export function getCorridorWaypointsRas(
   reflected = false,
 ): RasPoint3D[] {
   if (approach.id === 'supracerebellar-infratentorial') {
-    // Route along the supracerebellar-infratentorial plane above cerebellar vermis/hemisphere.
-    const xOffset = Math.abs(entryRas[0]) > 8 ? (entryRas[0] > 0 ? 18 : -18) : 0
-    return [
-      entryRas,
-      [xOffset, -88, -12],
-      [xOffset * 0.45, -58, 2],
-      targetRas,
-    ]
+    // Follow the gap above the cerebellum and below the tentorium and straight sinus.
+    if (Math.abs(entryRas[0]) <= 8) {
+      return [entryRas, [0, -90, -35], [0, -72, -16], [0, -54, -4], targetRas]
+    }
+    const sign = entryRas[0] > 0 ? 1 : -1
+    return [entryRas, [sign * 20, -90, -35], [sign * 16, -72, -18], [sign * 8, -54, -5], targetRas]
   }
   if (approach.id === 'endoscopic-endonasal') {
     return [
@@ -86,6 +84,41 @@ export function getCorridorWaypointsRas(
   return [entryRas, targetRas]
 }
 
+export function createCorridorCurve(waypointsRas: RasPoint3D[]): CatmullRomCurve3 | null {
+  return waypointsRas.length > 2 ? new CatmullRomCurve3(waypointsRas.map(world), false, 'centripetal') : null
+}
+
+export function sampleCorridorPath(
+  approach: SurgicalApproach,
+  entryRas: RasPoint3D,
+  targetRas: RasPoint3D,
+  reflected: boolean,
+  ratio: number,
+) {
+  const waypointsRas = getCorridorWaypointsRas(approach, entryRas, targetRas, reflected)
+  const curve = createCorridorCurve(waypointsRas)
+  const t = MathUtils.clamp(Number.isFinite(ratio) ? ratio : 0.5, 0, 1)
+  if (curve) {
+    return {
+      waypointsRas,
+      sampledPointsRas: curve.getSpacedPoints(16).map((point) => threeToRas(point.toArray())),
+      positionRas: threeToRas(curve.getPointAt(t).toArray()),
+      tangentRas: threeToRas(curve.getTangentAt(t).multiplyScalar(0.01).toArray()),
+      lengthMm: curve.getLength() * 100,
+    }
+  }
+
+  const delta = new Vector3(...targetRas).sub(new Vector3(...entryRas))
+  const lengthMm = distanceRasMm(entryRas, targetRas)
+  return {
+    waypointsRas,
+    sampledPointsRas: waypointsRas,
+    positionRas: new Vector3(...entryRas).addScaledVector(delta, t).toArray(),
+    tangentRas: delta.normalize().toArray(),
+    lengthMm,
+  }
+}
+
 export function getCorridorLengthMm(
   approach: SurgicalApproach,
   entryRas: RasPoint3D,
@@ -93,8 +126,8 @@ export function getCorridorLengthMm(
   reflected = false,
 ): number {
   const waypoints = getCorridorWaypointsRas(approach, entryRas, targetRas, reflected)
-  if (waypoints.length <= 2) return distanceRasMm(entryRas, targetRas)
-  return new CatmullRomCurve3(waypoints.map(world), false, 'centripetal').getLength() * 100
+  const curve = createCorridorCurve(waypoints)
+  return curve ? curve.getLength() * 100 : distanceRasMm(entryRas, targetRas)
 }
 
 export function getSurgicalGeometry(approach: SurgicalApproach, reflected: boolean, selectedIncisionVariantId: string | null = null) {

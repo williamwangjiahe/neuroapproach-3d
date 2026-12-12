@@ -1,8 +1,8 @@
 // @vitest-environment node
-import { Vector3 } from 'three'
+import { CatmullRomCurve3, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { SURGICAL_APPROACHES } from '../data/approaches'
-import { getActiveEntryRas, getCorridorLengthMm, getCorridorWaypointsRas, getReachRegionMatrix, getSurgicalGeometry, world } from '../components/viewport/surgicalGeometry'
+import { getActiveEntryRas, getCorridorLengthMm, getCorridorWaypointsRas, getReachRegionMatrix, getSurgicalGeometry, sampleCorridorPath, world } from '../components/viewport/surgicalGeometry'
 import { evaluateApproachCoverage } from '../engine/reachEvaluator'
 import type { RasPoint3D, ReachRegionPrimitive } from '../types/neuro'
 import { distanceRasMm, threeToRas } from '../utils/coordinates'
@@ -125,11 +125,17 @@ it('derives active entry from override flap centroid and routes SCIT above cereb
   expect(paramedianEntry[0]).toBeGreaterThan(15)
   expect(paramedianEntry).not.toEqual(scit.defaultEntryRas)
 
-  const waypoints = getCorridorWaypointsRas(scit, scit.defaultEntryRas, [0, -32, 3], false)
-  expect(waypoints.length).toBe(4)
-  // Mid-corridor waypoints stay superior to deep cerebellum (-35 mm) along the tentorial surface.
-  expect(waypoints[1][2]).toBeGreaterThan(-20)
-  expect(waypoints[2][2]).toBeGreaterThan(-5)
+  const target: RasPoint3D = [0, -32, 3]
+  expect(getCorridorWaypointsRas(scit, scit.defaultEntryRas, target)).toEqual([
+    scit.defaultEntryRas, [0, -90, -35], [0, -72, -16], [0, -54, -4], target,
+  ])
+  expect(getCorridorWaypointsRas(scit, paramedianEntry, target)).toEqual([
+    paramedianEntry, [20, -90, -35], [16, -72, -18], [8, -54, -5], target,
+  ])
+  const leftEntry = getActiveEntryRas(scit, 'scit-paramedian-linear', true)
+  expect(getCorridorWaypointsRas(scit, leftEntry, target, true)).toEqual([
+    leftEntry, [-20, -90, -35], [-16, -72, -18], [-8, -54, -5], target,
+  ])
 
   const endonasal = SURGICAL_APPROACHES.find(({ id }) => id === 'endoscopic-endonasal')!
   const nostrilEntry = getActiveEntryRas(endonasal, null, false)
@@ -155,4 +161,34 @@ it('derives active entry from override flap centroid and routes SCIT above cereb
     expect(rightLen).toBeGreaterThan(44)
     expect(Math.abs(rightLen - leftLen)).toBeLessThan(3)
   }
+})
+
+it.each(['supracerebellar-infratentorial', 'endoscopic-endonasal'])('samples %s at uniform arc-length ratios', (id) => {
+  const approach = SURGICAL_APPROACHES.find((route) => route.id === id)!
+  const entry = getActiveEntryRas(approach)
+  const target: RasPoint3D = id === 'endoscopic-endonasal' ? [0, 8, -18] : [0, -31, 3]
+  const path = sampleCorridorPath(approach, entry, target, false, 0.375)
+  const curve = new CatmullRomCurve3(path.waypointsRas.map(world), false, 'centripetal')
+  const tangent = curve.getTangentAt(0.375)
+  expect(path.lengthMm).toBeCloseTo(curve.getLength() * 100, 10)
+  expect(world(path.positionRas).distanceTo(curve.getPointAt(0.375))).toBeLessThan(1e-10)
+  expect(world(path.tangentRas).normalize().dot(tangent)).toBeCloseTo(1, 10)
+  expect(path.sampledPointsRas.length).toBeGreaterThan(path.waypointsRas.length)
+  for (const [i, point] of path.sampledPointsRas.entries()) {
+    expect(world(point).distanceTo(curve.getPointAt(i / (path.sampledPointsRas.length - 1)))).toBeLessThan(1e-10)
+  }
+  expect(world(sampleCorridorPath(approach, entry, target, false, 2).positionRas).distanceTo(world(target))).toBeLessThan(1e-10)
+})
+
+it('linearly samples a straight corridor and handles coincident endpoints', () => {
+  const approach = SURGICAL_APPROACHES.find(({ id }) => id === 'pterional')!
+  const entry: RasPoint3D = [0, 0, 0]
+  const target: RasPoint3D = [0, 3, 4]
+  expect(sampleCorridorPath(approach, entry, target, false, 0.5)).toEqual({
+    waypointsRas: [entry, target], sampledPointsRas: [entry, target],
+    positionRas: [0, 1.5, 2], tangentRas: [0, expect.closeTo(0.6), expect.closeTo(0.8)], lengthMm: 5,
+  })
+  expect(sampleCorridorPath(approach, entry, entry, false, 0.5)).toMatchObject({
+    positionRas: entry, tangentRas: [0, 0, 0], lengthMm: 0,
+  })
 })

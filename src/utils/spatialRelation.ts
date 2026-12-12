@@ -125,6 +125,17 @@ export function resolveSelectionTargetRas(
   return structuresById.get(target.structureId)?.centroidRas ?? null
 }
 
+export function resolveSelectionTargetRasStrict(
+  target: SelectionTarget,
+  partBounds: ReadonlyMap<string, { centroidRas: RasPoint3D }>,
+): { ras: RasPoint3D | null; isPending: boolean } {
+  if (target.kind === 'part') {
+    const bound = partBounds.get(target.partId)
+    return { ras: bound?.centroidRas ?? null, isPending: !bound }
+  }
+  return { ras: resolveSelectionTargetRas(target, partBounds), isPending: false }
+}
+
 export class CameraDepthBridge {
   private values = new Map<string, CameraDepthDelta>()
   private listeners = new Set<() => void>()
