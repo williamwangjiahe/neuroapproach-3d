@@ -593,6 +593,33 @@ def _check_new_neurovascular(geometry):
         if med_sps > 3.5:
             raise ValueError(f"{side} Superior petrosal sinus median distance to Tentorium is {med_sps:.2f} mm (> 3.5 mm)")
 
+        cn5_root = geometry["cn5_trigeminal"][1][f"{side} CN V root and Meckel cave"]
+        if _meshes_intersect(sps, cn5_root):
+            raise ValueError(f"{side} Superior petrosal sinus intersects {side} CN V root and Meckel cave")
+        mc_dura = dura_parts[f"{side} Meckel cave dura"]
+        _, mc_dists, _ = closest_point(cn5_root, mc_dura.vertices)
+        mc_min = float(mc_dists.min())
+        mc_med = float(np.median(mc_dists))
+        if mc_min < 0.15 or mc_med > 2.0:
+            raise ValueError(
+                f"{side} Meckel cave dura to CN V root distances out of bounds "
+                f"(min={mc_min:.2f} mm, median={mc_med:.2f} mm)"
+            )
+
+    parenchyma_guards = (
+        ("cortex_left", geometry["cortex_left"][0]),
+        ("cortex_right", geometry["cortex_right"][0]),
+        ("hippocampus_left", geometry["hippocampus_left"][0]),
+        ("hippocampus_right", geometry["hippocampus_right"][0]),
+    )
+    for part_name, part_mesh in geometry["cn5_trigeminal"][1].items():
+        for obs_name, obs_mesh in parenchyma_guards:
+            if np.any(part_mesh.bounds[1] < obs_mesh.bounds[0]) or np.any(part_mesh.bounds[0] > obs_mesh.bounds[1]):
+                continue
+            inside = fast_contains(obs_mesh, part_mesh.vertices)
+            if inside.any():
+                raise ValueError(f"cn5_trigeminal/{part_name} penetrates {obs_name} ({int(inside.sum())} vertices)")
+
     falx_cerebelli = dura_parts["Falx cerebelli"]
     fc_gap = _min_surface_gap(falx_cerebelli, geometry["cerebellum"][0])
     if fc_gap > 3.0:

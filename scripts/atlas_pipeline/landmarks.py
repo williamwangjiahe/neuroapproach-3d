@@ -121,10 +121,10 @@ def dura(reference_meshes=None):
         PETROSAL_SIGMOID,
         (54.0, -39.0, -36.0),
         (40.0, -32.0, -34.0),
-        (30.0, -26.0, -30.6),
-        (23.0, -21.5, -34.6),
-        (19.6, -16.5, -34.2),
-        (15.6, -11.5, -32.6),
+        (30.2, -26.2, -31.2),
+        (24.4, -23.2, -30.7),
+        (18.2, -16.0, -29.8),
+        (15.6, -11.5, -29.6),
     )
     right_outer = sinus_edge(right_outer_pts, 36)
     outer = np.vstack((right_outer[:0:-1], right_outer * [-1, 1, 1]))
@@ -137,9 +137,9 @@ def dura(reference_meshes=None):
         (18.6, -34.5, -13.5),
         (21.4, -29.0, -16.8),
         (22.5, -24.5, -21.5),
-        (21.6, -22.6, -32.4),
-        (19.6, -17.5, -33.6),
-        (15.6, -11.5, -32.4),
+        (21.6, -22.6, -30.6),
+        (19.6, -17.5, -30.2),
+        (15.6, -11.5, -29.6),
     )
     right_inner = sinus_edge(right_inner_pts, 36)
     inner = np.vstack((right_inner[:0:-1], right_inner * [-1, 1, 1]))
@@ -194,9 +194,9 @@ def dura(reference_meshes=None):
     near_scit = (sd_xy < 3.8).reshape(n_u, n_v)
     scit_floor = scit_sub[s_idx, 2].reshape(n_u, n_v) + 0.30
 
-    # Keep clear below Dandy vein and CN V root / Meckel cave porus.
+    # Keep clear below Dandy vein and above the CN V porus trigeminus roof.
     dandy_ceil = np.where((x_abs >= 22.5) & (x_abs <= 31.5) & (y_pos >= -27.2) & (y_pos <= -23.2), -29.85, np.inf)
-    cn5_ceil = np.where((x_abs >= 16.0) & (x_abs <= 29.0) & (y_pos >= -22.2) & (y_pos <= -8.0), -32.2, np.inf)
+    cn5_porus_mask = (x_abs >= 16.5) & (x_abs <= 24.8) & (y_pos >= -22.2) & (y_pos <= -13.5)
 
     fixed = np.zeros((n_u, n_v), dtype=bool)
     fixed[mid_idx, :] = True
@@ -217,10 +217,12 @@ def dura(reference_meshes=None):
     mid_b = 0.5 * (infra_top[both] + supra_bot[both])
     z_lo[both] = np.where(lo_b <= hi_b, lo_b, mid_b)
     z_hi[both] = np.where(lo_b <= hi_b, hi_b, mid_b)
-    z_hi = np.minimum(z_hi, np.minimum(dandy_ceil, cn5_ceil))
+    z_hi = np.minimum(z_hi, dandy_ceil)
+    porus_cap = np.where(np.isfinite(supra_bot), supra_bot - half_t - 0.15, np.inf)
+    z_lo = np.where(cn5_porus_mask, np.minimum(porus_cap, np.maximum(z_lo, -31.8)), z_lo)
     scit_hi_cap = np.where(np.isfinite(supra_bot), supra_bot - half_t - 0.04, np.inf)
     z_lo = np.where(near_scit, np.minimum(scit_hi_cap, np.maximum(z_lo, scit_floor)), z_lo)
-    z_hi = np.where(near_scit & (z_hi < z_lo), z_lo, z_hi)
+    z_hi = np.where((near_scit | cn5_porus_mask) & (z_hi < z_lo), z_lo, z_hi)
     bad = z_lo > z_hi
     if bad.any():
         mid_fix = 0.5 * (z_lo[bad] + z_hi[bad])
@@ -342,32 +344,32 @@ def dura(reference_meshes=None):
         surf[..., 2] = z_profile
         return loft_sheet(surf, 0.45, 0)
 
-    # 7. Bilateral Meckel cave dura: subtemporal petrous-apex extradural compartment strictly below
-    # inferior temporal cortex & hippocampus/amygdala.
+    # 7. Bilateral Meckel cave dura: subtemporal petrous-apex extradural canopy snugly enveloping
+    # the calibrated trigeminal ganglion and cave root strictly below temporal cortex & hippocampus.
     def make_meckel_dura(side_sign):
-        mc_y = np.linspace(-18.5, -9.2, 18)
-        v_arc = np.linspace(-1.0, 1.0, 16)
+        mc_y = np.linspace(-15.8, -9.2, 20)
+        v_arc = np.linspace(-1.0, 1.0, 18)
         surf = np.empty((len(mc_y), len(v_arc), 3), dtype=float)
-        cx_line = PchipInterpolator([-18.5, -14.0, -9.2], [20.5, 23.0, 25.0])(mc_y)
-        cz_top = PchipInterpolator([-18.5, -14.0, -9.2], [-33.0, -34.6, -35.8])(mc_y)
-        ang = v_arc * 1.1
-        radius_x = 3.5
-        radius_z = 2.4
-        surf[..., 0] = side_sign * (cx_line[:, None] + radius_x * np.sin(ang)[None, :] + 0.4)
+        cx_line = PchipInterpolator([-15.8, -13.2, -11.0, -9.2], [23.8, 25.4, 26.8, 27.9])(mc_y)
+        cz_axis = PchipInterpolator([-15.8, -13.2, -11.0, -9.2], [-37.7, -38.5, -39.0, -39.3])(mc_y)
+        rx_line = PchipInterpolator([-15.8, -13.2, -11.0, -9.2], [3.65, 3.95, 4.15, 4.25])(mc_y)
+        rz_line = PchipInterpolator([-15.8, -13.2, -11.0, -9.2], [2.90, 3.08, 3.18, 3.22])(mc_y)
+        ang = v_arc * 1.10
+        surf[..., 0] = side_sign * (cx_line[:, None] + rx_line[:, None] * np.sin(ang)[None, :])
         surf[..., 1] = mc_y[:, None]
-        surf[..., 2] = cz_top[:, None] - radius_z * (1.0 - np.cos(ang))[None, :]
+        surf[..., 2] = cz_axis[:, None] + rz_line[:, None] * np.cos(ang)[None, :]
         xy_mc = surf[..., :2].reshape(-1, 2)
         cm = cortex_l if side_sign < 0 else cortex_r
         hm = hip_l if side_sign < 0 else hip_r
-        c_bot = stencil_z_bounds(cm, xy_mc, radius=1.0, mode="min").reshape(surf.shape[:2])
-        h_bot = stencil_z_bounds(hm, xy_mc, radius=1.0, mode="min").reshape(surf.shape[:2])
+        c_bot = stencil_z_bounds(cm, xy_mc, radius=0.9, mode="min").reshape(surf.shape[:2])
+        h_bot = stencil_z_bounds(hm, xy_mc, radius=0.9, mode="min").reshape(surf.shape[:2])
         stack = np.stack([c_bot, h_bot], axis=0)
         valid = np.any(np.isfinite(stack), axis=0)
         s_bot = np.full(surf.shape[:2], np.nan)
         s_bot[valid] = np.nanmin(stack[:, valid], axis=0)
         has_s = np.isfinite(s_bot)
-        surf[..., 2] = np.where(has_s, np.minimum(surf[..., 2], s_bot - 0.65), surf[..., 2])
-        return loft_sheet(surf, 0.48, 2)
+        surf[..., 2] = np.where(has_s, np.minimum(surf[..., 2], s_bot - 0.50), surf[..., 2])
+        return loft_sheet(surf, 0.42, 2)
 
     return {
         "Falx cerebri": loft_sheet(falx, 0.64, 0),
