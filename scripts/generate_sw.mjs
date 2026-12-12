@@ -55,29 +55,34 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys()
-    await Promise.all(keys.filter((key) => /^(neuroapproach-shell-|neuroapproach-atlas-)/.test(key)
-      && key !== shellCache && key !== atlasCache).map((key) => caches.delete(key)))
+    await Promise.all(keys.filter((key) => key.startsWith('neuroapproach-shell-') && key !== shellCache)
+      .map((key) => caches.delete(key)))
     await self.clients.claim()
-    void warmAtlas()
+    void warmAtlas().catch(() => undefined)
   })())
 })
 
 // Extend the worker lifetime during warming without delaying activation or fetches.
 self.addEventListener('message', (event) => {
-  if (event.data === 'warm-atlas') event.waitUntil(warmAtlas())
+  if (event.data === 'warm-atlas') event.waitUntil(warmAtlas().catch(() => undefined))
 })
 
 function warmAtlas() {
   warming ??= (async () => {
+    const previousAtlasCaches = (await caches.keys())
+      .filter((key) => key.startsWith('neuroapproach-atlas-') && key !== atlasCache)
+    const cache = await caches.open(atlasCache)
+    let complete = true
     for (let i = 0; i < ATLAS_ASSETS.length; i += 4) {
-      await Promise.all(ATLAS_ASSETS.slice(i, i + 4).map(async (path) => {
-        try {
-          await cacheFirst(new Request(resolve(path), { cache: 'reload' }), atlasCache, true)
-        } catch {
-          // A later request can fill this cache entry.
-        }
+      const results = await Promise.allSettled(ATLAS_ASSETS.slice(i, i + 4).map(async (path) => {
+        const request = new Request(resolve(path), { cache: 'reload' })
+        await cacheFirst(request, atlasCache, true)
+        const cached = await cache.match(request)
+        return cached?.ok === true && cached.status !== 206
       }))
+      if (results.some((result) => result.status === 'rejected' || !result.value)) complete = false
     }
+    if (complete) await Promise.all(previousAtlasCaches.map((key) => caches.delete(key)))
   })().finally(() => { warming = undefined })
   return warming
 }
@@ -103,18 +108,37 @@ async function cacheFirst(request, name, warmOnly = false) {
 
 async function networkFirst(request) {
   try {
-    return await fetch(request)
+    const response = await fetch(request)
+    if (response.status < 500) return response
   } catch {
-    const cache = await caches.open(shellCache)
-    return (await cache.match(resolve('./index.html'))) ?? Response.error()
+    // The shell was verified during installation.
   }
+  const cache = await caches.open(shellCache)
+  return (await cache.match(resolve('./index.html'))) ?? Response.error()
+}
+
+async function atlasCacheFirst(request) {
+  let response
+  try {
+    response = await cacheFirst(request, atlasCache)
+    if (response.ok) return response
+  } catch {
+    // Try the retained atlas caches when the network is unavailable.
+  }
+  const keys = await caches.keys()
+  for (const key of keys.reverse()) {
+    if (!key.startsWith('neuroapproach-atlas-') || key === atlasCache) continue
+    const cached = await caches.match(request, { cacheName: key })
+    if (cached?.ok && cached.status !== 206) return cached
+  }
+  return response ?? Response.error()
 }
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
   if (request.method !== 'GET' || !request.url.startsWith(scope) || request.headers.has('range')) return
   if (request.mode === 'navigate') event.respondWith(networkFirst(request))
-  else if (request.url.startsWith(resolve('./assets/atlas/'))) event.respondWith(cacheFirst(request, atlasCache))
+  else if (request.url.startsWith(resolve('./assets/atlas/'))) event.respondWith(atlasCacheFirst(request))
   else if (shellUrls.has(request.url) || request.url.startsWith(resolve('./assets/'))) {
     event.respondWith(cacheFirst(request, shellCache))
   }

@@ -8,6 +8,56 @@ afterEach(() => {
 })
 
 describe('application store', () => {
+  it('locks self-test to the question side and opens corridor clipping only after submission', () => {
+    const store = useAppStore.getState()
+    store.setMirrorSide(true)
+    store.setClipPlaneMode('corridor')
+    store.setMode('selftest')
+    expect(useAppStore.getState()).toMatchObject({ mirrorSide: false, clipPlaneMode: 'off' })
+
+    store.setMirrorSide(true)
+    store.setClipPlaneMode('axial')
+    store.setClipPlaneMode('corridor')
+    expect(useAppStore.getState()).toMatchObject({ mirrorSide: false, clipPlaneMode: 'axial' })
+
+    store.pickSelfTestApproach('pterional')
+    store.submitSelfTest(true)
+    store.setClipPlaneMode('corridor')
+    expect(useAppStore.getState().clipPlaneMode).toBe('corridor')
+    store.selectScenario('sellar-tuberculum')
+    expect(useAppStore.getState()).toMatchObject({ clipPlaneMode: 'off', selfTest: { submitted: false } })
+  })
+
+  it('unhides focused targets and migrates bilateral focus across mirror changes', () => {
+    const store = useAppStore.getState()
+    const right = { kind: 'part', structureId: 'cortex_right', partId: 'cortex_right::right-temporal-lobe' } as const
+    const left = { kind: 'part', structureId: 'cortex_left', partId: 'cortex_left::left-temporal-lobe' } as const
+    const rightCortex = { kind: 'structure', structureId: 'cortex_right' } as const
+    const unrelated = { kind: 'structure', structureId: 'brainstem' } as const
+
+    store.hideTarget(rightCortex)
+    store.hideTarget(left)
+    store.hideTarget(unrelated)
+    store.setFocusedTarget(right)
+    store.setIsolationLevel(1)
+    expect(useAppStore.getState()).toMatchObject({ focusedTarget: right, hiddenTargets: [left, unrelated] })
+    store.setMirrorSide(true)
+    expect(useAppStore.getState()).toMatchObject({
+      focusedTarget: left, focusedStructureId: left.structureId, hiddenTargets: [unrelated], isolationLevel: 1,
+    })
+    store.setMirrorSide(true)
+    expect(useAppStore.getState().focusedTarget).toEqual(left)
+
+    const leftThalamus = { kind: 'structure', structureId: 'thalamus_left' } as const
+    const rightThalamus = { kind: 'structure', structureId: 'thalamus_right' } as const
+    store.hideTarget(rightThalamus)
+    store.setFocusedTarget(leftThalamus)
+    store.setMirrorSide(false)
+    expect(useAppStore.getState()).toMatchObject({
+      focusedTarget: rightThalamus, focusedStructureId: rightThalamus.structureId, hiddenTargets: [unrelated],
+    })
+  })
+
   it('tracks selections and depth without browser storage', () => {
     expect(useAppStore.getState()).toMatchObject({
       mode: 'study', showBilingual: true, selectedScenarioId: 'acoma-aneurysm',

@@ -13,7 +13,7 @@ import { ClippingPlaneGuide } from './ClippingPlaneGuide'
 import { MultiSelectSpatialOverlay } from './MultiSelectSpatialOverlay'
 import { LesionMesh, ReachEnvelopeOverlay, SurgicalOverlay } from './SurgicalOverlay'
 import type { CameraDepthBridge } from '../../utils/spatialRelation'
-import { getSurgicalGeometry, world } from './surgicalGeometry'
+import { getCorridorWaypointsRas, getSurgicalGeometry, world } from './surgicalGeometry'
 import { LabelRegistry, LabelRegistryContext, ProjectedLabel, ViewportLabelProjector } from './ViewportLabels'
 
 const normalViews: Record<Exclude<CameraPreset, 'surgeon-eye'>, { camera: RasPoint3D; target: RasPoint3D; up: RasPoint3D }> = {
@@ -268,7 +268,11 @@ function CameraRig({
 
   useLayoutEffect(() => {
     const controller = controls.current
-    if (!controller || !cameraFocusTarget || cameraFocusTarget.nonce === lastFocusNonce.current) return
+    if (!cameraFocusTarget) {
+      lastFocusNonce.current = 0
+      return
+    }
+    if (!controller || cameraFocusTarget.nonce === lastFocusNonce.current) return
     lastFocusNonce.current = cameraFocusTarget.nonce
     const targetLocal = world(cameraFocusTarget.ras)
     const dir = targetLocal.clone().sub(new THREE.Vector3(0, 0, -0.18))
@@ -407,7 +411,7 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
   const {
     cameraPreset, depthRatio, showLandmarks, showSulcalKeypoints, showIncision, craniotomyOpen, showGuideLines,
     positioningMode, poseAdjust, showCorridor, showReachEnvelope, layerVisibility, layerOpacity, performanceMode,
-    focusedTarget, multiSelectedTargets, isolationLevel,
+    focusedTarget, multiSelectedTargets, isolationLevel, clipPlaneMode,
   } = useAppStore()
   const soloHidingClutter = isolationLevel >= 0.99 && (focusedTarget !== null || multiSelectedTargets.length > 0)
   const skinDrawn = layerVisibility.skin && layerOpacity.skin > 0.015
@@ -418,6 +422,9 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
   const surgical = !!entry && positioningMode === 'surgical'
   const geometry = useMemo(() => getSurgicalGeometry(approach, reflected, selectedIncisionVariantId),
     [approach, reflected, selectedIncisionVariantId])
+  const corridorWaypointsRas = useMemo(() => entry
+    ? getCorridorWaypointsRas(approach, entry, lesion.centerRas, reflected) : undefined,
+  [approach, entry, lesion.centerRas, reflected])
   const specimenGroupRef = useRef<THREE.Group>(null)
   const poseStart = useRef(new THREE.Quaternion())
   const poseElapsed = useRef(0.65)
@@ -471,14 +478,15 @@ export function NeuroScene({ approach, compareApproach, lesion, entry, step, ref
           drillingOpening={entry && craniotomyOpen && skullDrawn ? geometry.drillingOpening : null} />
         {!soloHidingClutter && <LesionMesh lesion={lesion} reflected={reflected} />}
         <MultiSelectSpatialOverlay specimenGroupRef={specimenGroupRef} cameraDepthBridge={cameraDepthBridge} />
-        <ClippingPlaneGuide
+        {(entry || clipPlaneMode !== 'corridor') && <ClippingPlaneGuide
           specimenGroupRef={specimenGroupRef}
           sharedClipPlane={sharedClipPlane}
           entryRas={entry ?? reflectRas(approach.defaultEntryRas, reflected)}
           targetRas={lesion.centerRas}
-        />
+          {...{ corridorWaypointsRas }}
+        />}
         {!soloHidingClutter && entry && (showReachEnvelope || compareApproach) && <ReachEnvelopeOverlay {...{ approach, compareApproach, reflected }} />}
-        {entry && (
+        {!soloHidingClutter && entry && (
           <SurgicalOverlay {...{ approach, geometry, lesion, entry, reflected, depthRatio, showCorridor }}
             showIncision={showIncision && (skinDrawn || skullDrawn)}
             showBoneOverlay={skullDrawn}

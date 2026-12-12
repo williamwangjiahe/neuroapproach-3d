@@ -2,7 +2,9 @@ import { PanelRightOpen, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LeftControlPanel } from './components/LeftControlPanel'
 import { RightClinicalPanel } from './components/RightClinicalPanel'
-import { approachesById, freeCorridorSteps, reflectRas } from './components/labData'
+import {
+  approachesById, categoryLabels, freeCorridorSteps, getIncisionVariant, mirrorStructureId, reflectRas, structuresById,
+} from './components/labData'
 import { NeuroViewport } from './components/viewport/NeuroViewport'
 import { MVD_PROFILES } from './components/viewport/mvdDeformation'
 import { getActiveEntryRas } from './components/viewport/surgicalGeometry'
@@ -10,7 +12,7 @@ import { LESION_SCENARIOS } from './data/scenarios'
 import { subpartsById } from './data/neurovascularSubparts'
 import { evaluateFreeLesion } from './engine/spatialAdvisor'
 import { selectIncisionVariantId, useAppStore } from './store/useAppStore'
-import type { AppMode, CameraPreset, CustomLesion } from './types/neuro'
+import type { AppMode, CameraPreset, ClipPlaneMode, CustomLesion } from './types/neuro'
 
 const modes: { id: AppMode; label: string }[] = [
   { id: 'study', label: '场景学习' },
@@ -19,14 +21,21 @@ const modes: { id: AppMode; label: string }[] = [
 ]
 
 const drawerMedia = '(max-width: 1279px)'
+const cameraPresets: readonly CameraPreset[] = ['overview', 'anterior', 'lateral', 'basal', 'posterior', 'surgeon-eye']
+const clipModes: readonly ClipPlaneMode[] = ['off', 'axial', 'coronal', 'sagittal', 'corridor']
+
+function readFiniteParam(params: URLSearchParams, key: string, fallback: number) {
+  const raw = params.get(key)
+  const value = raw?.trim() ? Number(raw) : NaN
+  return Number.isFinite(value) ? value : fallback
+}
 
 export default function App() {
   const {
     mode, showBilingual, performanceMode, selectedScenarioId, selectedApproachId, customLesion, selfTest,
     mirrorSide, mvdSubtype, focusedTarget, annotateMode,
     setMode, setShowBilingual, setCameraPreset, setHoveredTarget, setFocusedTarget, setAnnotateMode,
-    selectScenario, selectApproach, setSelectedIncisionVariantId, setDepthStepIndex, setMirrorSide, setMvdSubtype,
-    setShowIncision, setCraniotomyOpen, setShowCorridor, setShowLandmarks,
+    selectApproach, setDepthStepIndex,
     resetPoseAdjust, compareApproachId, setCompareApproachId, setPerformanceMode,
   } = useAppStore()
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
@@ -36,38 +45,85 @@ export default function App() {
   const [freeApproachId, setFreeApproachId] = useState<string | null>(null)
 
   useEffect(() => {
-    const raw = window.location.hash.replace(/^#/, '')
-    if (!raw) return
-    const params = new URLSearchParams(raw)
-    const s = params.get('scenario')
-    const rawApproach = params.get('approach')
-    const a = s === 'insular-medial-temporal' && rawApproach === 'subtemporal-kawase' ? 'subtemporal' : rawApproach
-    const v = params.get('variant')
-    const st = params.get('step')
-    const side = params.get('side')
-    const focus = params.get('focus')
-    const part = params.get('part')
-    const mvd = params.get('mvd')
-    if (s) selectScenario(s)
-    if (a) selectApproach(a)
-    if (v) setSelectedIncisionVariantId(v)
-    if (st && ['0', '1', '2', '3'].includes(st)) setDepthStepIndex(Number(st) as 0 | 1 | 2 | 3)
-    if (side === 'left') setMirrorSide(true)
-    if (focus && part && subpartsById.get(part)?.parentId === focus) {
-      setFocusedTarget({ kind: 'part', structureId: focus, partId: part })
-    } else if (focus) {
-      setFocusedTarget({ kind: 'structure', structureId: focus })
+    function restoreShareHash() {
+      const link = new URLSearchParams(window.location.hash.slice(1))
+      if (!['mode', 'scenario', 'approach'].some((key) => link.has(key))) return
+
+      const state = useAppStore.getState()
+      const defaults = useAppStore.getInitialState()
+      const nextMode = modes.find(({ id }) => id === link.get('mode'))?.id ?? 'study'
+      const scenarioId = link.get('scenario') ?? defaults.selectedScenarioId
+      const nextScenario = LESION_SCENARIOS.find(({ id }) => id === scenarioId) ?? LESION_SCENARIOS[0]
+      // A self-test link opens a fresh question, including on same-page navigation.
+      const params = nextMode === 'selftest' ? new URLSearchParams() : link
+      const rawApproach = params.get('approach')
+      const requestedApproach = nextScenario.id === 'insular-medial-temporal' && rawApproach === 'subtemporal-kawase'
+        ? 'subtemporal' : rawApproach
+      const scenarioApproach = nextScenario.recommendations.find(({ approachId }) => approachId === requestedApproach)
+        ?? nextScenario.recommendations[0]
+
+      state.selectScenario(nextScenario.id)
+      if (nextMode === 'selftest') {
+        state.resetSelfTestQuestion()
+        setRightOpen(true)
+      }
+      state.setMode(nextMode)
+      state.selectApproach(scenarioApproach.approachId)
+      let activeApproachId = scenarioApproach.approachId
+      if (nextMode === 'free') {
+        const defaultLesion = defaults.customLesion
+        const rawCategory = params.get('lc')
+        const category = categoryLabels.find(([id]) => id === rawCategory)?.[0]
+        const radiusMm = readFiniteParam(params, 'lr', defaultLesion.radiusMm)
+        const lesion: CustomLesion = {
+          centerRas: [
+            readFiniteParam(params, 'lx', defaultLesion.centerRas[0]),
+            readFiniteParam(params, 'ly', defaultLesion.centerRas[1]),
+            readFiniteParam(params, 'lz', defaultLesion.centerRas[2]),
+          ],
+          radiusMm: radiusMm >= 0 ? radiusMm : defaultLesion.radiusMm,
+          category: category ?? defaultLesion.category,
+        }
+        state.setCustomLesion(lesion)
+        const options = evaluateFreeLesion(lesion.centerRas, lesion.radiusMm, lesion.category).recommendations
+        activeApproachId = (options.find(({ approachId }) => approachId === params.get('fa')) ?? options[0]).approachId
+        setFreeApproachId(activeApproachId)
+      } else {
+        setFreeApproachId(null)
+      }
+
+      const variant = getIncisionVariant(approachesById.get(activeApproachId)!, params.get('variant'))
+      if (variant) state.setSelectedIncisionVariantId(variant.id, activeApproachId)
+      const step = params.get('step')
+      state.setDepthStepIndex(step === '1' ? 1 : step === '2' ? 2 : step === '3' ? 3 : 0)
+      state.setMirrorSide(params.get('side') === 'left')
+      const focus = params.get('focus')
+      const part = params.get('part')
+      state.setFocusedTarget(focus && structuresById.has(focus)
+        ? part && subpartsById.get(part)?.parentId === focus
+          ? { kind: 'part', structureId: focus, partId: part }
+          : { kind: 'structure', structureId: focus }
+        : null)
+      state.setMvdSubtype(params.get('mvd') === 'hfs' ? 'hfs' : 'tn')
+      const overlays = new Set(params.get('overlays')?.split(',').map((token) => token.trim()))
+      state.setShowIncision(overlays.has('incision'))
+      state.setCraniotomyOpen(overlays.has('bone'))
+      state.setShowCorridor(overlays.has('corridor'))
+      state.setShowLandmarks(overlays.has('landmarks'))
+      state.setClipPlaneMode(clipModes.find((mode) => mode === params.get('cm')) ?? defaults.clipPlaneMode)
+      const clipPosition = readFiniteParam(params, 'cp', defaults.clipPlanePosition)
+      state.setClipPlanePosition(clipPosition >= 0 && clipPosition <= 1 ? clipPosition : defaults.clipPlanePosition)
+      state.setClipPlaneFlipped(params.get('cf') === '1')
+      state.setClipKeepNeurovascular(params.get('ck') !== '0')
+      state.setCameraPreset(cameraPresets.find((preset) => preset === params.get('cam')) ?? defaults.cameraPreset)
+      state.setHoveredTarget(null)
+      useAppStore.setState({ cameraFocusTarget: null })
+      setCameraRevision((value) => value + 1)
     }
-    if (mvd === 'tn' || mvd === 'hfs') setMvdSubtype(mvd)
-    if (params.has('overlays')) {
-      const overlayTokens = new Set((params.get('overlays') ?? '').split(',').map((token) => token.trim()).filter(Boolean))
-      setShowIncision(overlayTokens.has('incision'))
-      setCraniotomyOpen(overlayTokens.has('bone'))
-      setShowCorridor(overlayTokens.has('corridor'))
-      setShowLandmarks(overlayTokens.has('landmarks'))
-    }
-    // Run once on initial mount to restore shared URL hash state.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
+    restoreShareHash()
+    window.addEventListener('hashchange', restoreShareHash)
+    return () => window.removeEventListener('hashchange', restoreShareHash)
   }, [])
 
   useEffect(() => {
@@ -83,7 +139,8 @@ export default function App() {
     ? evaluateFreeLesion(customLesion.centerRas, customLesion.radiusMm, customLesion.category)
     : null, [customLesion, mode])
   const options = evaluation?.recommendations ?? scenario.recommendations
-  const activeId = evaluation ? freeApproachId : selectedApproachId
+  const showAnswers = mode !== 'selftest' || selfTest.submitted
+  const activeId = evaluation ? freeApproachId : showAnswers ? selectedApproachId : null
   const recommendation = options.find(({ approachId }) => approachId === activeId) ?? options[0]
   const approach = approachesById.get(recommendation.approachId)!
   const compareApproach = compareApproachId && compareApproachId !== approach.id
@@ -106,8 +163,9 @@ export default function App() {
       category: scenario.category,
       domeDirectionRas: scenario.domeDirectionRas,
     }
-    if (scenario.id === 'mvd-tn-hfs' && recommendation.approachId === 'retrosigmoid') {
-      base.centerRas = [...MVD_PROFILES[mvdSubtype].rezRightRas]
+    if (scenario.id === 'mvd-tn-hfs') {
+      const effectiveMvdSubtype = recommendation.approachId === 'far-lateral' ? 'hfs' : mvdSubtype
+      base.centerRas = [...MVD_PROFILES[effectiveMvdSubtype].rezRightRas]
     } else if ('targetOverrideRas' in recommendation && recommendation.targetOverrideRas) {
       base.centerRas = [...recommendation.targetOverrideRas]
       if (recommendation.targetOverrideRadiusMm) base.radiusMm = recommendation.targetOverrideRadiusMm
@@ -117,15 +175,18 @@ export default function App() {
   }, [customLesion, mirrorSide, mode, mvdSubtype, recommendation, scenario])
 
   const reflected = evaluation ? lesion.centerRas[0] < 0 : mirrorSide
-  const showAnswers = mode !== 'selftest' || selfTest.submitted
   const entry = useMemo(() => showAnswers
     ? getActiveEntryRas(approach, selectedIncisionVariantId, reflected)
     : null, [approach, reflected, selectedIncisionVariantId, showAnswers])
   const steps = useMemo(() => {
     if (!showAnswers) return []
-    if ('corridorSteps' in recommendation) return recommendation.corridorSteps
+    if ('corridorSteps' in recommendation) return recommendation.corridorSteps.map((step) => ({
+      ...step,
+      visibleStructures: step.visibleStructures.map((id) => mirrorStructureId(id, reflected)),
+      structuresAtRisk: step.structuresAtRisk.map((id) => mirrorStructureId(id, reflected)),
+    }))
     return freeCorridorSteps(evaluation?.nearestStructures.map(({ structureId }) => structureId) ?? [])
-  }, [evaluation, recommendation, showAnswers])
+  }, [evaluation, recommendation, reflected, showAnswers])
 
   function changeCamera(next: CameraPreset) {
     setCameraPreset(next)

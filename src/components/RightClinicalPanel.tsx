@@ -10,7 +10,7 @@ import type {
   ApproachRecommendation, BilingualText, CorridorStep, CoverageEvaluation, CustomLesion, LesionScenario, PoseAdjust,
   ReferenceCitation, SelectionTarget, SpatialEvaluationResult, SurgicalApproach, SurgicalReachEnvelope,
 } from '../types/neuro'
-import { approachesById, getIncisionVariant, mirrorStructureId, structuresById } from './labData'
+import { approachesById, getIncisionVariant, structuresById } from './labData'
 import { reflectRas } from './labData'
 import { SelfTestOverlay } from './SelfTestOverlay'
 import { Term } from './Term'
@@ -152,22 +152,31 @@ function Comparison({ scenario, evaluation, approach, compareApproach, lesion, r
   reflected: boolean
   onSelect: (id: string) => void
 }) {
-  const { mvdSubtype, setMvdSubtype, focusCameraOn } = useAppStore()
-  const mvdProfile = MVD_PROFILES[mvdSubtype]
+  const { mode, mirrorSide, mvdSubtype, setMvdSubtype, focusCameraOn } = useAppStore()
+  const farLateralMvd = scenario.id === 'mvd-tn-hfs' && approach.id === 'far-lateral'
+  const effectiveMvdSubtype = farLateralMvd ? 'hfs' : mvdSubtype
+  const mvdProfile = MVD_PROFILES[effectiveMvdSubtype]
   const recommendations = evaluation?.recommendations ?? [...scenario.recommendations]
     .sort((a, b) => rankOrder[a.rank] - rankOrder[b.rank] || b.score - a.score)
   const activeRec = !evaluation ? scenario.recommendations.find((rec) => rec.approachId === approach.id) : undefined
   return (
     <>
+      {mode === 'study' && mirrorSide && (
+        <p className="override-banner">当前三维标本与手术通道已镜像至左侧，下方文字病例模板仍以右侧示例表述。</p>
+      )}
+      {evaluation?.isOutsideCranium && (
+        <p className="outside-warning" role="status">当前坐标超出标准图谱颅腔范围，排序与净距仅作示意。</p>
+      )}
       <section className="clinical-intro">
         <h2><Term text={evaluation?.region ?? scenario.name} /></h2>
         <p>{evaluation?.interpretation ?? scenario.imagingSummary}</p>
         {!evaluation && scenario.id === 'mvd-tn-hfs' && (
           <div className="mvd-control-box">
             <div className="subtype-switch" role="group" aria-label="微血管减压靶点亚型">
-              <button type="button" className="chip" aria-pressed={mvdSubtype === 'tn'}
+              <button type="button" className="chip" aria-pressed={effectiveMvdSubtype === 'tn'} disabled={farLateralMvd}
+                title={farLateralMvd ? '远外侧条件分支仅适用于低位 VA/PICA 型面肌痉挛' : undefined}
                 onClick={() => setMvdSubtype('tn')}>三叉神经 V 根</button>
-              <button type="button" className="chip" aria-pressed={mvdSubtype === 'hfs'}
+              <button type="button" className="chip" aria-pressed={effectiveMvdSubtype === 'hfs'}
                 onClick={() => setMvdSubtype('hfs')}>面神经 VII 根</button>
               <button type="button" className="chip"
                 onClick={() => focusCameraOn(reflectRas(mvdProfile.rezRightRas, reflected), 68)}>
@@ -398,8 +407,7 @@ function StructureList({ ids, risk = false, reflected = false }: { ids: string[]
   return (
     <div className="structure-section">
       <h4>{risk ? '风险结构' : '可见结构'}</h4>
-      <ul>{ids.map((rawId) => {
-        const id = mirrorStructureId(rawId, reflected)
+      <ul>{ids.map((id) => {
         const item = structuresById.get(id)
         const rawParts = subpartsByParentId.get(id) ?? []
         const parts = [...rawParts].sort((a, b) => (a.side === preferredSide ? 0 : 1) - (b.side === preferredSide ? 0 : 1))

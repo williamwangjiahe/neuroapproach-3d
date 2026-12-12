@@ -9,6 +9,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: build-exe
+  cancel-in-progress: false
+
 jobs:
   build-exe:
     runs-on: windows-latest
@@ -19,6 +23,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test
       - run: npm run build
       - run: npm run build:exe
       - uses: actions/upload-artifact@v4
@@ -35,6 +41,7 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $false
           $title = 'NeuroApproach 3D — Windows 绿色单文件版'
           $notes = '下载 NeuroApproach3D.exe 后双击运行。程序内置三维图谱和网页资源，支持离线使用。'
+          $notes += "`n`n构建提交：${{ github.sha }}"
           $published = $false
           for ($attempt = 1; $attempt -le 3; $attempt++) {
             try {

@@ -2,11 +2,14 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, it, vi } from 'vitest'
 import App from './App'
 import { TriPlanarMiniView } from './components/viewport/TriPlanarMiniView'
+import { MVD_PROFILES } from './components/viewport/mvdDeformation'
+import { evaluateFreeLesion } from './engine/spatialAdvisor'
 import { useAppStore } from './store/useAppStore'
 
 afterEach(() => {
   cleanup()
-  window.location.hash = ''
+  window.history.replaceState(null, '', window.location.pathname)
+  vi.unstubAllGlobals()
   useAppStore.setState(useAppStore.getInitialState(), true)
 })
 
@@ -257,6 +260,8 @@ it('navigates continuous ICA C1-C7 segments, toggles depth cueing, and operates 
   const multiCard = viewport.getByRole('region', { name: '多选结构对比' })
   expect(within(multiCard).getByText('基准')).toBeDefined()
   expect(within(multiCard).getByLabelText('多选结构相对方位差')).toBeDefined()
+  expect(within(multiCard).getAllByText('坐标加载中')).toHaveLength(6)
+  expect(within(multiCard).queryByText(/0\.0 mm/)).toBeNull()
 
   const depthCueBtn = viewport.getByRole('button', { name: '景深着色' })
   expect(depthCueBtn.getAttribute('aria-pressed')).toBe('true')
@@ -432,7 +437,7 @@ it('starts with overlays hidden and keeps them off across variant changes, prese
 })
 
 it('searches classic skull-base approaches, routes insular cases to subtemporal, and restores part/overlay hashes', () => {
-  window.location.hash = '#scenario=insular-medial-temporal&approach=subtemporal-kawase&focus=cn2_optic&part=cn2_optic::left-cn-ii-optic-nerve&overlays=incision,corridor'
+  window.history.replaceState(null, '', '#scenario=insular-medial-temporal&approach=subtemporal-kawase&focus=cn2_optic&part=cn2_optic::left-cn-ii-optic-nerve&overlays=incision,corridor')
   render(<App />)
   expect(useAppStore.getState()).toMatchObject({
     selectedScenarioId: 'insular-medial-temporal',
@@ -452,6 +457,93 @@ it('searches classic skull-base approaches, routes insular cases to subtemporal,
     selectedScenarioId: 'foramen-magnum-ventral',
     selectedApproachId: 'far-lateral',
   })
+})
+
+it('opens a fresh self-test from a same-page link and copies only its question', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  window.history.replaceState(null, '', '#mode=study&scenario=acoma-aneurysm&side=left&cm=corridor')
+  render(<App />)
+  expect(useAppStore.getState()).toMatchObject({ mirrorSide: true, clipPlaneMode: 'corridor' })
+  expect(screen.getByText('当前三维标本与手术通道已镜像至左侧，下方文字病例模板仍以右侧示例表述。')).toBeDefined()
+
+  window.history.replaceState(null, '', '#mode=selftest&scenario=acoma-aneurysm&approach=orbitozygomatic&side=left&cm=corridor&cam=surgeon-eye&overlays=corridor')
+  fireEvent(window, new HashChangeEvent('hashchange'))
+  expect(useAppStore.getState()).toMatchObject({
+    mode: 'selftest', selectedApproachId: 'pterional', mirrorSide: false, clipPlaneMode: 'off',
+    cameraPreset: 'overview', showCorridor: false, selfTest: { submitted: false },
+  })
+  const viewport = within(screen.getByRole('main', { name: '三维解剖视窗' }))
+  fireEvent.click(viewport.getByRole('button', { name: '剖面切片' }))
+  const corridor = viewport.getByRole<HTMLButtonElement>('button', { name: '沿走廊' })
+  expect(corridor.disabled).toBe(true)
+  expect(corridor.title).toBe('答题揭晓后开放沿走廊剖切')
+  fireEvent.click(viewport.getByRole('button', { name: '分享' }))
+  await viewport.findByText('已复制')
+  expect(new URL(writeText.mock.calls[0][0]).hash).toBe('#mode=selftest&scenario=acoma-aneurysm')
+})
+
+it('round-trips free-mode selection, camera and clipping and clears invalid same-page state', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  const centerRas = [-33, 0, -7] as const
+  const freeEvaluation = evaluateFreeLesion([...centerRas], 7, 'aneurysm')
+  const selectedFreeApproach = freeEvaluation.recommendations[1]
+  const freeHash = `#mode=free&scenario=acoma-aneurysm&lx=-33&ly=0&lz=-7&lr=7&lc=aneurysm&fa=${selectedFreeApproach.approachId}&cam=basal&cm=sagittal&cp=0.72&cf=1&ck=0`
+  window.history.replaceState(null, '', freeHash)
+  render(<App />)
+  const clinical = within(screen.getByRole('complementary', { name: '临床决策' }))
+  expect(clinical.getByRole('button', { name: new RegExp(selectedFreeApproach.name.zh) }).getAttribute('aria-pressed')).toBe('true')
+  expect(useAppStore.getState()).toMatchObject({
+    mode: 'free', customLesion: { centerRas, radiusMm: 7, category: 'aneurysm' },
+    cameraPreset: 'basal', clipPlaneMode: 'sagittal', clipPlanePosition: 0.72, clipPlaneFlipped: true, clipKeepNeurovascular: false,
+  })
+  const left = within(screen.getByRole('complementary', { name: '病例与图层' }))
+  fireEvent.click(within(left.getByRole('group', { name: '深部结构快速选择' })).getByRole('button', { name: '壳核' }))
+  expect(useAppStore.getState().focusedTarget).toMatchObject({ structureId: 'basal_ganglia_left' })
+
+  const share = screen.getByRole('button', { name: '分享' })
+  fireEvent.click(share)
+  await screen.findByText('已复制')
+  const copied = new URLSearchParams(new URL(writeText.mock.calls[0][0]).hash.slice(1))
+  for (const [key, value] of new URLSearchParams(freeHash.slice(1))) expect(copied.get(key)).toBe(value)
+  if (window.location.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    expect(writeText.mock.calls[0][0]).toMatch(/^https:\/\/williamwangjiahe\.github\.io\/neuroapproach-3d\/#/)
+  }
+
+  fireEvent.click(clinical.getByRole('tab', { name: '术野解剖' }))
+  fireEvent.click(clinical.getByRole('button', { name: /靶区界面/ }))
+  fireEvent.click(clinical.getByRole('button', { name: /^左大脑中动脉/ }))
+  expect(useAppStore.getState().focusedTarget?.structureId).toBe('arteries_mca_left')
+
+  window.history.replaceState(null, '', '#mode=study&scenario=acoma-aneurysm&approach=far-lateral&variant=trauma-rqm&focus=unknown&cam=unknown&cm=unknown&cp=NaN')
+  fireEvent(window, new HashChangeEvent('hashchange'))
+  expect(useAppStore.getState()).toMatchObject({
+    mode: 'study', selectedApproachId: 'pterional', selectedIncisionVariantId: 'pterional-standard',
+    depthStepIndex: 0, focusedTarget: null, cameraPreset: 'overview',
+    clipPlaneMode: 'off', clipPlanePosition: 0.5, clipPlaneFlipped: false, clipKeepNeurovascular: true,
+  })
+})
+
+it('reports clipboard rejection as a copy failure', async () => {
+  vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('clipboard blocked')) } })
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: '分享' }))
+  expect(await screen.findByText('复制失败')).toBeDefined()
+  expect(screen.queryByText('已复制')).toBeNull()
+})
+
+it('keeps the far-lateral MVD controls on the mirrored HFS target', () => {
+  window.history.replaceState(null, '', '#mode=study&scenario=mvd-tn-hfs&approach=far-lateral&side=left')
+  render(<App />)
+  const tn = screen.getByRole<HTMLButtonElement>('button', { name: '三叉神经 V 根' })
+  expect(tn.disabled).toBe(true)
+  expect(tn.title).toBe('远外侧条件分支仅适用于低位 VA/PICA 型面肌痉挛')
+  expect(screen.getByRole('button', { name: '面神经 VII 根' }).getAttribute('aria-pressed')).toBe('true')
+  fireEvent.click(screen.getByRole('button', { name: '聚焦压迫区' }))
+  const [x, y, z] = MVD_PROFILES.hfs.rezRightRas
+  expect(useAppStore.getState().cameraFocusTarget?.ras).toEqual([-x, y, z])
+  expect(useAppStore.getState().mvdSubtype).toBe('tn')
 })
 
 it('omits the TriPlanarMiniView corridor vector when entry is null', () => {

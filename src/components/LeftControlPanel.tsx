@@ -42,21 +42,25 @@ const DEEP_SUBDIVISION_PARENTS = new Set([
   'dura_falx_tentorium',
 ])
 
-function Layers({ open, onToggle }: { open: boolean; onToggle: (open: boolean) => void }) {
+function Layers({ open, onToggle, effectiveLeft }: {
+  open: boolean
+  onToggle: (open: boolean) => void
+  effectiveLeft: boolean
+}) {
   const {
     layerVisibility, layerOpacity, setLayerVisibility, setLayerOpacity,
     focusedTarget, setFocusedTarget, hiddenTargets, multiSelectedTargets,
     hideTarget, unhideAllTargets, toggleMultiSelectTarget, clearMultiSelectTargets,
-    isolationLevel, setIsolationLevel, mirrorSide, showBilingual,
+    isolationLevel, setIsolationLevel, showBilingual,
   } = useAppStore()
   const [finderQuery, setFinderQuery] = useState('')
   const trimmedFinder = finderQuery.trim()
   const selectedValue = focusedTarget?.kind === 'part' ? focusedTarget.partId : focusedTarget?.structureId ?? ''
-  const cortexStructureId = mirrorSide ? 'cortex_left' : 'cortex_right'
-  const sidePrefix = mirrorSide ? 'left' : 'right'
-  const basalStructureId = mirrorSide ? 'basal_ganglia_left' : 'basal_ganglia_right'
-  const thalamusStructureId = mirrorSide ? 'thalamus_left' : 'thalamus_right'
-  const hippoStructureId = mirrorSide ? 'hippocampus_left' : 'hippocampus_right'
+  const cortexStructureId = effectiveLeft ? 'cortex_left' : 'cortex_right'
+  const sidePrefix = effectiveLeft ? 'left' : 'right'
+  const basalStructureId = effectiveLeft ? 'basal_ganglia_left' : 'basal_ganglia_right'
+  const thalamusStructureId = effectiveLeft ? 'thalamus_left' : 'thalamus_right'
+  const hippoStructureId = effectiveLeft ? 'hippocampus_left' : 'hippocampus_right'
   const cortexLobes = subpartsByParentId.get(cortexStructureId) ?? []
   const brainstemParts = subpartsByParentId.get('brainstem') ?? []
   const duraParts = subpartsByParentId.get('dura_falx_tentorium') ?? []
@@ -318,7 +322,7 @@ function FreeControls({ evaluation }: { evaluation: SpatialEvaluationResult }) {
         <ul>{evaluation.nearestStructures.map((item) => (
           <li key={item.structureId}><Term text={item.name} /><output>{item.distanceMm.toFixed(1)} mm</output></li>
         ))}</ul>
-        <p className="muted">病灶中心到图谱连续中心线的距离</p>
+        <p className="muted">中心线或代表点到病灶中心距离</p>
       </section>
     </div>
   )
@@ -333,7 +337,8 @@ export function LeftControlPanel({ collapsed, onToggle, evaluation }: {
   onToggle: () => void
   evaluation: SpatialEvaluationResult | null
 }) {
-  const { mode, selectedScenarioId, selectedApproachId, selectScenario, selectApproach, verifiedIds } = useAppStore()
+  const { mode, selectedScenarioId, selectedApproachId, selectScenario, selectApproach, verifiedIds, customLesion, mirrorSide } = useAppStore()
+  const effectiveLeft = evaluation ? customLesion.centerRas[0] < 0 : mirrorSide
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<LesionCategory | null>(null)
   const [layersOpen, setLayersOpen] = useState(false)
@@ -446,7 +451,7 @@ export function LeftControlPanel({ collapsed, onToggle, evaluation }: {
               </div>
             </>
           )}
-          <Layers open={layersOpen} onToggle={setLayersOpen} />
+          <Layers open={layersOpen} onToggle={setLayersOpen} effectiveLeft={effectiveLeft} />
         </>
       )}
     </aside>

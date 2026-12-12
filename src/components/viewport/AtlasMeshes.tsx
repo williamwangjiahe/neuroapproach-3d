@@ -555,6 +555,9 @@ function AtlasStructure({
             userData={{
               ...part.userData,
               pickBias: layerBias + ghostBias,
+              clipPlane: shouldClip ? sharedClipPlane : null,
+              boneCutaway: layer === 'skull' && (opening || drillingOpening)
+                ? { opening, drillingOpening, worldToSpecimen } : null,
             }}
             matrix={part.matrixWorld} matrixAutoUpdate={false} dispose={null}
             renderOrder={frontOrder} />,
@@ -563,13 +566,6 @@ function AtlasStructure({
       })}
     </group>
   )
-}
-
-function mirrorCatalogId(id: string, reflected: boolean) {
-  if (!reflected) return id
-  if (id.endsWith('_right')) return id.slice(0, -6) + '_left'
-  if (id.endsWith('_left')) return id.slice(0, -5) + '_right'
-  return id
 }
 
 export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performanceMode, opening, drillingOpening, worldToSpecimen, sharedClipPlane }: {
@@ -590,6 +586,8 @@ export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performan
   const isolationLevel = useAppStore((state) => state.isolationLevel)
   const mode = useAppStore((state) => state.mode)
   const selectedScenarioId = useAppStore((state) => state.selectedScenarioId)
+  const selectedApproachId = useAppStore((state) => state.selectedApproachId)
+  const selfTestSubmitted = useAppStore((state) => state.selfTest.submitted)
   const mvdSubtype = useAppStore((state) => state.mvdSubtype)
   const depthCueEnabled = useAppStore((state) => state.depthCueEnabled)
   const dualPassShells = useAppStore((state) => state.dualPassShells)
@@ -597,13 +595,13 @@ export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performan
   const clipKeepNeurovascular = useAppStore((state) => state.clipKeepNeurovascular)
   const sharedDepthUniforms = useMemo(() => createSharedDepthCueUniforms(), [])
   const activeMvd = useMemo<{ subtype: MvdSubtype; side: MvdSide } | null>(
-    () => (mode === 'study' && selectedScenarioId === 'mvd-tn-hfs'
-      ? { subtype: mvdSubtype, side: reflected ? 'left' : 'right' }
+    () => (selectedScenarioId === 'mvd-tn-hfs' && (mode === 'study' || (mode === 'selftest' && selfTestSubmitted))
+      ? { subtype: selectedApproachId === 'far-lateral' ? 'hfs' : mvdSubtype, side: reflected ? 'left' : 'right' }
       : null),
-    [mode, selectedScenarioId, mvdSubtype, reflected],
+    [mode, selectedScenarioId, selectedApproachId, selfTestSubmitted, mvdSubtype, reflected],
   )
-  const focus = useMemo(() => new Set((step?.visibleStructures ?? []).map((id) => mirrorCatalogId(id, reflected))), [step, reflected])
-  const risks = useMemo(() => new Set((step?.structuresAtRisk ?? []).map((id) => mirrorCatalogId(id, reflected))), [step, reflected])
+  const focus = useMemo(() => new Set(step?.visibleStructures ?? []), [step])
+  const risks = useMemo(() => new Set(step?.structuresAtRisk ?? []), [step])
   const hasFocus = focus.size > 0 || risks.size > 0
   const anyIsolated = (focusedTarget !== null && models.has(focusedTarget.structureId))
     || multiSelectedTargets.some((target) => models.has(target.structureId))
@@ -612,7 +610,9 @@ export function AtlasMeshes({ step, reflected, surgeon, reducedMotion, performan
       <DepthCueUniformSync uniforms={sharedDepthUniforms} enabled={depthCueEnabled} />
       {ANATOMY_CATALOG.map((meta) => {
         const model = models.get(meta.id)
-        const shouldClip = clipPlaneMode !== 'off' && !(clipKeepNeurovascular && isNeurovascularLayer(meta.layer))
+        const shouldClip = clipPlaneMode !== 'off'
+          && !(clipPlaneMode === 'corridor' && mode === 'selftest' && !selfTestSubmitted)
+          && !(clipKeepNeurovascular && isNeurovascularLayer(meta.layer))
         return model && <AtlasStructure key={meta.id} meta={meta} model={model} surgeon={surgeon}
           focused={focus.has(meta.id)} risk={risks.has(meta.id)} attenuated={hasFocus && !focus.has(meta.id) && !risks.has(meta.id)}
           focusedTarget={focusedTarget} hiddenTargets={hiddenTargets} multiSelectedTargets={multiSelectedTargets}

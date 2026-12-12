@@ -1,15 +1,27 @@
 import { Camera, CheckSquare, Contrast, Crosshair, Eraser, EyeOff, Link2, Maximize2, Minimize2, Pencil, RotateCcw, Scissors } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-import { useAppStore } from '../../store/useAppStore'
-import type { InteractionMode } from '../../types/neuro'
+import { selectIncisionVariantId, useAppStore } from '../../store/useAppStore'
+import type { InteractionMode, RasPoint3D } from '../../types/neuro'
 
-function buildShareHash(): string {
+function buildShareHash(entry: RasPoint3D | null, approachId: string): string {
   const s = useAppStore.getState()
   const params = new URLSearchParams()
+  params.set('mode', entry ? s.mode : 'selftest')
   params.set('scenario', s.selectedScenarioId)
+  if (!entry) return '#' + params.toString()
   params.set('approach', s.selectedApproachId)
-  if (s.selectedIncisionVariantId) params.set('variant', s.selectedIncisionVariantId)
+  if (s.mode === 'free') {
+    const { centerRas: [x, y, z], radiusMm, category } = s.customLesion
+    params.set('lx', String(x))
+    params.set('ly', String(y))
+    params.set('lz', String(z))
+    params.set('lr', String(radiusMm))
+    params.set('lc', category)
+    params.set('fa', approachId)
+  }
+  const variantId = selectIncisionVariantId(s)
+  if (variantId) params.set('variant', variantId)
   if (s.depthStepIndex > 0) params.set('step', String(s.depthStepIndex))
   if (s.mirrorSide) params.set('side', 'left')
   if (s.focusedTarget) {
@@ -17,6 +29,11 @@ function buildShareHash(): string {
     if (s.focusedTarget.kind === 'part') params.set('part', s.focusedTarget.partId)
   }
   if (s.selectedScenarioId === 'mvd-tn-hfs' && s.mvdSubtype === 'hfs') params.set('mvd', 'hfs')
+  params.set('cam', s.cameraPreset)
+  params.set('cm', s.clipPlaneMode)
+  params.set('cp', String(s.clipPlanePosition))
+  params.set('cf', s.clipPlaneFlipped ? '1' : '0')
+  params.set('ck', s.clipKeepNeurovascular ? '1' : '0')
   const overlays = [
     s.showIncision && 'incision',
     s.craniotomyOpen && 'bone',
@@ -120,6 +137,8 @@ export function ViewportTools({
   annotationRef,
   captureRef,
   titleText,
+  entry,
+  approachId,
   strokeColor,
   onStrokeColor,
   onClearAnnotation,
@@ -128,6 +147,8 @@ export function ViewportTools({
   annotationRef: RefObject<HTMLCanvasElement | null>
   captureRef: RefObject<(() => string | null) | null>
   titleText: string
+  entry: RasPoint3D | null
+  approachId: string
   strokeColor: string
   onStrokeColor: (color: string) => void
   onClearAnnotation: () => void
@@ -136,7 +157,8 @@ export function ViewportTools({
     annotateMode, setAnnotateMode, interactionMode, setInteractionMode, hiddenTargets, multiSelectedTargets,
     depthCueEnabled, setDepthCueEnabled, clipPlaneMode, setClipPlaneMode,
   } = useAppStore()
-  const [copied, setCopied] = useState(false)
+  const [copyStatus, setCopyStatus] = useState<'已复制' | '复制失败' | null>(null)
+  const copyTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [fullscreen, setFullscreen] = useState(false)
 
   const interactionModes: { id: InteractionMode; label: string; title: string; count?: number }[] = [
@@ -150,6 +172,8 @@ export function ViewportTools({
     document.addEventListener('fullscreenchange', onFsChange)
     return () => document.removeEventListener('fullscreenchange', onFsChange)
   }, [])
+
+  useEffect(() => () => clearTimeout(copyTimeout.current), [])
 
   async function takeSnapshot() {
     const dataUrl = captureRef.current?.()
@@ -185,16 +209,19 @@ export function ViewportTools({
   }
 
   async function copyShareLink() {
-    const hash = buildShareHash()
+    const hash = buildShareHash(entry, approachId)
+    const { hostname, protocol, href } = window.location
+    const base = protocol === 'http:' && (hostname === '127.0.0.1' || hostname === 'localhost')
+      ? 'https://williamwangjiahe.github.io/neuroapproach-3d/' : href
     try {
-      window.history.replaceState(null, '', hash)
-      await navigator.clipboard?.writeText(window.location.href)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
+      await navigator.clipboard.writeText(new URL(hash, base).href)
+      if (window.location.href === href) window.history.replaceState(null, '', hash)
+      setCopyStatus('已复制')
     } catch {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1800)
+      setCopyStatus('复制失败')
     }
+    clearTimeout(copyTimeout.current)
+    copyTimeout.current = setTimeout(() => setCopyStatus(null), 1800)
   }
 
   function toggleFullscreen() {
@@ -252,7 +279,7 @@ export function ViewportTools({
         <Camera size={13} /><span>截图</span>
       </button>
       <button type="button" className="tool-chip" title="复制当前视角链接" onClick={copyShareLink}>
-        <Link2 size={13} /><span>{copied ? '已复制' : '分享'}</span>
+        <Link2 size={13} /><span aria-live="polite">{copyStatus ?? '分享'}</span>
       </button>
       <button type="button" className="tool-chip" title={fullscreen ? '退出全屏' : '全屏视口'} onClick={toggleFullscreen}>
         {fullscreen ? <Minimize2 size={13} /> : <Maximize2 size={13} />}

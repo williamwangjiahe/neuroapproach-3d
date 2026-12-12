@@ -189,6 +189,29 @@ function targetCovers(parent: SelectionTarget, candidate: SelectionTarget | null
   return parent.kind === 'structure' || (candidate.kind === 'part' && parent.partId === candidate.partId)
 }
 
+function mirrorFocus(state: AppState): Partial<AppState> {
+  const target = state.focusedTarget
+  if (!target) return {}
+  let mirrored: SelectionTarget
+  if (target.kind === 'part') {
+    const mirrorPartId = subpartsById.get(target.partId)?.mirrorPartId
+    const part = mirrorPartId ? subpartsById.get(mirrorPartId) : undefined
+    if (!part || part.partId === target.partId) return {}
+    mirrored = { kind: 'part', structureId: part.parentId, partId: part.partId }
+  } else {
+    const id = target.structureId
+    const structureId = id.endsWith('_left') ? `${id.slice(0, -5)}_right`
+      : id.endsWith('_right') ? `${id.slice(0, -6)}_left` : id
+    if (structureId === id || !structureIds.has(structureId)) return {}
+    mirrored = { kind: 'structure', structureId }
+  }
+  return {
+    focusedTarget: mirrored,
+    focusedStructureId: mirrored.structureId,
+    hiddenTargets: state.hiddenTargets.filter((item) => !targetCovers(item, mirrored)),
+  }
+}
+
 function isValidSelectionTarget(target: SelectionTarget): boolean {
   if (!structureIds.has(target.structureId)) return false
   if (target.kind === 'structure') return true
@@ -299,7 +322,12 @@ export const useAppStore = create<AppState>()(persist(
     selfTest: { ...initialQuestion, completedCount: 0, correctCount: 0 },
     verifiedIds: [],
 
-    setMode: (mode) => set({ mode }),
+    setMode: (mode) => set((state) => mode === 'selftest' ? {
+      mode,
+      ...(state.mirrorSide ? mirrorFocus(state) : {}),
+      mirrorSide: false,
+      clipPlaneMode: !state.selfTest.submitted && state.clipPlaneMode === 'corridor' ? 'off' : state.clipPlaneMode,
+    } : { mode }),
     setShowBilingual: (showBilingual) => set({ showBilingual }),
     setPerformanceMode: (performanceMode, manual = false) => {
       if (!manual && get().performanceModeManual) return
@@ -325,6 +353,7 @@ export const useAppStore = create<AppState>()(persist(
         poseAdjust: initialPoseAdjust,
         selectedLandmarkId: null,
         selfTest: { ...state.selfTest, ...initialQuestion },
+        clipPlaneMode: state.mode === 'selftest' && state.clipPlaneMode === 'corridor' ? 'off' : state.clipPlaneMode,
       }))
     },
     selectApproach: (id) => {
@@ -384,12 +413,16 @@ export const useAppStore = create<AppState>()(persist(
     },
     setFocusedTarget: (target) => {
       if (target !== null && !isValidSelectionTarget(target)) return
-      if (sameSelectionTarget(get().focusedTarget, target)) return
-      set((state) => ({
-        focusedTarget: target,
-        focusedStructureId: target?.structureId ?? null,
-        isolationLevel: target === null && state.multiSelectedTargets.length === 0 ? 0 : state.isolationLevel,
-      }))
+      set((state) => {
+        const hasHiddenFocus = target && state.hiddenTargets.some((item) => targetCovers(item, target))
+        if (!hasHiddenFocus && sameSelectionTarget(state.focusedTarget, target)) return state
+        return {
+          focusedTarget: target,
+          focusedStructureId: target?.structureId ?? null,
+          hiddenTargets: hasHiddenFocus ? state.hiddenTargets.filter((item) => !targetCovers(item, target)) : state.hiddenTargets,
+          isolationLevel: target === null && state.multiSelectedTargets.length === 0 ? 0 : state.isolationLevel,
+        }
+      })
     },
     setInteractionMode: (interactionMode) => set({ interactionMode }),
     hideTarget: (target) => {
@@ -482,7 +515,9 @@ export const useAppStore = create<AppState>()(persist(
     setDepthCueEnabled: (depthCueEnabled) => set({ depthCueEnabled }),
     setShowMultiSelectRulers: (showMultiSelectRulers) => set({ showMultiSelectRulers }),
     setDualPassShells: (dualPassShells) => set({ dualPassShells }),
-    setClipPlaneMode: (clipPlaneMode) => set({ clipPlaneMode }),
+    setClipPlaneMode: (clipPlaneMode) => set((state) => (
+      clipPlaneMode === 'corridor' && state.mode === 'selftest' && !state.selfTest.submitted ? state : { clipPlaneMode }
+    )),
     setClipPlanePosition: (position) => {
       if (Number.isFinite(position)) set({ clipPlanePosition: clampUnit(position) })
     },
@@ -498,7 +533,10 @@ export const useAppStore = create<AppState>()(persist(
     setIsolationLevel: (level) => {
       if (Number.isFinite(level)) set({ isolationLevel: clampUnit(level) })
     },
-    setMirrorSide: (mirrorSide) => set({ mirrorSide }),
+    setMirrorSide: (mirrorSide) => set((state) => (
+      state.mirrorSide === mirrorSide || (mirrorSide && state.mode === 'selftest')
+        ? state : { mirrorSide, ...mirrorFocus(state) }
+    )),
     setShowSulcalKeypoints: (showSulcalKeypoints) => set({ showSulcalKeypoints }),
     setSelectedLandmarkId: (selectedLandmarkId) => set({ selectedLandmarkId }),
     setMvdSubtype: (mvdSubtype) => set({ mvdSubtype }),
@@ -537,7 +575,10 @@ export const useAppStore = create<AppState>()(persist(
         correctCount: selfTest.correctCount + Number(isCorrect),
       } })
     },
-    resetSelfTestQuestion: () => set(({ selfTest }) => ({ selfTest: { ...selfTest, ...initialQuestion } })),
+    resetSelfTestQuestion: () => set(({ selfTest, mode, clipPlaneMode }) => ({
+      selfTest: { ...selfTest, ...initialQuestion },
+      clipPlaneMode: mode === 'selftest' && clipPlaneMode === 'corridor' ? 'off' : clipPlaneMode,
+    })),
     setVerified: (id, verified) => {
       if (!verifiableIds.has(id)) return
       const { verifiedIds } = get()
