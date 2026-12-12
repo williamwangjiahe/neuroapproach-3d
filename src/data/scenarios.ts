@@ -181,7 +181,7 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     region: { zh: '小脑与后颅窝', en: 'Cerebellum and posterior fossa' },
     lesionCenterRas: [15, -64, -36],
     lesionRadiusMm: 18,
-    clinicalVignette: '成人突发共济失调、呕吐并出现意识下降，符合小脑出血血肿直径大于 3 厘米、体积约 15 毫升以上伴脑干受压或梗阻性脑积水的手术指征讨论语境。',
+    clinicalVignette: '成人突发共济失调、呕吐并出现意识下降。AHA/ASA 自发性脑出血指南提示存在神经功能恶化、脑干受压、脑室梗阻性脑积水或血肿体积不低于 15 毫升任一情况时讨论急诊手术清除；本模式重点区分降低死亡率与改善远期功能结局的证据边界。',
     imagingSummary: 'CT示旁正中小脑半球血肿，压迫第四脑室及后方脑干池。术前重视神经功能恶化、脑干受压与急性脑积水。',
     keyAnatomicalRelations: ['血肿内侧影像邻近第四脑室及蚓部，深部清除仍应保留未破入脑室的室壁界限。', '下外侧邻小脑后下动脉分支和小脑扁桃体。'],
     recommendations: [
@@ -245,8 +245,8 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     name: { zh: '桥小脑角前庭神经鞘瘤', en: 'Cerebellopontine angle vestibular schwannoma' },
     category: 'tumor',
     region: { zh: '桥小脑角与内听道', en: 'Cerebellopontine angle and internal auditory canal' },
-    lesionCenterRas: [35, -37, -39],
-    lesionRadiusMm: 14,
+    lesionCenterRas: [32, -27, -39],
+    lesionRadiusMm: 13,
     clinicalVignette: '成人单侧感音神经性听力下降和耳鸣。已选择手术的教学病例用于比较桥小脑角暴露范围。',
     imagingSummary: '增强MRI示右内听道与桥小脑角连续强化肿块，轻压小脑中脚，无明显尾侧延伸。',
     keyAnatomicalRelations: ['面神经走行随肿瘤移位，可在瘤体前方或其他方位。', '内听道侧邻迷路及小脑前下动脉分支。'],
@@ -398,7 +398,7 @@ export const LESION_SCENARIOS: LesionScenario[] = [
         step('观察血肿膜下与皮质界面，或梗死对照的脑肿胀范围。', ['cortex_right', 'arteries_mca_right'], ['cortex_right', 'arteries_mca_right', 'veins_dural_sinuses'], '急性硬膜下血肿先止血清除血块与桥静脉出血源，恶性梗死对照则重在充分减压。', '仅对比凸面肿胀可能漏掉深部或对侧出血。'),
         step('核对中线距上矢状窦留边、颞底咬平与扩张性硬膜处理。', ['cortex_right', 'skull_base'], ['cortex_right', 'veins_dural_sinuses'], '结合术中所见和术后计划复核减压及止血，颞鳞咬平至中颅窝底解除钩回疝压迫。', '骨缘和硬膜缘可导致局部受压。'),
       ]),
-      route('transcortical-convexity', 'conditional', 45, '仅用于另一个局限性凸面血肿亚型的骨窗对照，需要与广泛占位病例分开判断。', '可针对有限表面血肿实施局部暴露。', '无法为本例广泛半球肿胀提供相同减压范围。', [
+      route('transcortical-convexity', 'conditional', 45, '仅作为局限性硬膜下血肿局部开颅窗的对照参照，不用于实质经皮质穿刺，也不用于广泛占位减压。', '可针对有限表面血肿实施局部暴露。', '无法为本例广泛半球肿胀提供相同减压范围。', [
         step('在局限亚型中将小骨窗对准影像投影。', ['skull_vault'], ['veins_dural_sinuses'], '先比较全颅CT的占位与对侧损伤。', '按局限窗处理广泛占位会减压不足。'),
         step('确认局部硬膜下血肿和浅静脉方向。', ['cortex_right', 'veins_dural_sinuses'], ['cortex_right', 'veins_dural_sinuses'], '局限硬膜下血肿沿膜下界面观察。', '无实质靶点时经皮质可能增加不必要损伤。'),
         step('查看局部硬膜下范围与潜在出血源。', ['cortex_right', 'veins_dural_sinuses'], ['cortex_right', 'veins_dural_sinuses'], '注意桥静脉和受伤皮质。', '局部窗口可能看不到向外延伸的血肿。'),
@@ -614,7 +614,7 @@ export const LESION_SCENARIOS: LesionScenario[] = [
     name: { zh: '哑铃型三叉神经鞘瘤', en: 'Dumbbell trigeminal schwannoma' },
     category: 'tumor',
     region: { zh: '三叉神经腔与上部桥小脑角', en: 'Meckel’s cave and upper cerebellopontine angle' },
-    lesionCenterRas: [18, -14, -22],
+    lesionCenterRas: [22, -14, -28],
     lesionRadiusMm: 14,
     clinicalVignette: '成人右面感觉减退。讨论跨中后颅窝的 Samii C 型病灶，并比较单一颅窝成分占优时的窗口。',
     imagingSummary: '增强 MRI 示右三叉神经腔和上后颅窝哑铃状肿块，脑桥外侧受推移。',

@@ -228,15 +228,25 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
     if (!focusedTarget || focusedTarget.structureId !== 'dura_falx_tentorium') return []
     return subpartsByParentId.get('dura_falx_tentorium') ?? []
   }, [focusedTarget])
+  const thalamusParts = useMemo(() => {
+    if (!focusedTarget || (focusedTarget.structureId !== 'thalamus_left' && focusedTarget.structureId !== 'thalamus_right')) return []
+    return subpartsByParentId.get(focusedTarget.structureId) ?? []
+  }, [focusedTarget])
+  const cervicalSpineParts = useMemo(() => {
+    if (!focusedTarget || focusedTarget.structureId !== 'cervical_spine') return []
+    return subpartsByParentId.get('cervical_spine') ?? []
+  }, [focusedTarget])
   const hasDedicatedSubdivisionBar = cortexLobeParts.length > 0
     || brainstemParts.length > 0
     || basalGangliaParts.length > 0
+    || thalamusParts.length > 0
     || hippocampusParts.length > 0
     || ventricleParts.length > 0
     || callosumParts.length > 0
     || pituitaryParts.length > 0
     || cerebellumParts.length > 0
     || duraParts.length > 0
+    || cervicalSpineParts.length > 0
   const surgeon = !!entry && cameraPreset === 'surgeon-eye'
   const spatialComparisons = useMemo(() => {
     if (multiSelectedTargets.length < 2) return []
@@ -523,7 +533,7 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                         onClick={() => setFocusedTarget({ kind: 'structure', structureId: 'brainstem' })}>整个脑干</button>
                     )}
                   </div>
-                  <div className="aca-segment-chips" role="group" aria-label="脑干分段切换">
+                  <div className="dual-segment-chips" role="group" aria-label="脑干分段切换">
                     {brainstemParts.map((part) => {
                       const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
                       return (
@@ -532,6 +542,62 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
                           onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}
                           onPointerLeave={() => setHoveredTarget(null)}
                           onClick={() => setFocusedTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}>
+                          {part.name.zh}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+              {thalamusParts.length > 0 && (
+                <div className="ica-segment-bar">
+                  <div className="ica-segment-head">
+                    <span>丘脑解剖亚区</span>
+                    <div className="focus-card-actions">
+                      <button type="button" className="chip focus-parent-chip" title="加入多选对比丘脑亚区"
+                        onClick={() => selectMultiTargets(thalamusParts.map((part) => ({
+                          kind: 'part' as const, structureId: part.parentId, partId: part.partId,
+                        })))}>整组对比</button>
+                      {focusedTarget.kind === 'part' && (
+                        <button type="button" className="chip focus-parent-chip"
+                          onClick={() => setFocusedTarget({ kind: 'structure', structureId: focusedTarget.structureId })}>整侧丘脑</button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="aca-segment-chips" role="group" aria-label="丘脑分区切换">
+                    {thalamusParts.map((part) => {
+                      const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                      return (
+                        <button key={part.partId} type="button" className="chip branch-chip ica-seg-chip"
+                          aria-pressed={active} title={part.name.zh}
+                          onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}
+                          onPointerLeave={() => setHoveredTarget(null)}
+                          onClick={() => setFocusedTarget({ kind: 'part', structureId: part.parentId, partId: part.partId })}>
+                          {part.name.zh.replace(/^[左右]侧/, '')}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+              {cervicalSpineParts.length > 0 && (
+                <div className="ica-segment-bar">
+                  <div className="ica-segment-head">
+                    <span>上颈椎与椎间盘分段</span>
+                    {focusedTarget.kind === 'part' && (
+                      <button type="button" className="chip focus-parent-chip"
+                        onClick={() => setFocusedTarget({ kind: 'structure', structureId: 'cervical_spine' })}>整个上颈椎</button>
+                    )}
+                  </div>
+                  <div className="branch-chips" role="group" aria-label="上颈椎分段切换">
+                    {cervicalSpineParts.map((part) => {
+                      const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
+                      return (
+                        <button key={part.partId} type="button" className="chip branch-chip"
+                          aria-pressed={active} title={part.name.zh}
+                          onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: 'cervical_spine', partId: part.partId })}
+                          onPointerLeave={() => setHoveredTarget(null)}
+                          onClick={() => setFocusedTarget({ kind: 'part', structureId: 'cervical_spine', partId: part.partId })}>
                           {part.name.zh}
                         </button>
                       )

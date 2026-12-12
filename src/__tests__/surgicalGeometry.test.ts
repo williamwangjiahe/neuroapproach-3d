@@ -127,14 +127,14 @@ it('derives active entry from override flap centroid and routes SCIT above cereb
 
   const target: RasPoint3D = [0, -32, 3]
   expect(getCorridorWaypointsRas(scit, scit.defaultEntryRas, target)).toEqual([
-    scit.defaultEntryRas, [0, -90, -35], [0, -72, -16], [0, -54, -4], target,
+    scit.defaultEntryRas, [5, -90, -33], [6, -74, -9.5], [2, -55, -2.5], target,
   ])
   expect(getCorridorWaypointsRas(scit, paramedianEntry, target)).toEqual([
-    paramedianEntry, [20, -90, -35], [16, -72, -18], [8, -54, -5], target,
+    paramedianEntry, [20, -90, -33], [16, -72, -13], [8, -54, -4], target,
   ])
   const leftEntry = getActiveEntryRas(scit, 'scit-paramedian-linear', true)
   expect(getCorridorWaypointsRas(scit, leftEntry, target, true)).toEqual([
-    leftEntry, [-20, -90, -35], [-16, -72, -18], [-8, -54, -5], target,
+    leftEntry, [-20, -90, -33], [-16, -72, -13], [-8, -54, -4], target,
   ])
 
   const endonasal = SURGICAL_APPROACHES.find(({ id }) => id === 'endoscopic-endonasal')!

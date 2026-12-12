@@ -67,12 +67,13 @@ export function getCorridorWaypointsRas(
   reflected = false,
 ): RasPoint3D[] {
   if (approach.id === 'supracerebellar-infratentorial') {
-    // Follow the gap above the cerebellum and below the tentorium and straight sinus.
+    // Follow the open gap above the cerebellar vermis/culmen and below the tentorium and straight sinus.
     if (Math.abs(entryRas[0]) <= 8) {
-      return [entryRas, [0, -90, -35], [0, -72, -16], [0, -54, -4], targetRas]
+      const sideSign = reflected ? -1 : 1
+      return [entryRas, [sideSign * 5, -90, -33], [sideSign * 6, -74, -9.5], [sideSign * 2, -55, -2.5], targetRas]
     }
     const sign = entryRas[0] > 0 ? 1 : -1
-    return [entryRas, [sign * 20, -90, -35], [sign * 16, -72, -18], [sign * 8, -54, -5], targetRas]
+    return [entryRas, [sign * 20, -90, -33], [sign * 16, -72, -13], [sign * 8, -54, -4], targetRas]
   }
   if (approach.id === 'endoscopic-endonasal') {
     return [

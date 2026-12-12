@@ -14,19 +14,19 @@
 | 3 | `putaminal-ich` | 壳核脑出血 | 脑出血 | `(27, -1, 3)` | `transsylvian-insular` 经外侧裂岛叶 | `transcortical-convexity` 凸面经皮质 | Neurosurgical Atlas / AHA-ASA 2022 | [x] 已校对 |
 | 4 | `cerebellar-ich` | 小脑出血 | 脑出血 | `(15, -64, -36)` | `midline-suboccipital` 枕下正中 | `retrosigmoid` 乙状窦后（明确 AHA/ASA ≥15 mL、脑干受压或脑积水减压指征） | Rhoton / AHA-ASA 2022 | [x] 已校对 |
 | 5 | `sellar-tuberculum` | 鞍结节脑膜瘤 | 肿瘤 | `(0, 12, -15)` | `endoscopic-endonasal` 内镜经鼻 | `subfrontal` 额下 / `modified-lateral-supraorbital` mLSO / `lateral-supraorbital` LSO | Neurosurgical Atlas / Rhoton | [x] 已校对 |
-| 6 | `cpa-vestibular-schwannoma` | 桥小脑角前庭神经鞘瘤 | 肿瘤 | `(35, -37, -39)` | `retrosigmoid` 乙状窦后 | `far-lateral` 远外侧 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
+| 6 | `cpa-vestibular-schwannoma` | 桥小脑角前庭神经鞘瘤 | 肿瘤 | `(32, -27, -39)` | `retrosigmoid` 乙状窦后 | `far-lateral` 远外侧 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 7 | `petroclival-tentorial` | 岩斜区与小脑幕脑膜瘤 | 肿瘤 | `(19, -21, -29)` | `subtemporal-kawase` 颞下经岩前 Kawase | `modified-subtemporal` 改良颞下 / `retrosigmoid` 乙状窦后 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 8 | `parasagittal-falcine` | 矢状窦旁与大脑镰旁脑膜瘤 | 肿瘤 | `(9, 18, 65)` | `anterior-interhemispheric` 前半球间 | `transcortical-convexity` 凸面经皮质 | Neurosurgical Atlas / Rhoton | [x] 已校对 |
 | 9 | `pineal-posterior-3v` | 松果体区与第三脑室后部肿瘤 | 肿瘤 | `(0, -32, 3)` | `supracerebellar-infratentorial` 幕下小脑上 | `midline-suboccipital` 枕下正中 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 10 | `cortical-sylvian-avm` | 皮质与外侧裂动静脉畸形 | AVM | `(49, -11, 13)` | `transsylvian-insular` 经外侧裂岛叶 | `transcortical-convexity` 凸面经皮质 | Neurosurgical Atlas / Rhoton | [x] 已校对 |
 | 11 | `trauma-sdh-malignant-mca` | 急性硬膜下血肿与恶性大脑中动脉梗死减压 | 创伤急诊 | `(58, -11, 29)` | `trauma-hemispheric-flap` 大骨瓣半球减压 | `transcortical-convexity` 凸面经皮质 | Neurosurgical Atlas / BTF Guidelines | [x] 已校对 |
-| 12 | `mvd-tn-hfs` | 三叉神经痛与面肌痉挛微血管减压 | 功能神外 | `(17, -34, -37)`（乙状窦后 MVD 亚型已校准至 V 根 REZ `20.5, -18.5, -29` 与 VII 根 REZ `21, -22.5, -39`） | `retrosigmoid` 乙状窦后（支持 V 根 / VII 根亚型切换） | `far-lateral` 远外侧 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
+| 12 | `mvd-tn-hfs` | 三叉神经痛与面肌痉挛微血管减压 | 功能神外 | `(17, -34, -37)`（乙状窦后 MVD 亚型已校准至 V 根 REZ `18.1, -20.3, -29` 与 VII 根 REZ `19.1, -24.4, -38`） | `retrosigmoid` 乙状窦后（支持 V 根 / VII 根亚型切换） | `far-lateral` 远外侧 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 13 | `foramen-magnum-ventral` | 腹侧枕骨大孔脑膜瘤 | 肿瘤 | `(7, -35, -66)` | `far-lateral` 远外侧 | `midline-suboccipital` 枕下正中 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 14 | `ventricular-trigone-colloid` | 侧脑室三角区病变与第三脑室胶样囊肿 | 肿瘤 | `(26, -45, 15)`（Monro 孔对比靶点 `0, -2, 10`） | `transcortical-convexity` 凸面经皮质 | `anterior-interhemispheric` 前半球间 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 15 | `insular-medial-temporal` | 岛叶与内侧颞叶肿瘤 | 肿瘤 | `(37, -13, -3)`（内侧颞叶对比靶点 `25, -16, -15`） | `transsylvian-insular` 经外侧裂岛叶 | `subtemporal` 经典颞下入路 | Neurosurgical Atlas / Rhoton | [x] 已校对 |
 | 16 | `medial-sphenoid-clinoid` | 蝶骨嵴内侧与前床突脑膜瘤 | 肿瘤 | `(17, 13, -21)` | `pterional` 翼点 | `modified-lateral-supraorbital` mLSO / `orbitozygomatic` 眶颧 / `lateral-supraorbital` LSO | Rhoton / Neurosurgical Atlas | [x] 已校对 |
 | 17 | `basilar-apex-aneurysm` | 基底动脉顶端动脉瘤 | 动脉瘤 | `(0, -14, -15)` | `modified-subtemporal` 改良颞下 | `subtemporal` 经典颞下 / `orbitozygomatic` 眶颧 | Rhoton / Neurosurgical Atlas | [x] 已校对 |
-| 18 | `trigeminal-schwannoma` | 哑铃型三叉神经鞘瘤 | 肿瘤 | `(18, -14, -22)` | `modified-subtemporal` 改良颞下 | `subtemporal-kawase` Kawase / `subtemporal` 经典颞下 / `retrosigmoid` 乙状窦后 | Neurosurgical Atlas / Samii | [x] 已校对 |
+| 18 | `trigeminal-schwannoma` | 哑铃型三叉神经鞘瘤 | 肿瘤 | `(22, -14, -28)` | `modified-subtemporal` 改良颞下 | `subtemporal-kawase` Kawase / `subtemporal` 经典颞下 / `retrosigmoid` 乙状窦后 | Neurosurgical Atlas / Samii | [x] 已校对 |
 
 ---
 
@@ -64,6 +64,6 @@
    - **空间安全评估**：`spatialAdvisor.ts` 将血管（上矢状窦、直窦、横窦、乙状窦、海绵窦、双侧 Labbé 静脉、前后循环动脉）及脑神经升级为连续折线距离评估，并增设颅腔椭球越界检测。
    - **包络可达性评估**：`reachEvaluator.ts` 在 240 个体积采样点外新增 26 个球面外缘探针，显著降低薄壳外溢导致的 `full / 100%` 假阳性判断。
    - **辅助虚线与图层联动**：发际线、闭合骨窗轮廓及闭合磨除区虚线受右侧“辅助虚线”开关（默认关闭）及对应皮肤/颅骨图层实时可见性双重控制。
-   - **颅底神经血管细分与零穿透门禁**：全库 31 个 GLB 包含 99 个可单独选中与孤立的神经血管分支（含 `cn1_olfactory` 嗅神经、眼动脉颅内起始段、脑桥旁正中动脉池内段及顶叶上矢状窦旁桥静脉）；后颅窝血管与 CN III–XII、Dandy 静脉通过脑干、小脑及颅底/颈椎零穿透门禁，新增 10 处颅底微血管与嗅神经 CN I 另通过脑皮质、硬膜、颅骨及邻近神经血管零相交与锚定门禁。
+   - **颅底神经血管与深部解剖细分（187 项）**：全库 31 个 GLB 包含 187 个可单独选中与孤立的子结构（含丘脑前部/背内侧中央/丘脑枕、脑干四段含上颈髓、上颈椎 C1–C4 及椎间盘、双侧 6 大脑叶、脑室 11 部、基底节与边缘核团、胼胝体与穹隆、垂体与垂体柄、小脑半球与蚓部、大脑镰与小脑幕，以及颅底脑神经与 Willis 环分段血管）；全部通过脑干、小脑、硬膜窦与邻近颅底血管零穿透门禁。
    - **首次视图默认整洁态**：初始化默认隐藏切口、骨窗开启、手术走廊及颅骨标志点（可通过面板点选开启，并支持 `overlays=` 与 `part=` URL Hash 参数共享）。
    - **双语术语红线**：全部 `BilingualText` 字段及 `APPROACH_CATEGORIES` 别名通过正交测试校验，零半角或全角括号。

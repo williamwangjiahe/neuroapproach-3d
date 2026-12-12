@@ -163,8 +163,8 @@ describe('free lesion spatial advisor', () => {
       if (approachId === 'endoscopic-endonasal') {
         expect(entry).toEqual([0, 128, -90])
       } else {
-        expect(route.clearanceMm.duralSinuses).toBeCloseTo(2.1, 1)
-        expect(route.clearanceMm.brainstem).toBeCloseTo(13.4, 1)
+        expect(route.clearanceMm.duralSinuses).toBeCloseTo(1.65, 1)
+        expect(route.clearanceMm.brainstem).toBeCloseTo(13.79, 1)
       }
     },
   )

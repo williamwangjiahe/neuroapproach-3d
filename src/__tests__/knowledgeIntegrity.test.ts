@@ -457,7 +457,7 @@ describe('clinical knowledge integrity', () => {
     expect(basilar.recommendations.map(({ approachId, rank }) => [approachId, rank])).toEqual([
       ['modified-subtemporal', 'primary'], ['subtemporal', 'alternative'], ['orbitozygomatic', 'alternative'],
     ])
-    expect(trigeminal).toMatchObject({ id: 'trigeminal-schwannoma', lesionCenterRas: [18, -14, -22], lesionRadiusMm: 14, category: 'tumor' })
+    expect(trigeminal).toMatchObject({ id: 'trigeminal-schwannoma', lesionCenterRas: [22, -14, -28], lesionRadiusMm: 14, category: 'tumor' })
     expect(trigeminal.recommendations.map(({ approachId, rank }) => [approachId, rank])).toEqual([
       ['modified-subtemporal', 'primary'], ['subtemporal-kawase', 'alternative'],
       ['subtemporal', 'conditional'], ['retrosigmoid', 'conditional'],
@@ -485,9 +485,9 @@ describe('clinical knowledge integrity', () => {
     expect(bicoronal.variantDuralOpening).toContain('双侧')
   })
 
-  it('covers all 173 neurovascular, cortical lobe, brainstem, and deep anatomy subparts without parentheses', () => {
-    expect(NEUROVASCULAR_SUBPARTS).toHaveLength(173)
-    expect(subpartsById.size).toBe(173)
+  it('covers all 187 neurovascular, cortical lobe, brainstem, deep anatomy, and cervical subparts without parentheses', () => {
+    expect(NEUROVASCULAR_SUBPARTS).toHaveLength(187)
+    expect(subpartsById.size).toBe(187)
     const subdividedParents = new Set([
       ...ANATOMY_CATALOG.filter(({ layer }) => ['arteries', 'veins', 'cranial_nerves'].includes(layer)).map(({ id }) => id),
       'cortex_left',
@@ -496,12 +496,15 @@ describe('clinical knowledge integrity', () => {
       'ventricles',
       'basal_ganglia_left',
       'basal_ganglia_right',
+      'thalamus_left',
+      'thalamus_right',
       'hippocampus_left',
       'hippocampus_right',
       'corpus_callosum',
       'pituitary_sella',
       'cerebellum',
       'dura_falx_tentorium',
+      'cervical_spine',
     ])
     expect(subpartsByParentId.size).toBe(subdividedParents.size)
     const rawKeys = new Set<string>()
@@ -540,10 +543,18 @@ describe('clinical knowledge integrity', () => {
       'brainstem::midbrain',
       'brainstem::pons',
       'brainstem::medulla',
+      'brainstem::upper-cervical-spinal-cord',
       'basal_ganglia_right::caudate',
       'basal_ganglia_right::putamen',
       'basal_ganglia_right::pallidum',
       'basal_ganglia_left::caudate',
+      'thalamus_right::anterior-thalamus',
+      'thalamus_right::dorsomedial-and-central-thalamus',
+      'thalamus_right::pulvinar',
+      'thalamus_left::pulvinar',
+      'cervical_spine::c1-atlas',
+      'cervical_spine::c2-axis',
+      'cervical_spine::c4-c5-intervertebral-disc',
       'hippocampus_right::hippocampus',
       'hippocampus_right::amygdala',
       'ventricles::right-lateral-ventricle',

@@ -34,12 +34,15 @@ const DEEP_SUBDIVISION_PARENTS = new Set([
   'ventricles',
   'basal_ganglia_left',
   'basal_ganglia_right',
+  'thalamus_left',
+  'thalamus_right',
   'hippocampus_left',
   'hippocampus_right',
   'corpus_callosum',
   'pituitary_sella',
   'cerebellum',
   'dura_falx_tentorium',
+  'cervical_spine',
 ])
 
 function Layers({ open, onToggle, effectiveLeft }: {
@@ -69,6 +72,7 @@ function Layers({ open, onToggle, effectiveLeft }: {
     { label: '壳核', target: { kind: 'part', structureId: basalStructureId, partId: `${basalStructureId}::putamen` } },
     { label: '苍白球', target: { kind: 'part', structureId: basalStructureId, partId: `${basalStructureId}::pallidum` } },
     { label: '丘脑', target: { kind: 'structure', structureId: thalamusStructureId } },
+    { label: '丘脑枕', target: { kind: 'part', structureId: thalamusStructureId, partId: `${thalamusStructureId}::pulvinar` } },
     { label: '海马', target: { kind: 'part', structureId: hippoStructureId, partId: `${hippoStructureId}::hippocampus` } },
     { label: '杏仁核', target: { kind: 'part', structureId: hippoStructureId, partId: `${hippoStructureId}::amygdala` } },
     { label: '胼胝体', target: { kind: 'part', structureId: 'corpus_callosum', partId: 'corpus_callosum::corpus-callosum-rostrum-genu-body-and-splenium' } },
@@ -226,6 +230,20 @@ function Layers({ open, onToggle, effectiveLeft }: {
                     </button>
                   )
                 })}
+              </div>
+            )}
+            {layer.id === 'cervical_spine' && (
+              <div className="layer-subchips" role="group" aria-label="上颈椎骨性结构快速选择">
+                <button type="button" className="chip branch-chip"
+                  aria-pressed={isTargetActive({ kind: 'part', structureId: 'cervical_spine', partId: 'cervical_spine::c1-atlas' })}
+                  onClick={() => selectSubpart({ kind: 'part', structureId: 'cervical_spine', partId: 'cervical_spine::c1-atlas' })}>
+                  寰椎 C1
+                </button>
+                <button type="button" className="chip branch-chip"
+                  aria-pressed={isTargetActive({ kind: 'part', structureId: 'cervical_spine', partId: 'cervical_spine::c2-axis' })}
+                  onClick={() => selectSubpart({ kind: 'part', structureId: 'cervical_spine', partId: 'cervical_spine::c2-axis' })}>
+                  枢椎 C2
+                </button>
               </div>
             )}
             {layer.id === 'dura' && duraParts.length > 0 && (

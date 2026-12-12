@@ -106,8 +106,8 @@ const mcaSeeds: readonly SubpartSeed[] = [
   ['MCA M3 rolandic opercular', '大脑中动脉 M3 中央岛盖支', 'rolandic opercular M3 branch', '邻近中央沟下端感觉运动区皮质，损伤可导致对侧运动或感觉障碍。'],
   ['MCA M3 temporal opercular', '大脑中动脉 M3 颞岛盖支', 'temporal opercular M3 branch', '邻近颞上回岛盖内侧面，经外侧裂分离颞盖时易受牵拉或热损伤。'],
   ['MCA M3 parietal opercular', '大脑中动脉 M3 顶岛盖支', 'parietal opercular M3 branch', '贴附顶叶岛盖向外侧裂后上缘行走，优势半球侧邻近角回及缘上回语言网络。'],
-  ['MCA M4 frontal cortical', '大脑中动脉 M4 额叶皮层支', 'frontal cortical M4 branch', '跨出外侧裂后行于额下回、额中回凸面软膜下隙，构成眶前额叶及前语言区皮质终末供血动脉。'],
-  ['MCA M4 rolandic cortical', '大脑中动脉 M4 中央区皮层支', 'rolandic cortical M4 branch', '沿中央前、后回凸面沟回浅出走形，经额顶凸面造瘘或硬膜切开须保护跨行运动区皮质支。'],
+  ['MCA M4 frontal cortical', '大脑中动脉 M4 额叶皮层支', 'frontal cortical M4 branch', '跨出外侧裂后行于额下回、额中回凸面蛛网膜下腔内并贴附软膜表面，构成眶前额叶及前语言区皮质供血动脉。'],
+  ['MCA M4 rolandic cortical', '大脑中动脉 M4 中央区皮层支', 'rolandic cortical M4 branch', '沿中央前、后回凸面沟回浅出走行，经额顶凸面造瘘或硬膜切开须保护跨行运动区皮质支。'],
   ['MCA M4 temporal cortical', '大脑中动脉 M4 颞叶皮层支', 'temporal cortical M4 branch', '越过外侧裂下缘供应颞上、颞中回外侧皮质，动静脉畸形手术须区分终末入巢支与正常跨行支。'],
   ['MCA M4 parietal cortical', '大脑中动脉 M4 顶叶皮层支', 'parietal cortical M4 branch', '向外上斜行供应顶下小叶、缘上回及角回凸面皮质，侧脑室三角区经皮质入路应避让主要皮质干。'],
 ]
@@ -122,7 +122,7 @@ export const NEUROVASCULAR_SUBPARTS: NeurovascularSubpartMeta[] = [
     ['lateral ventricle', '侧脑室体部与前角', 'lateral ventricle body and frontal horn', '包含侧脑室额角、体部及三角区，前外侧邻尾状核头，内侧为透明隔，经纵裂经胼胝体进入须避让脉络丛与室间孔穹隆柱。', '#7FA7C9'],
     ['temporal horn', '侧脑室颞角', 'temporal horn of lateral ventricle', '向颞叶深部延伸至海马外上方，底壁为海马隆起，顶壁及外侧壁紧邻 Meyer 袢视放射纤维。', '#6E99BF'],
     ['occipital horn', '侧脑室枕角', 'occipital horn of lateral ventricle', '向枕叶后方延伸，三角区经皮质通道需保护外侧视放射并识别禽距。', '#6E99BF'],
-    ['interventricular foramen', '室间孔', 'interventricular foramen of Monro', '连接双侧侧脑室与第三脑室，前上界为穹隆柱，后界为丘脑前结节并有丘纹静脉与脉络膜前血管穿行。', '#96BBD9'],
+    ['interventricular foramen', '室间孔', 'interventricular foramen of Monro', '连接同侧侧脑室与第三脑室，前上界为穹隆柱，后界为丘脑前结节，紧邻脉络丛及丘纹静脉与透明隔静脉汇合形成的静脉角。', '#96BBD9'],
   ]),
   ...midline('ventricles', [
     ['Third ventricle', '第三脑室', 'Third ventricle', '位于双侧丘脑与下丘脑之间，顶壁悬垂大脑内静脉与中间帆，前下邻视交叉漏斗及乳头体，可经终板或经室间孔进入。', '#6997BE'],
@@ -137,6 +137,11 @@ export const NEUROVASCULAR_SUBPARTS: NeurovascularSubpartMeta[] = [
   ...bilateralSameRawName('hippocampus_left', 'hippocampus_right', [
     ['Hippocampus', '海马', 'hippocampus', '位于侧脑室颞角内侧壁及底壁，沿环池紧邻大脑后动脉 P2 段与基底静脉，经颞角脉络裂显露可最大限度保护外侧新皮质与视放射。', '#C79AA8'],
     ['Amygdala', '杏仁核', 'amygdala', '位于颞角尖端前上方、豆状核下方与前穿质外侧，与海马头、视束及脉络膜前动脉起点毗邻，选择性海马杏仁核切除须严密定位上界内囊前界。', '#B47B8E'],
+  ]),
+  ...bilateralSameRawName('thalamus_left', 'thalamus_right', [
+    ['Anterior thalamus', '丘脑前部', 'anterior thalamus', '构成室间孔后界并与穹隆柱、乳头丘脑束及丘纹静脉毗邻，经脑室途径进入第三脑室须避免牵拉损伤。', '#D39C89'],
+    ['Dorsomedial and central thalamus', '背内侧与中央核群', 'dorsomedial and central thalamus', '内侧邻第三脑室壁与丘脑间粘合，外侧经内囊后肢分隔于豆状核，背上方邻大脑内静脉与中间帆。', '#C78A78'],
+    ['Pulvinar', '丘脑枕', 'pulvinar of thalamus', '为丘脑最膨大的后部亚区，内下邻四叠体池、大脑大静脉与松果体，外侧邻侧脑室三角区脉络丛。', '#B57666'],
   ]),
   ...midline('corpus_callosum', [
     ['Corpus callosum rostrum, genu, body and splenium', '胼胝体', 'Corpus callosum', '包含嘴、膝、体与压部，纵裂经胼胝体前段切开通常控制在 1.5 至 2.0 厘米内并位于压部前方，以降低离断综合征风险。', '#DDD0C2'],
@@ -157,11 +162,21 @@ export const NEUROVASCULAR_SUBPARTS: NeurovascularSubpartMeta[] = [
   ...midline('brainstem', [
     ['Midbrain', '中脑', 'Midbrain', '包括大脑脚、被盖与四叠体顶盖，腹侧紧邻基底动脉顶端及动眼神经，背侧邻松果体及环池滑车神经。'],
     ['Pons', '脑桥', 'Pons', '腹侧基底沟容纳基底动脉并向双侧发出桥旁正中动脉，外侧为三叉神经入脑干区及小脑中脚。'],
-    ['Medulla', '延髓', 'Medulla oblongata', '经枕骨大孔延续为上颈髓，橄榄前沟发出舌下神经，橄榄后沟发出舌咽、迷走与副神经颅根，紧邻椎动脉与 PICA。'],
+    ['Medulla', '延髓', 'Medulla oblongata', '延至枕骨大孔平面并向下延续为上颈髓，橄榄前沟发出舌下神经，橄榄后沟发出后组脑神经，紧邻椎动脉与 PICA。'],
+    ['Upper cervical spinal cord', '上颈髓', 'Upper cervical spinal cord', '位于枕骨大孔下方椎管内延续至 C1 至 C4 节段，前方邻枢椎齿突与延髓脊髓交界区，远外侧入路须保护脊髓副神经根与齿状韧带。', '#BA988D'],
+  ]),
+  ...midline('cervical_spine', [
+    ['C1 atlas', '寰椎 C1', 'C1 atlas', '由前后弓、侧块及横突孔构成，后弓上方存在椎动脉沟供 V3 段迂曲跨行并转入硬膜，深面邻齿突。', '#B6A88E'],
+    ['C2 axis', '枢椎 C2', 'C2 axis', '借齿突向上与寰椎前弓构成寰枢正中关节，维持头颈旋转稳定性，后外侧横突孔内走行椎动脉。', '#A79980'],
+    ['C2-C3 intervertebral disc', 'C2 至 C3 椎间盘', 'C2-C3 intervertebral disc', '连接枢椎与第 3 颈椎椎体间并位于前纵韧带深面，标识高位颈段椎间隙水平。', '#7F868C'],
+    ['C3 vertebra', '第 3 颈椎 C3', 'C3 vertebra', '具典型颈椎体、椎板及双侧横突孔，参与保护高位颈髓与椎动脉 V2 升行段。', '#9C8E75'],
+    ['C3-C4 intervertebral disc', 'C3 至 C4 椎间盘', 'C3-C4 intervertebral disc', '位于第 3 与第 4 颈椎之间，协助维持上颈椎序列与前路体表投影定位。', '#7F868C'],
+    ['C4 vertebra', '第 4 颈椎 C4', 'C4 vertebra', '构成标本上颈段下界骨性支撑，两侧横突孔包绕椎动脉 V2 段上行。', '#92846B'],
+    ['C4-C5 intervertebral disc', 'C4 至 C5 椎间盘', 'C4-C5 intervertebral disc', '位于第 4 颈椎下缘，标记上颈段解剖标本的尾侧椎间盘边界。', '#7F868C'],
   ]),
   ...bilateral('arteries_willis_anterior', [
     ['ICA C1 cervical', '颈内动脉 C1 颈段', 'cervical C1 segment of internal carotid artery', '自颈总动脉分叉上行至颅底颈动脉管外口，无分支，近颅底段紧邻颈静脉孔后组脑神经及颈内静脉。'],
-    ['ICA C2 petrous', '颈内动脉 C2 岩段', 'petrous C2 segment of internal carotid artery', '穿行颞骨岩部颈动脉管内，分垂直部、膝部与水平部，构成了 Glasscock 与 Kawase 前岩骨磨除三角的外后安全界。'],
+    ['ICA C2 petrous', '颈内动脉 C2 岩段', 'petrous C2 segment of internal carotid artery', '穿行颞骨岩部颈动脉管内，分垂直部、膝部与水平部，深行于 Glasscock 与 Kawase 三角底面，磨骨时须将其与耳蜗、内听道一并视为高危保护结构。'],
     ['ICA C3 lacerum', '颈内动脉 C3 破裂孔段', 'lacerum C3 segment of internal carotid artery', '经岩舌韧带后内侧越过破裂孔上方纤维软骨转向海绵窦，经鼻扩展斜坡与岩尖显露需识别此弯。'],
     ['ICA C4 cavernous', '颈内动脉 C4 海绵窦段', 'cavernous C4 segment of internal carotid artery', '穿行海绵窦内并依次呈后垂直部、后弯、水平部及前弯，外下方紧贴展神经，表面发出脑膜垂体干。'],
     ['ICA C5 clinoid', '颈内动脉 C5 床突段', 'clinoid C5 segment of internal carotid artery', '位于近端硬膜环与远端硬膜环之间并紧贴前床突内侧壁，硬膜外磨除前床突是暴露此段与床突旁动脉瘤的关键。'],
@@ -169,7 +184,7 @@ export const NEUROVASCULAR_SUBPARTS: NeurovascularSubpartMeta[] = [
     ['ICA C7 communicating', '颈内动脉 C7 交通段', 'communicating C7 segment of internal carotid artery', '自后交通动脉起点延至分叉为大脑前与大脑中动脉，先后发出后交通动脉与脉络膜前动脉。'],
     ['ACA A1', '大脑前动脉 A1 交通前段', 'precommunicating A1 segment', '自颈内动脉分叉向内前方越过视神经与视交叉上方走向前交通复合体。'],
     ['ACA A2', '大脑前动脉 A2 交通后段', 'postcommunicating A2 segment', '自前交通动脉起在终板前方沿纵裂向胼胝体膝部升行，近端发出 Heubner 回返动脉，前交通夹闭需保护双侧 A2。'],
-    ['ACA A3 pericallosal', '大脑前动脉 A3 胼周段', 'pericallosal A3 segment', '绕行胼胝体膝部与体部，前纵裂入路分离大脑镰下缘及扣带回时常首先显露。'],
+    ['ACA A3 pericallosal', '大脑前动脉 A3 胼周段', 'pericallosal A3 segment', '绕行胼胝体膝部并向后延续覆盖胼胝体体部，在 A1 至 A3 分段体系中代表胼胝体体部远段干支，前纵裂入路分离大脑镰下缘时常首先显露。'],
     ['Recurrent artery of Heubner', 'Heubner 回返动脉', 'recurrent artery of Heubner', '最粗大内侧纹状体穿支动脉，多起自近端 A2 或前交通交界处并折返伴行 A1 上前方穿入前穿质，供应尾状核头及内囊前肢。'],
     ['PComA', '后交通动脉', 'posterior communicating artery', '连接颈内动脉与大脑后动脉 P1/P2 交界，沿同侧动眼神经上方及内侧走行。'],
     ['Anterior choroidal artery', '脉络膜前动脉', 'anterior choroidal artery', '起自颈内动脉 C7 交通段后外侧壁并沿视束下外侧经脉络裂入侧脑室脉络丛，供应内囊后肢及视束，误伤可致偏瘫与对侧偏盲。'],

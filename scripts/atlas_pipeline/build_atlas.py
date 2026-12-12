@@ -198,6 +198,7 @@ CALIBRATED_NEUROVASCULAR_KEYS = (
     "arteries_mca_right",
     "arteries_posterior",
     "veins_dural_sinuses",
+    "veins_deep_galen",
     "cn1_olfactory",
     "cn2_optic",
     "cn3_4_6_ocular",

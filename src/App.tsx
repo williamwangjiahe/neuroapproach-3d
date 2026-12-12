@@ -168,6 +168,7 @@ export default function App() {
       base.centerRas = [...MVD_PROFILES[effectiveMvdSubtype].rezRightRas]
     } else if ('targetOverrideRas' in recommendation && recommendation.targetOverrideRas) {
       base.centerRas = [...recommendation.targetOverrideRas]
+      base.domeDirectionRas = recommendation.domeDirectionRas
       if (recommendation.targetOverrideRadiusMm) base.radiusMm = recommendation.targetOverrideRadiusMm
     }
     if (mirrorSide) base.centerRas = reflectRas(base.centerRas, true)

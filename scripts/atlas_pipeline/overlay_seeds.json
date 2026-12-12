@@ -265,8 +265,8 @@
           "sizeDescription": "同侧乳突后旁正中低位枕下骨窗。",
           "boneDrillingRas": [[13, -83, -89], [13, -77, -93], [17, -72, -94], [23, -71, -91], [25, -76, -88], [21, -81, -86], [16, -85, -87]],
           "boneDrillingLabel": {
-            "zh": "枕骨大孔后外侧缘与枕髁磨除区",
-            "en": "Posterolateral foramen magnum and condyle drilling"
+            "zh": "枕骨大孔后外侧缘磨除区",
+            "en": "Posterolateral foramen magnum rim drilling"
           }
         },
         "far-lateral-horseshoe": {
@@ -275,8 +275,8 @@
       },
       "boneDrillingRas": [[13, -83, -89], [13, -77, -93], [17, -72, -94], [23, -71, -91], [25, -76, -88], [21, -81, -86], [16, -85, -87]],
       "boneDrillingLabel": {
-        "zh": "枕骨大孔后外侧缘与枕髁磨除区",
-        "en": "Posterolateral foramen magnum and condyle drilling"
+        "zh": "枕骨大孔后外侧缘磨除区",
+        "en": "Posterolateral foramen magnum rim drilling"
       }
     },
     "supracerebellar-infratentorial": {

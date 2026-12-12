@@ -241,6 +241,8 @@ export interface SpatialStructureDistance {
   distanceMm: number
   /** Distance to the lesion sphere from that point, floored at zero. */
   edgeDistanceMm: number
+  /** Source geometry used for distance calculation. */
+  distanceSource?: 'centerline' | 'centroid'
 }
 
 export interface SpatialApproachScore {

@@ -5,6 +5,7 @@ import manifest from '../../../public/assets/atlas/manifest.json'
 import { subpartByRawNode, subpartsByParentId } from '../../data/neurovascularSubparts'
 import type { RasPoint3D } from '../../types/neuro'
 import { threeToRas } from '../../utils/coordinates'
+import { splitBrainstemMedulla, splitCervicalSpine, splitThalamusRegions } from './anatomySplitter'
 import { splitCortexIntoLobes } from './cortexLobeSplitter'
 
 const tierOneIds = ['skin_head_neck', 'skull_vault', 'skull_base', 'cortex_right', 'cortex_left']
@@ -164,6 +165,12 @@ async function loadEntry(entry: AtlasEntry) {
     const gltf = await gltfLoader.loadAsync(atlasAssetUrl(entry))
     if (id === 'cortex_left' || id === 'cortex_right') {
       splitCortexIntoLobes(id, gltf.scene)
+    } else if (id === 'cervical_spine') {
+      splitCervicalSpine(gltf.scene)
+    } else if (id === 'brainstem') {
+      splitBrainstemMedulla(gltf.scene)
+    } else if (id === 'thalamus_left' || id === 'thalamus_right') {
+      splitThalamusRegions(id, gltf.scene)
     }
     indexNeurovascularSubparts(id, gltf.scene, gltf.parser)
     models.set(id, gltf.scene)

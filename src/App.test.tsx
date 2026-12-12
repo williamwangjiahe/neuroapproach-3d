@@ -583,3 +583,34 @@ it('omits the TriPlanarMiniView corridor vector when entry is null', () => {
     vi.unstubAllGlobals()
   }
 })
+
+it('selects new thalamus, upper cervical cord, and C1-C2 atlas/axis subdivisions with dedicated segment bars', () => {
+  render(<App />)
+  fireEvent.click(screen.getByText('图谱图层与结构检索'))
+
+  fireEvent.click(screen.getByRole('button', { name: '丘脑枕' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'thalamus_right',
+    partId: 'thalamus_right::pulvinar',
+  })
+  const focusCard = screen.getByRole('region', { name: '解剖结构聚焦控制' })
+  expect(within(focusCard).getByText('丘脑解剖亚区')).toBeTruthy()
+  fireEvent.click(within(focusCard).getByRole('button', { name: '整组对比' }))
+  expect(useAppStore.getState().multiSelectedTargets).toHaveLength(3)
+
+  fireEvent.click(screen.getByRole('button', { name: '寰椎 C1' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'cervical_spine',
+    partId: 'cervical_spine::c1-atlas',
+  })
+  expect(within(screen.getByRole('region', { name: '解剖结构聚焦控制' })).getByText('上颈椎与椎间盘分段')).toBeTruthy()
+
+  fireEvent.click(screen.getByRole('button', { name: '上颈髓' }))
+  expect(useAppStore.getState().focusedTarget).toEqual({
+    kind: 'part',
+    structureId: 'brainstem',
+    partId: 'brainstem::upper-cervical-spinal-cord',
+  })
+})

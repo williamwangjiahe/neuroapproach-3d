@@ -446,13 +446,33 @@ def _check_new_neurovascular(geometry):
         if len(acha_cisternal) and _chunked_contains(ipsi_cortex, acha_cisternal).any():
             raise ValueError(f"{side} distal cisternal AChA penetrates {side} cortex")
 
-        # Verify zero AICA/ICA conflict and zero Optic/PComA crossing.
+        # Verify zero AICA/ICA conflict, AICA vs CN VII/VIII separation, CN III vs SCA/V1, CN IX vs sigmoid, and Optic/PComA crossing.
         aica = geometry["arteries_posterior"][1][f"{side} AICA"]
         for seg in ica_segments:
             ica_seg = geometry["arteries_willis_anterior"][1][f"{side} {seg}"]
             _, a_dist, _ = closest_point(ica_seg, aica.vertices)
             if a_dist.min() < 3.0:
                 raise ValueError(f"{side} AICA clearance to {seg} is {a_dist.min():.2f} mm (< 3.0 mm)")
+
+        cn7 = geometry["cn7_8_cpa"][1][f"{side} CN VII facial"]
+        cn8 = geometry["cn7_8_cpa"][1][f"{side} CN VIII vestibulocochlear"]
+        if _meshes_intersect(aica, cn7) or _chunked_contains(cn7, aica.vertices).any():
+            raise ValueError(f"{side} baseline AICA penetrates/intersects {side} CN VII facial")
+        if _meshes_intersect(aica, cn8) or _chunked_contains(cn8, aica.vertices).any():
+            raise ValueError(f"{side} baseline AICA penetrates/intersects {side} CN VIII vestibulocochlear")
+
+        cn3 = geometry["cn3_4_6_ocular"][1][f"{side} CN III oculomotor"]
+        sca = geometry["arteries_posterior"][1][f"{side} SCA"]
+        cn5_v1 = geometry["cn5_trigeminal"][1][f"{side} CN V1 ophthalmic"]
+        if _meshes_intersect(cn3, sca) or _chunked_contains(sca, cn3.vertices).any():
+            raise ValueError(f"{side} CN III oculomotor penetrates/intersects {side} SCA")
+        if _meshes_intersect(cn3, cn5_v1) or _chunked_contains(cn5_v1, cn3.vertices).any():
+            raise ValueError(f"{side} CN III oculomotor penetrates/intersects {side} CN V1 ophthalmic")
+
+        cn9 = geometry["cn9_12_lower"][1][f"{side} CN IX glossopharyngeal"]
+        sigmoid = geometry["veins_dural_sinuses"][1][f"{side} Sigmoid sinus"]
+        if _meshes_intersect(cn9, sigmoid) or _chunked_contains(sigmoid, cn9.vertices).any():
+            raise ValueError(f"{side} CN IX glossopharyngeal penetrates/intersects {side} Sigmoid sinus")
 
         pcom = geometry["arteries_willis_anterior"][1][f"{side} PComA"]
         optic_tract = geometry["cn2_optic"][1][f"{side} Optic tract"]
@@ -474,6 +494,13 @@ def _check_new_neurovascular(geometry):
     _, to_dist, _ = closest_point(left_oph, left_tract.vertices)
     if to_dist.min() < 0.30:
         raise ValueError(f"Left olfactory tract to ophthalmic artery clearance {to_dist.min():.3f} mm < 0.30 mm")
+
+    galen = geometry["veins_deep_galen"][1]["Vein of Galen"]
+    straight_sinus = geometry["veins_dural_sinuses"][1]["Straight sinus"]
+    galen_origin = galen.vertices[-2]
+    straight_origin = straight_sinus.vertices[-2]
+    if float(np.linalg.norm(galen_origin - straight_origin)) < 4.0:
+        raise ValueError("Vein of Galen origin must sit upstream of Straight sinus origin (>= 4.0 mm)")
     print("PASS segmented ICA C1–C7, ACA A1–A3, MCA M3–M4, Heubner, lenticulostriate & clearance gates.")
     _check_chain_continuity(geometry, ica_segments, aca_segments, m4_branches)
     _check_bifurcation_seating(geometry, m4_branches)
