@@ -1,7 +1,8 @@
-import { PanelRightOpen, RotateCcw } from 'lucide-react'
+import { CircleHelp, PanelRightOpen, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LeftControlPanel } from './components/LeftControlPanel'
 import { RightClinicalPanel } from './components/RightClinicalPanel'
+import { UserGuideModal } from './components/UserGuideModal'
 import {
   approachesById, categoryLabels, freeCorridorSteps, getIncisionVariant, mirrorStructureId, reflectRas, structuresById,
 } from './components/labData'
@@ -41,6 +42,7 @@ export default function App() {
   const selectedIncisionVariantId = useAppStore(selectIncisionVariantId)
   const [leftCollapsed, setLeftCollapsed] = useState(() => window.matchMedia?.('(max-width: 760px)').matches ?? false)
   const [rightOpen, setRightOpen] = useState(() => !(window.matchMedia?.(drawerMedia).matches ?? false))
+  const [guideOpen, setGuideOpen] = useState(false)
   const [cameraRevision, setCameraRevision] = useState(0)
   const [freeApproachId, setFreeApproachId] = useState<string | null>(null)
 
@@ -134,6 +136,20 @@ export default function App() {
     return () => query.removeEventListener('change', update)
   }, [])
 
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.key !== '?') return
+      const target = event.target
+      if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) {
+        return
+      }
+      event.preventDefault()
+      setGuideOpen((open) => !open)
+    }
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [])
+
   const scenario = LESION_SCENARIOS.find(({ id }) => id === selectedScenarioId) ?? LESION_SCENARIOS[0]
   const evaluation = useMemo(() => mode === 'free'
     ? evaluateFreeLesion(customLesion.centerRas, customLesion.radiusMm, customLesion.category)
@@ -217,6 +233,7 @@ export default function App() {
   return (
     <div className="lab-app" data-bilingual={showBilingual ? 'on' : 'off'} onKeyDown={(event) => {
       if (event.key === 'Escape') {
+        if (guideOpen) { setGuideOpen(false); return }
         if (annotateMode) { setAnnotateMode(false); return }
         if (focusedTarget) { setFocusedTarget(null); return }
         if (rightOpen && window.matchMedia?.(drawerMedia).matches) setRightOpen(false)
@@ -238,6 +255,10 @@ export default function App() {
           <button className="top-button" aria-label="重置视角" onClick={() => changeCamera('overview')}>
             <RotateCcw size={15} /><span>重置视角</span>
           </button>
+          <button type="button" className="top-button" aria-label="使用说明" aria-haspopup="dialog"
+            aria-expanded={guideOpen} title="使用说明 (?)" onClick={() => setGuideOpen(true)}>
+            <CircleHelp size={15} /><span>使用说明</span>
+          </button>
           <button className="top-button" aria-label={rightOpen ? '收起临床面板' : '打开临床面板'}
             aria-expanded={rightOpen} onClick={() => setRightOpen(!rightOpen)}>
             <PanelRightOpen size={16} /><span>{mode === 'selftest' ? '答题' : '临床面板'}</span>
@@ -251,6 +272,7 @@ export default function App() {
         <RightClinicalPanel {...{ scenario, evaluation, approach, compareApproach, lesion, reflected, steps, showAnswers }} open={rightOpen}
           onClose={() => setRightOpen(false)} onSelect={selectRoute} />
       </div>
+      <UserGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   )
 }

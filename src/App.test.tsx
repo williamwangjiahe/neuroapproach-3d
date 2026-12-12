@@ -614,3 +614,41 @@ it('selects new thalamus, upper cervical cord, and C1-C2 atlas/axis subdivisions
     partId: 'brainstem::upper-cervical-spinal-cord',
   })
 })
+
+it('opens, toggles bilingual terms inside, and closes the lightweight user guide modal via button, backdrop, and keyboard', () => {
+  const { container } = render(<App />)
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  const search = screen.getByRole('searchbox', { name: '搜索病例' })
+  fireEvent.keyDown(search, { key: '?' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  const guideButton = screen.getByRole('button', { name: '使用说明' })
+  fireEvent.click(guideButton)
+  const dialog = screen.getByRole('dialog', { name: /使用说明/ })
+  expect(dialog).toBeDefined()
+  expect(within(dialog).getByText('场景学习')).toBeDefined()
+  expect(within(dialog).getByText('三维视口与交互工具')).toBeDefined()
+  expect(within(dialog).getByText('入路对比')).toBeDefined()
+  expect(within(dialog).getByText('自测考核')).toBeDefined()
+
+  fireEvent.click(screen.getByRole('checkbox', { name: '双语术语' }))
+  expect(container.querySelector('.lab-app')?.getAttribute('data-bilingual')).toBe('off')
+
+  fireEvent.click(within(dialog).getByRole('button', { name: '关闭使用说明' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  fireEvent.keyDown(window, { key: '?' })
+  expect(screen.getByRole('dialog', { name: /使用说明/ })).toBeDefined()
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  fireEvent.click(guideButton)
+  fireEvent.click(screen.getByRole('button', { name: '我知道了' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  fireEvent.click(guideButton)
+  const reopened = screen.getByRole('dialog', { name: /使用说明/ })
+  fireEvent.click(reopened.parentElement!)
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
