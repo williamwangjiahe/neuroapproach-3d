@@ -284,3 +284,109 @@ def field_mesh(field, origin, spacing, level=0):
         field, level, spacing=tuple(spacing), allow_degenerate=False,
     )
     return _mesh(vertices + origin, faces)
+
+
+def vertical_z_bounds(mesh, xy_points):
+    """Return min/max Z intersections of vertical lines at XY points against mesh triangles."""
+    xy_points = np.asarray(xy_points, dtype=float)
+    tri = mesh.triangles
+    tmin = tri[:, :, :2].min(axis=1)
+    tmax = tri[:, :, :2].max(axis=1)
+    v0 = tri[:, 0]
+    e1 = tri[:, 1] - v0
+    e2 = tri[:, 2] - v0
+    det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
+    good = np.abs(det) > 1e-12
+    tmin, tmax, v0, e1, e2, det = tmin[good], tmax[good], v0[good], e1[good], e2[good], det[good]
+    z_min = np.full(len(xy_points), np.nan)
+    z_max = np.full(len(xy_points), np.nan)
+    eps_x, eps_y = 1.23e-5, -2.34e-5
+    for i, (px, py) in enumerate(xy_points):
+        px += eps_x
+        py += eps_y
+        mask = (px >= tmin[:, 0]) & (px <= tmax[:, 0]) & (py >= tmin[:, 1]) & (py <= tmax[:, 1])
+        if not mask.any():
+            continue
+        dx = px - v0[mask, 0]
+        dy = py - v0[mask, 1]
+        inv_d = 1.0 / det[mask]
+        u = (dx * e2[mask, 1] - dy * e2[mask, 0]) * inv_d
+        v = (e1[mask, 0] * dy - e1[mask, 1] * dx) * inv_d
+        ok = (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0)
+        if ok.any():
+            zh = v0[mask, 2][ok] + u[ok] * e1[mask, 2][ok] + v[ok] * e2[mask, 2][ok]
+            z_min[i] = float(zh.min())
+            z_max[i] = float(zh.max())
+    return z_min, z_max
+
+
+def stencil_z_bounds(mesh, xy_points, radius=0.55, mode="min"):
+    """Sample conservative min or max Z over a 5-point XY stencil."""
+    xy_points = np.asarray(xy_points, dtype=float)
+    vals = []
+    for dx, dy in ((0.0, 0.0), (radius, 0.0), (-radius, 0.0), (0.0, radius), (0.0, -radius)):
+        zmin, zmax = vertical_z_bounds(mesh, xy_points + np.array([dx, dy]))
+        vals.append(zmin if mode == "min" else zmax)
+    stacked = np.vstack(vals)
+    valid = np.any(np.isfinite(stacked), axis=0)
+    out = np.full(len(xy_points), np.nan)
+    if mode == "min":
+        out[valid] = np.nanmin(stacked[:, valid], axis=0)
+    else:
+        out[valid] = np.nanmax(stacked[:, valid], axis=0)
+    return out
+
+
+def fast_contains(obs_mesh, points):
+    """Exact vectorized +Z ray-parity inside test bounded by mesh AABB."""
+    points = np.asarray(points, dtype=float)
+    if not len(points):
+        return np.zeros(0, dtype=bool)
+    bb_mask = np.all((points >= obs_mesh.bounds[0]) & (points <= obs_mesh.bounds[1]), axis=1)
+    cand = np.nonzero(bb_mask)[0]
+    out = np.zeros(len(points), dtype=bool)
+    if not len(cand):
+        return out
+    cpts = points[cand]
+    tri = obs_mesh.triangles
+    tmin = tri[:, :, :2].min(axis=1)
+    tmax = tri[:, :, :2].max(axis=1)
+    tmaxz = tri[:, :, 2].max(axis=1)
+    cmin = cpts[:, :2].min(axis=0)
+    cmax = cpts[:, :2].max(axis=0)
+    czmin = cpts[:, 2].min()
+    tmask = (
+        (tmax[:, 0] >= cmin[0]) & (tmin[:, 0] <= cmax[0])
+        & (tmax[:, 1] >= cmin[1]) & (tmin[:, 1] <= cmax[1])
+        & (tmaxz >= czmin)
+    )
+    sub = tri[tmask]
+    if not len(sub):
+        return out
+    smin = tmin[tmask]
+    smax = tmax[tmask]
+    v0 = sub[:, 0]
+    e1 = sub[:, 1] - v0
+    e2 = sub[:, 2] - v0
+    det = e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]
+    good = np.abs(det) > 1e-12
+    smin, smax, v0, e1, e2, det = smin[good], smax[good], v0[good], e1[good], e2[good], det[good]
+    hits = np.zeros(len(cpts), dtype=int)
+    eps_x, eps_y = 1.23e-6, -2.34e-6
+    for i in range(len(cpts)):
+        px = cpts[i, 0] + eps_x
+        py = cpts[i, 1] + eps_y
+        pz = cpts[i, 2]
+        mask = (px >= smin[:, 0]) & (px <= smax[:, 0]) & (py >= smin[:, 1]) & (py <= smax[:, 1])
+        if not mask.any():
+            continue
+        dx = px - v0[mask, 0]
+        dy = py - v0[mask, 1]
+        inv_d = 1.0 / det[mask]
+        u = (dx * e2[mask, 1] - dy * e2[mask, 0]) * inv_d
+        v = (e1[mask, 0] * dy - e1[mask, 1] * dx) * inv_d
+        ok = (u >= 0.0) & (v >= 0.0) & (u + v <= 1.0)
+        if ok.any():
+            hits[i] = int((v0[mask, 2][ok] + u[ok] * e1[mask, 2][ok] + v[ok] * e2[mask, 2][ok] > pz).sum())
+    out[cand] = (hits % 2) == 1
+    return out

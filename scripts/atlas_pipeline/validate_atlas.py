@@ -13,7 +13,7 @@ from atlas_spec import (
     BRAIN_MAX, BRAIN_MIN, COORDINATES, FSAVERAGE_LICENSE, FSAVERAGE_SOURCE,
     MAX_BYTES, OUTER_MAX, OUTER_MIN, RAS_TO_THREE, STYLES,
 )
-from geometry import load_ras_meshes
+from geometry import fast_contains, load_ras_meshes
 from surface_queries import closest_point, radial_hits, section_membership
 
 # IEEE float32 tolerances when converting GLB positions back to millimeters.
@@ -518,21 +518,95 @@ def _check_new_neurovascular(geometry):
     if missing_dura:
         raise ValueError(f"dura_falx_tentorium missing expected nodes: {', '.join(missing_dura)}")
     dura_obstacles = (
+        ("cortex_left", geometry["cortex_left"][0]),
+        ("cortex_right", geometry["cortex_right"][0]),
         ("cerebellum", geometry["cerebellum"][0]),
         ("brainstem", brainstem),
-        ("pituitary_sella", geometry["pituitary_sella"][0]),
+        ("hippocampus_left", geometry["hippocampus_left"][0]),
+        ("hippocampus_right", geometry["hippocampus_right"][0]),
+        ("ventricles", geometry["ventricles"][0]),
         ("corpus_callosum", geometry["corpus_callosum"][0]),
+        ("pituitary_sella", geometry["pituitary_sella"][0]),
+        ("pineal", geometry["pineal"][0]),
+        ("basal_ganglia_left", geometry["basal_ganglia_left"][0]),
+        ("basal_ganglia_right", geometry["basal_ganglia_right"][0]),
+        ("thalamus_left", geometry["thalamus_left"][0]),
+        ("thalamus_right", geometry["thalamus_right"][0]),
+        ("skull_vault", geometry["skull_vault"][0]),
+        ("skull_base", skull_base),
     )
-    from scipy.spatial import cKDTree
     for dura_name, dura_mesh in dura_parts.items():
         for obs_name, obs_mesh in dura_obstacles:
             if np.any(dura_mesh.bounds[1] < obs_mesh.bounds[0]) or np.any(dura_mesh.bounds[0] > obs_mesh.bounds[1]):
                 continue
-            tree = cKDTree(obs_mesh.vertices)
-            d, _ = tree.query(dura_mesh.vertices, k=1)
-            near = dura_mesh.vertices[d < 4.0]
-            if len(near) and _chunked_contains(obs_mesh, near).any():
-                raise ValueError(f"dura_falx_tentorium/{dura_name} penetrates {obs_name}")
+            inside = fast_contains(obs_mesh, dura_mesh.vertices)
+            if inside.any():
+                raise ValueError(
+                    f"dura_falx_tentorium/{dura_name} penetrates {obs_name} ({int(inside.sum())} vertices)"
+                )
+
+    dura_nv_guards = [
+        *[
+            (f"arteries_posterior/{side} {branch}", geometry["arteries_posterior"][1][f"{side} {branch}"])
+            for side in ("Left", "Right")
+            for branch in ("PCA P2", "SCA")
+        ],
+        *[
+            (f"arteries_willis_anterior/{side} Anterior choroidal artery",
+             geometry["arteries_willis_anterior"][1][f"{side} Anterior choroidal artery"])
+            for side in ("Left", "Right")
+        ],
+        *[
+            (f"cn3_4_6_ocular/{pname}", pmesh)
+            for pname, pmesh in geometry["cn3_4_6_ocular"][1].items()
+        ],
+        *[
+            (f"cn5_trigeminal/{pname}", pmesh)
+            for pname, pmesh in geometry["cn5_trigeminal"][1].items()
+        ],
+        ("veins_dural_sinuses/Left Dandy vein", geometry["veins_dural_sinuses"][1]["Left Dandy vein"]),
+        ("veins_dural_sinuses/Right Dandy vein", geometry["veins_dural_sinuses"][1]["Right Dandy vein"]),
+    ]
+    for dura_name, dura_mesh in dura_parts.items():
+        for nv_label, nv_mesh in dura_nv_guards:
+            if _meshes_intersect(dura_mesh, nv_mesh):
+                raise ValueError(f"dura_falx_tentorium/{dura_name} unexpectedly intersects {nv_label}")
+
+    from scipy.spatial import cKDTree
+
+    def _min_surface_gap(mesh_a, mesh_b, candidate_k=200):
+        dists, _ = cKDTree(mesh_b.vertices).query(mesh_a.vertices, k=1)
+        idx = np.argsort(dists)[:min(candidate_k, len(dists))]
+        _, exact_dists, _ = closest_point(mesh_b, mesh_a.vertices[idx])
+        return float(exact_dists.min())
+
+    tentorium = dura_parts["Tentorium cerebelli"]
+    for ref_key in ("cerebellum", "cortex_left", "cortex_right"):
+        min_gap = _min_surface_gap(tentorium, geometry[ref_key][0])
+        if min_gap > 1.5:
+            raise ValueError(f"Tentorium cerebelli gap to {ref_key} is {min_gap:.2f} mm (> 1.5 mm)")
+
+    for side in ("Left", "Right"):
+        sps = geometry["veins_dural_sinuses"][1][f"{side} Superior petrosal sinus"]
+        _, sps_dists, _ = closest_point(tentorium, sps.vertices)
+        med_sps = float(np.median(sps_dists))
+        if med_sps > 3.5:
+            raise ValueError(f"{side} Superior petrosal sinus median distance to Tentorium is {med_sps:.2f} mm (> 3.5 mm)")
+
+    falx_cerebelli = dura_parts["Falx cerebelli"]
+    fc_gap = _min_surface_gap(falx_cerebelli, geometry["cerebellum"][0])
+    if fc_gap > 3.0:
+        raise ValueError(f"Falx cerebelli gap to cerebellum is {fc_gap:.2f} mm (> 3.0 mm)")
+
+    diaphragma = dura_parts["Diaphragma sellae"]
+    diaph_gap = _min_surface_gap(diaphragma, geometry["pituitary_sella"][0])
+    if diaph_gap > 1.0:
+        raise ValueError(f"Diaphragma sellae gap to pituitary_sella is {diaph_gap:.2f} mm (> 1.0 mm)")
+
+    falx_cerebri = dura_parts["Falx cerebri"]
+    vertex_mask = (falx_cerebri.vertices[:, 1] >= -40.0) & (falx_cerebri.vertices[:, 1] <= -20.0)
+    if not vertex_mask.any() or float(falx_cerebri.vertices[vertex_mask, 2].max()) < 79.0:
+        raise ValueError("Falx cerebri vertex roof in y in [-40, -20] must reach Z >= 79.0 mm")
 
     print("PASS segmented ICA C1–C7, ACA A1–A3, MCA M3–M4, Heubner, lenticulostriate & clearance gates.")
     _check_chain_continuity(geometry, ica_segments, aca_segments, m4_branches)

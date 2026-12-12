@@ -151,8 +151,20 @@ def _build(output: Path):
     authored = {
         **midline(),
         **neurovascular(),
-        "dura_falx_tentorium": dura(),
     }
+    ref_meshes = {}
+    for key in (
+        "cortex_left",
+        "cortex_right",
+        "cerebellum",
+        "brainstem",
+        "hippocampus_left",
+        "hippocampus_right",
+        "ventricles",
+    ):
+        parts = assets[key][0] if key in assets else load_ras_meshes(ATLAS / f"{key}.glb")
+        ref_meshes[key] = (trimesh.util.concatenate(list(parts.values())), parts)
+    authored["dura_falx_tentorium"] = dura(reference_meshes=ref_meshes)
     assets.update({key: (meshes, AUTHORED, AUTHORED_TERMS) for key, meshes in authored.items()})
     manifest = {
         "coordinateSystem": COORDINATES,
