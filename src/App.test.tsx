@@ -4,13 +4,33 @@ import App from './App'
 import { TriPlanarMiniView } from './components/viewport/TriPlanarMiniView'
 import { MVD_PROFILES } from './components/viewport/mvdDeformation'
 import { evaluateFreeLesion } from './engine/spatialAdvisor'
+import { CHALLENGE_STORAGE_KEY, createEmptyPersistedState } from './engine/challengeEngine'
+import { CHALLENGE_QUESTIONS, challengeQuestionsById } from './data/challengeQuestions'
+import { getDailyQuestion, getLocalDateKey } from './engine/challengeEngine'
 import { useAppStore } from './store/useAppStore'
+import { useChallengeStore } from './store/useChallengeStore'
 
 afterEach(() => {
   cleanup()
   window.history.replaceState(null, '', window.location.pathname)
+  window.localStorage.removeItem(CHALLENGE_STORAGE_KEY)
   vi.unstubAllGlobals()
   useAppStore.setState(useAppStore.getInitialState(), true)
+  useChallengeStore.setState({
+    ...createEmptyPersistedState(),
+    activeTab: 'daily',
+    endless: {
+      status: 'idle',
+      currentQuestionId: null,
+      selectedOptionId: null,
+      streak: 0,
+      bestBeforeRun: 0,
+      newRecord: false,
+      seenIds: [],
+      deckResets: 0,
+      lastWrongQuestionId: null,
+    },
+  })
 })
 
 it('renders the lab shell and toggles bilingual terminology', () => {
@@ -651,4 +671,64 @@ it('opens, toggles bilingual terms inside, and closes the lightweight user guide
   const reopened = screen.getByRole('dialog', { name: /使用说明/ })
   fireEvent.click(reopened.parentElement!)
   expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+it('runs the Rhoton daily challenge, endless streak, 3D anatomy jump, and selftest lock guard from the top bar', async () => {
+  const { container } = render(<App />)
+  const trigger = screen.getByRole('button', { name: 'Rhoton 每日一题与连击闯关' })
+  expect(trigger.querySelector('.challenge-pending-dot')).not.toBeNull()
+
+  fireEvent.click(trigger)
+  const dialog = await screen.findByRole('dialog', { name: /Rhoton 每日一题/ })
+  expect(within(dialog).getByText('今日待作答')).toBeDefined()
+
+  const todayQ = getDailyQuestion(CHALLENGE_QUESTIONS, getLocalDateKey())
+  const correctOpt = todayQ.options.find((opt) => opt.id === todayQ.correctOptionId)!
+  fireEvent.click(within(dialog).getByRole('button', { name: new RegExp(correctOpt.label.zh) }))
+
+  expect(within(dialog).getByText('回答正确')).toBeDefined()
+  expect(within(dialog).getByText('今日已打卡 · 正确')).toBeDefined()
+  expect(container.querySelector('.challenge-pending-dot')).toBeNull()
+
+  if (todayQ.anatomyLink) {
+    fireEvent.click(within(dialog).getByRole('button', { name: '在 3D 视图定位复盘' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    if (todayQ.anatomyLink.scenarioId) {
+      expect(useAppStore.getState().selectedScenarioId).toBe(todayQ.anatomyLink.scenarioId)
+    }
+    if (todayQ.anatomyLink.target) {
+      expect(useAppStore.getState().focusedTarget).toEqual(todayQ.anatomyLink.target)
+    }
+  }
+
+  fireEvent.keyDown(window, { key: 'r', altKey: true })
+  const reopened = await screen.findByRole('dialog', { name: /Rhoton 每日一题/ })
+  fireEvent.click(within(reopened).getByRole('button', { name: /进入无尽连击闯关/ }))
+
+  const activeId = useChallengeStore.getState().endless.currentQuestionId!
+  const q1 = challengeQuestionsById.get(activeId)!
+  const q1Correct = q1.options.find((opt) => opt.id === q1.correctOptionId)!
+  fireEvent.click(within(reopened).getByRole('button', { name: new RegExp(q1Correct.label.zh) }))
+  expect(useChallengeStore.getState().endless.streak).toBe(1)
+  expect(useChallengeStore.getState().bestEndlessStreak).toBe(1)
+
+  fireEvent.click(within(reopened).getByRole('button', { name: '下一题' }))
+  const nextId = useChallengeStore.getState().endless.currentQuestionId!
+  const q2 = challengeQuestionsById.get(nextId)!
+  const q2Wrong = q2.options.find((opt) => opt.id !== q2.correctOptionId)!
+  fireEvent.click(within(reopened).getByRole('button', { name: new RegExp(q2Wrong.label.zh) }))
+
+  expect(within(reopened).getByRole('region', { name: '无尽连击结算' })).toBeDefined()
+  expect(within(reopened).getByText('刷新最高纪录')).toBeDefined()
+  fireEvent.keyDown(window, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: '自测考核' }))
+  fireEvent.keyDown(window, { key: 'r', altKey: true })
+  const lockedDialog = await screen.findByRole('dialog', { name: /Rhoton 每日一题/ })
+  fireEvent.click(within(lockedDialog).getByRole('tab', { name: '每日一题' }))
+  if (todayQ.anatomyLink) {
+    const jumpBtn = within(lockedDialog).getByRole('button', { name: '自测锁定中' }) as HTMLButtonElement
+    expect(jumpBtn.disabled).toBe(true)
+  }
 })

@@ -111,6 +111,7 @@ export const USER_GUIDE_SHORTCUTS: UserGuideShortcut[] = [
   { keys: '滚轮', label: { zh: '缩放视图', en: 'Zoom view' } },
   { keys: 'Shift + 点击', label: { zh: '多选对比', en: 'Multi-select compare' } },
   { keys: 'Q / E', label: { zh: '视野滚转', en: 'Roll camera' } },
+  { keys: 'Alt + R', label: { zh: '每日一题彩蛋', en: 'Daily Rhoton challenge' } },
   { keys: '?', label: { zh: '打开说明', en: 'Toggle guide' } },
   { keys: 'Esc', label: { zh: '关闭或清聚焦', en: 'Close or clear focus' } },
 ]

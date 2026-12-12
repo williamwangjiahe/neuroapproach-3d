@@ -1,8 +1,9 @@
 import { CircleHelp, PanelRightOpen, RotateCcw } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react'
 import { LeftControlPanel } from './components/LeftControlPanel'
 import { RightClinicalPanel } from './components/RightClinicalPanel'
 import { UserGuideModal } from './components/UserGuideModal'
+import { RhotonChallengeTrigger } from './components/challenge/RhotonChallengeTrigger'
 import {
   approachesById, categoryLabels, freeCorridorSteps, getIncisionVariant, mirrorStructureId, reflectRas, structuresById,
 } from './components/labData'
@@ -14,6 +15,8 @@ import { subpartsById } from './data/neurovascularSubparts'
 import { evaluateFreeLesion } from './engine/spatialAdvisor'
 import { selectIncisionVariantId, useAppStore } from './store/useAppStore'
 import type { AppMode, CameraPreset, ClipPlaneMode, CustomLesion } from './types/neuro'
+
+const RhotonChallengeModal = lazy(() => import('./components/challenge/RhotonChallengeModal'))
 
 const modes: { id: AppMode; label: string }[] = [
   { id: 'study', label: '场景学习' },
@@ -43,6 +46,7 @@ export default function App() {
   const [leftCollapsed, setLeftCollapsed] = useState(() => window.matchMedia?.('(max-width: 760px)').matches ?? false)
   const [rightOpen, setRightOpen] = useState(() => !(window.matchMedia?.(drawerMedia).matches ?? false))
   const [guideOpen, setGuideOpen] = useState(false)
+  const [challengeOpen, setChallengeOpen] = useState(false)
   const [cameraRevision, setCameraRevision] = useState(0)
   const [freeApproachId, setFreeApproachId] = useState<string | null>(null)
 
@@ -138,13 +142,21 @@ export default function App() {
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
-      if (event.ctrlKey || event.metaKey || event.altKey || event.key !== '?') return
       const target = event.target
       if (target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) {
         return
       }
-      event.preventDefault()
-      setGuideOpen((open) => !open)
+      if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key === '?') {
+        event.preventDefault()
+        setChallengeOpen(false)
+        setGuideOpen((open) => !open)
+        return
+      }
+      if (event.altKey && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'r') {
+        event.preventDefault()
+        setGuideOpen(false)
+        setChallengeOpen((open) => !open)
+      }
     }
     window.addEventListener('keydown', handleShortcut)
     return () => window.removeEventListener('keydown', handleShortcut)
@@ -233,6 +245,7 @@ export default function App() {
   return (
     <div className="lab-app" data-bilingual={showBilingual ? 'on' : 'off'} onKeyDown={(event) => {
       if (event.key === 'Escape') {
+        if (challengeOpen) { setChallengeOpen(false); return }
         if (guideOpen) { setGuideOpen(false); return }
         if (annotateMode) { setAnnotateMode(false); return }
         if (focusedTarget) { setFocusedTarget(null); return }
@@ -240,7 +253,10 @@ export default function App() {
       }
     }}>
       <header className="top-bar">
-        <div className="brand"><h1>NeuroApproach 3D</h1><span>Rhoton 解剖实验室</span></div>
+        <div className="brand">
+          <h1>NeuroApproach 3D</h1>
+          <RhotonChallengeTrigger open={challengeOpen} onOpen={() => { setGuideOpen(false); setChallengeOpen(true) }} />
+        </div>
         <nav className="mode-switch" aria-label="学习模式">
           {modes.map(({ id, label }) =>
             <button key={id} aria-pressed={mode === id} onClick={() => selectMode(id)}>{label}</button>)}
@@ -273,6 +289,11 @@ export default function App() {
           onClose={() => setRightOpen(false)} onSelect={selectRoute} />
       </div>
       <UserGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      {challengeOpen && (
+        <Suspense fallback={null}>
+          <RhotonChallengeModal open={challengeOpen} onClose={() => setChallengeOpen(false)} />
+        </Suspense>
+      )}
     </div>
   )
 }
