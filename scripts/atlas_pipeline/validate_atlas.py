@@ -501,6 +501,39 @@ def _check_new_neurovascular(geometry):
     straight_origin = straight_sinus.vertices[-2]
     if float(np.linalg.norm(galen_origin - straight_origin)) < 4.0:
         raise ValueError("Vein of Galen origin must sit upstream of Straight sinus origin (>= 4.0 mm)")
+
+    dura_parts = geometry["dura_falx_tentorium"][1]
+    expected_dura_nodes = (
+        "Falx cerebri",
+        "Tentorium cerebelli",
+        "Falx cerebelli",
+        "Diaphragma sellae",
+        "Clival dura",
+        "Left cavernous sinus dural wall",
+        "Right cavernous sinus dural wall",
+        "Left Meckel cave dura",
+        "Right Meckel cave dura",
+    )
+    missing_dura = [name for name in expected_dura_nodes if name not in dura_parts]
+    if missing_dura:
+        raise ValueError(f"dura_falx_tentorium missing expected nodes: {', '.join(missing_dura)}")
+    dura_obstacles = (
+        ("cerebellum", geometry["cerebellum"][0]),
+        ("brainstem", brainstem),
+        ("pituitary_sella", geometry["pituitary_sella"][0]),
+        ("corpus_callosum", geometry["corpus_callosum"][0]),
+    )
+    from scipy.spatial import cKDTree
+    for dura_name, dura_mesh in dura_parts.items():
+        for obs_name, obs_mesh in dura_obstacles:
+            if np.any(dura_mesh.bounds[1] < obs_mesh.bounds[0]) or np.any(dura_mesh.bounds[0] > obs_mesh.bounds[1]):
+                continue
+            tree = cKDTree(obs_mesh.vertices)
+            d, _ = tree.query(dura_mesh.vertices, k=1)
+            near = dura_mesh.vertices[d < 4.0]
+            if len(near) and _chunked_contains(obs_mesh, near).any():
+                raise ValueError(f"dura_falx_tentorium/{dura_name} penetrates {obs_name}")
+
     print("PASS segmented ICA C1–C7, ACA A1–A3, MCA M3–M4, Heubner, lenticulostriate & clearance gates.")
     _check_chain_continuity(geometry, ica_segments, aca_segments, m4_branches)
     _check_bifurcation_seating(geometry, m4_branches)

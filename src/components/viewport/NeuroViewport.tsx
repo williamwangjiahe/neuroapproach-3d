@@ -770,17 +770,23 @@ export function NeuroViewport({ approach, compareApproach, lesion, entry, steps,
               {duraParts.length > 0 && (
                 <div className="ica-segment-bar">
                   <div className="ica-segment-head">
-                    <span>硬脑膜反折细分</span>
-                    {focusedTarget.kind === 'part' && (
-                      <button type="button" className="chip focus-parent-chip"
-                        onClick={() => setFocusedTarget({ kind: 'structure', structureId: 'dura_falx_tentorium' })}>整个硬脑膜</button>
-                    )}
+                    <span>硬脑膜反折与颅底细分</span>
+                    <div className="focus-card-actions">
+                      <button type="button" className="chip focus-parent-chip" title="加入多选对比硬脑膜分部"
+                        onClick={() => selectMultiTargets(duraParts.map((part) => ({
+                          kind: 'part' as const, structureId: 'dura_falx_tentorium', partId: part.partId,
+                        })))}>整组对比</button>
+                      {focusedTarget.kind === 'part' && (
+                        <button type="button" className="chip focus-parent-chip"
+                          onClick={() => setFocusedTarget({ kind: 'structure', structureId: 'dura_falx_tentorium' })}>整个硬脑膜</button>
+                      )}
+                    </div>
                   </div>
-                  <div className="dual-segment-chips" role="group" aria-label="大脑镰与小脑幕切换">
+                  <div className="branch-chips" role="group" aria-label="硬脑膜细分结构切换">
                     {duraParts.map((part) => {
                       const active = focusedTarget.kind === 'part' && focusedTarget.partId === part.partId
                       return (
-                        <button key={part.partId} type="button" className="chip branch-chip ica-seg-chip"
+                        <button key={part.partId} type="button" className="chip branch-chip"
                           aria-pressed={active} title={part.name.zh}
                           onPointerEnter={() => setHoveredTarget({ kind: 'part', structureId: 'dura_falx_tentorium', partId: part.partId })}
                           onPointerLeave={() => setHoveredTarget(null)}

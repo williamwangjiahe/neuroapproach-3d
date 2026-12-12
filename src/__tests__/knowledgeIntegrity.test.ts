@@ -485,9 +485,9 @@ describe('clinical knowledge integrity', () => {
     expect(bicoronal.variantDuralOpening).toContain('双侧')
   })
 
-  it('covers all 187 neurovascular, cortical lobe, brainstem, deep anatomy, and cervical subparts without parentheses', () => {
-    expect(NEUROVASCULAR_SUBPARTS).toHaveLength(187)
-    expect(subpartsById.size).toBe(187)
+  it('covers all 194 neurovascular, cortical lobe, brainstem, deep anatomy, and cervical subparts without parentheses', () => {
+    expect(NEUROVASCULAR_SUBPARTS).toHaveLength(194)
+    expect(subpartsById.size).toBe(194)
     const subdividedParents = new Set([
       ...ANATOMY_CATALOG.filter(({ layer }) => ['arteries', 'veins', 'cranial_nerves'].includes(layer)).map(({ id }) => id),
       'cortex_left',
@@ -570,6 +570,13 @@ describe('clinical knowledge integrity', () => {
       'cerebellum::vermis-cerebellum',
       'dura_falx_tentorium::falx-cerebri',
       'dura_falx_tentorium::tentorium-cerebelli',
+      'dura_falx_tentorium::falx-cerebelli',
+      'dura_falx_tentorium::diaphragma-sellae',
+      'dura_falx_tentorium::clival-dura',
+      'dura_falx_tentorium::left-cavernous-sinus-dural-wall',
+      'dura_falx_tentorium::right-cavernous-sinus-dural-wall',
+      'dura_falx_tentorium::left-meckel-cave-dura',
+      'dura_falx_tentorium::right-meckel-cave-dura',
     ]) {
       expect(subpartsById.has(expectedPartId), expectedPartId).toBe(true)
     }

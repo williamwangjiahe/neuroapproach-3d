@@ -253,6 +253,32 @@ def loft_sheet(surface, thickness, axis):
                  np.vstack((front, front[:, ::-1] + count, rim)))
 
 
+def loft_annular_sheet(surface, thickness, axis=2):
+    """Give a closed-loop annular parametric sheet thickness (closed along axis 0)."""
+    n_u, n_v = surface.shape[:2]
+    index = np.arange(n_u * n_v).reshape(n_u, n_v)
+    next_u = (np.arange(n_u) + 1) % n_u
+    top = _quads(
+        index[:, :-1].ravel(),
+        index[next_u, :-1].ravel(),
+        index[next_u, 1:].ravel(),
+        index[:, 1:].ravel(),
+    )
+    count = index.size
+    outer_edge = index[:, -1]
+    outer_next = index[next_u, -1]
+    outer_rim = _quads(outer_edge, outer_edge + count, outer_next + count, outer_next)
+    inner_edge = index[:, 0]
+    inner_next = index[next_u, 0]
+    inner_rim = _quads(inner_edge, inner_next, inner_next + count, inner_edge + count)
+    vertices = surface.reshape(-1, 3)
+    offset = np.eye(3)[axis] * thickness / 2
+    return _mesh(
+        np.vstack((vertices + offset, vertices - offset)),
+        np.vstack((top, top[:, ::-1] + count, outer_rim, inner_rim)),
+    )
+
+
 def field_mesh(field, origin, spacing, level=0):
     vertices, faces, _, _ = marching_cubes(
         field, level, spacing=tuple(spacing), allow_degenerate=False,

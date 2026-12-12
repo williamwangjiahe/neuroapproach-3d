@@ -115,8 +115,15 @@ const mcaSeeds: readonly SubpartSeed[] = [
 export const NEUROVASCULAR_SUBPARTS: NeurovascularSubpartMeta[] = [
   ...bilateralSplitParents('cortex_left', 'cortex_right', cortexLobeSeeds),
   ...midline('dura_falx_tentorium', [
-    ['Falx cerebri', '大脑镰', 'Falx cerebri', '伸入大脑纵裂并上附于上矢状窦下壁，经前纵裂及经大脑镰对侧通道须避免误伤窦旁桥静脉与胼周动脉。', '#A6998F'],
-    ['Tentorium cerebelli', '小脑幕', 'Tentorium cerebelli', '分隔幕上枕颞底与幕下小脑上间隙，切开小脑幕缘前须明确滑车神经与岩上窦走行。', '#93857B'],
+    ['Falx cerebri', '大脑镰', 'Falx cerebri', '前附于鸡冠并沿额嵴及上矢状窦向后附着于窦汇，下缘游离于胼胝体上方、后连直窦，经纵裂通道须防范胼周动脉与窦旁桥静脉损伤。', '#A6998F'],
+    ['Tentorium cerebelli', '小脑幕', 'Tentorium cerebelli', '分隔幕上枕颞底与幕下小脑上间隙，外附横窦与岩上窦、内侧小脑幕切迹环绕中脑并沿滑车神经上方连至前岩床突褶皱。', '#93857B'],
+    ['Falx cerebelli', '小脑镰', 'Falx cerebelli', '居中线从窦汇下方沿枕骨内嵴向枕骨大孔延伸，分隔双侧小脑半球后内面并毗邻枕窦，枕下正中硬膜切开须保护中线静脉窦。', '#9B8D83'],
+    ['Diaphragma sellae', '鞍隔', 'Diaphragma sellae', '覆盖垂体窝顶部并在双侧移行于海绵窦顶壁，中央鞍隔孔供垂体柄穿行至下丘脑，经鼻蝶手术须辨认鞍隔下降与脑脊液漏界面。', '#B2A397'],
+    ['Clival dura', '斜坡硬膜', 'Clival dura', '贴覆斜坡背面骨质并与基底动脉、脑桥延髓及穿行 Dorello 管的展神经相邻，经鼻扩展斜坡及经岩入路硬膜切开须严密止血并护神经。', '#8B7F76'],
+  ]),
+  ...bilateral('dura_falx_tentorium', [
+    ['cavernous sinus dural wall', '海绵窦硬膜壁', 'cavernous sinus dural wall', '构成海绵窦外侧壁与后上动眼神经三角硬膜包膜，贴邻颈内动脉海绵窦段与穿行该壁的动眼、滑车及三叉神经分支。', '#9F9186'],
+    ['Meckel cave dura', '梅克尔腔硬膜囊', 'Meckel cave dura', '经岩骨尖三叉神经压迹形成囊状硬膜鞘包绕三叉神经半月节与神经根，Kawase 与经颅中窝硬膜剥离须辨认岩浅大神经及硬膜界面。', '#ABA095'],
   ]),
   ...bilateral('ventricles', [
     ['lateral ventricle', '侧脑室体部与前角', 'lateral ventricle body and frontal horn', '包含侧脑室额角、体部及三角区，前外侧邻尾状核头，内侧为透明隔，经纵裂经胼胝体进入须避让脉络丛与室间孔穹隆柱。', '#7FA7C9'],

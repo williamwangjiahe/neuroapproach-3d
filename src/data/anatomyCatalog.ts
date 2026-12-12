@@ -16,7 +16,7 @@ const descriptions = {
   cerebellum: [{ zh: '小脑', en: 'Cerebellum' }, '已细分为双侧小脑半球与中线小脑蚓部；小脑幕下小脑上通道沿小脑上表面行进，后正中入路经小脑延髓裂可减少蚓部损伤。'],
   pituitary_sella: [{ zh: '垂体与垂体柄', en: 'Pituitary gland and stalk' }, '已细分为垂体腺与垂体柄漏斗部；位于视交叉下方，双侧邻海绵窦、垂体上动脉穿支及颈内动脉。'],
   pineal: [{ zh: '松果体', en: 'Pineal gland' }, '位于第三脑室后壁，上方紧邻大脑内静脉与大脑大静脉复合体，前下方邻中脑顶盖及导水管。'],
-  dura_falx_tentorium: [{ zh: '大脑镰与小脑幕', en: 'Falx cerebri and tentorium' }, '已细分为大脑镰与小脑幕，支持分别隐藏或高亮以显露深部纵裂及幕下通道；凸面硬膜应以颅骨开窗区对应。'],
+  dura_falx_tentorium: [{ zh: '硬脑膜反折与颅底硬膜', en: 'Dural reflections and skull base dura' }, '已细分为大脑镰、小脑幕、小脑镰、鞍隔、斜坡硬膜及双侧海绵窦硬膜壁、梅克尔腔硬膜囊共 9 个硬膜分部，支持逐一隐藏或对比以观察纵裂、幕下与颅底通道。'],
   skull_vault: [{ zh: '颅盖', en: 'Calvaria' }, '用于教学切口与骨窗开窗叠加（按解剖模板包含枕骨鳞部与颞骨岩鳞移行区）；骨缝形态、个体骨厚与导静脉孔需结合术前薄层骨窗 CT。'],
   skull_base: [{ zh: '颅底', en: 'Cranial base' }, '展示眼眶缘、前中颅窝底、斜坡、翼突及与颅盖共同围成的后颅窝代表关系；乳突气房与内听道气化变异需结合薄层 CT。'],
   cervical_spine: [{ zh: '上颈椎', en: 'Upper cervical spine' }, '已细分为寰椎 C1 前后弓与侧块、枢椎 C2 齿突、C3–C4 椎骨及三个椎间盘共 7 个独立结构，为枕颈交界与远外侧入路提供稳定性参照。'],

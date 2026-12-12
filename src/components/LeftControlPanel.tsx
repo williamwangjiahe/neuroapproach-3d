@@ -248,13 +248,15 @@ function Layers({ open, onToggle, effectiveLeft }: {
             )}
             {layer.id === 'dura' && duraParts.length > 0 && (
               <div className="layer-subchips" role="group" aria-label="硬脑膜结构快速选择">
-                {duraParts.map((part) => (
-                  <button key={part.partId} type="button" className="chip branch-chip"
-                    aria-pressed={focusedTarget?.kind === 'part' && focusedTarget.partId === part.partId}
-                    onClick={() => selectSubpart({ kind: 'part', structureId: 'dura_falx_tentorium', partId: part.partId })}>
-                    {part.name.zh}
-                  </button>
-                ))}
+                {duraParts
+                  .filter((part) => part.side === 'midline' || part.side === sidePrefix)
+                  .map((part) => (
+                    <button key={part.partId} type="button" className="chip branch-chip"
+                      aria-pressed={focusedTarget?.kind === 'part' && focusedTarget.partId === part.partId}
+                      onClick={() => selectSubpart({ kind: 'part', structureId: 'dura_falx_tentorium', partId: part.partId })}>
+                      {part.name.zh.replace(/^[左右]侧/, '')}
+                    </button>
+                  ))}
               </div>
             )}
             {layer.id === 'deep' && (

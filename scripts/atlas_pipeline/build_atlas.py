@@ -229,20 +229,43 @@ def _build_neurovascular_only(output: Path):
                                          encoding="utf-8")
 
 
+def _build_dura_only(output: Path):
+    manifest = json.loads((ATLAS / "manifest.json").read_text(encoding="utf-8"))
+    for path in ATLAS.glob("*.glb"):
+        copyfile(path, output / path.name)
+    dura_entry = _export(output / "dura_falx_tentorium.glb", "dura_falx_tentorium", dura(), AUTHORED, AUTHORED_TERMS)
+    existing = {entry["id"]: entry for entry in manifest["structures"]}
+    merged = []
+    for key in STYLES:
+        entry = dura_entry if key == "dura_falx_tentorium" else existing[key]
+        if "sha256" not in entry:
+            entry = {**entry, "sha256": hashlib.sha256((output / entry["file"]).read_bytes()).hexdigest()[:12]}
+        merged.append(entry)
+    manifest["structures"] = merged
+    (output / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+                                         encoding="utf-8")
+
+
 def main():
-    neurovascular_only = "--neurovascular-only" in sys.argv[1:]
+    args = sys.argv[1:]
+    neurovascular_only = "--neurovascular-only" in args
+    dura_only = "--dura-only" in args
     CACHE.mkdir(parents=True, exist_ok=True)
     stage = CACHE / f"build-{uuid4().hex}"
     stage.mkdir()
     try:
-        if neurovascular_only:
+        if dura_only:
+            _build_dura_only(stage)
+        elif neurovascular_only:
             _build_neurovascular_only(stage)
         else:
             _build(stage)
         if not validate(stage):
             return 1
         ATLAS.mkdir(parents=True, exist_ok=True)
-        keys = CALIBRATED_NEUROVASCULAR_KEYS if neurovascular_only else STYLES
+        keys = ("dura_falx_tentorium",) if dura_only else (
+            CALIBRATED_NEUROVASCULAR_KEYS if neurovascular_only else STYLES
+        )
         for key in keys:
             copyfile(stage / f"{key}.glb", ATLAS / f"{key}.glb")
         copyfile(stage / "manifest.json", ATLAS / "manifest.json")
