@@ -1,6 +1,6 @@
 # NeuroApproach 3D — 仓库协作与同步规范
 
-每次对本仓库（`e:\Antigravity\手术入路选择`）进行功能开发、图谱校准、UI 调整或脚本优化时，均须完成以下闭环检查并保持 GitHub 仓库与文档同步：
+每次对本仓库（`e:\Antigravity\手术入路选择\neuroapproach-3d`）进行功能开发、图谱校准、UI 调整或脚本优化时，均须完成以下闭环检查并保持 GitHub 仓库与文档同步：
 
 ## 1. 核心不变量
 - **保留原始图谱基准**：`public/assets/atlas/*.glb` 与 `public/assets/atlas/manifest.json` 为标准 MNI152 RAS+ 未压缩基准文件，任何构建优化不得改写该目录（仅在 `dist/assets/atlas/` 产物阶段执行压缩）。
