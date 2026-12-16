@@ -121,6 +121,7 @@ npm run build
 ├── AGENTS.md                   # 仓库研发规范与 GitHub/README 同步清单
 ├── docs/
 │   ├── clinical_review_checklist.md # 18 病例 × 17 入路 × 37 切口及 Ribas 关键点校对台账
+│   ├── codex_github_sync_guide.md   # Codex GitHub 同步与推送交接指引
 │   ├── overlay_charts/         # 37 张 2D 正射规划图、总览图与 metrics.md
 │   └── preview_3d.png          # 3D 视口预览图
 ├── public/
