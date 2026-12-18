@@ -1,12 +1,45 @@
 :root {
-  --bg-0:#0E0F11; --bg-1:#16181B; --bg-2:#1E2125; --line:#2A2E33;
-  --text-1:#E8E6E1; --text-2:#A3A09A; --text-3:#6B6862;
-  --accent:#C9A46A; --primary-rec:#7FB59A; --corridor:#5FB3B3;
-  --risk:#F08A3C; --incision:#7B4BC9; --caution:#D9A441;
-  --font-ui:"Microsoft YaHei UI","PingFang SC","Noto Sans SC",sans-serif;
-  --font-term:"Source Serif 4",Georgia,serif;
-  --font-mono:"JetBrains Mono",Consolas,monospace;
-  --r-card:6px; --r-chip:4px; --ease:cubic-bezier(.65,0,.35,1);
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", sans-serif;
+  --font-term: "Source Serif 4", "New York", Georgia, serif;
+  --font-mono: "SF Mono", "JetBrains Mono", Consolas, monospace;
+
+  --bg-0: #0E0F11;
+  --bg-1: #14161A;
+  --bg-2: #1C1F25;
+  --bg-3: #242830;
+  --line: rgba(255, 255, 255, 0.085);
+  --line-strong: rgba(255, 255, 255, 0.15);
+  --line-brass: rgba(201, 164, 106, 0.44);
+  --text-1: #ECEAE4;
+  --text-2: #A6A39D;
+  --text-3: #706D67;
+  --accent: #C9A46A;
+  --accent-bright: #E2C38B;
+  --accent-soft: rgba(201, 164, 106, 0.14);
+  --accent-glow: rgba(201, 164, 106, 0.24);
+
+  --primary-rec: #7FB59A;
+  --corridor: #5FB3B3;
+  --risk: #F08A3C;
+  --incision: #7B4BC9;
+  --caution: #D9A441;
+
+  --r-modal: 16px;
+  --r-panel: 12px;
+  --r-card: 10px;
+  --r-control: 8px;
+  --r-chip: 6px;
+  --r-pill: 999px;
+
+  --glass-bg: linear-gradient(180deg, rgba(28, 31, 38, 0.80), rgba(18, 20, 24, 0.86));
+  --glass-blur: saturate(180%) blur(20px);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --shadow-pill: 0 2px 6px rgba(0, 0, 0, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  --shadow-hud: 0 14px 34px -6px rgba(0, 0, 0, 0.64), 0 2px 10px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-modal: 0 32px 80px -12px rgba(0, 0, 0, 0.82), 0 6px 20px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.09);
+
+  --ease-fluid: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 .term-en { font-family:var(--font-term); font-style:italic; font-size:.92em; color:var(--text-2); }
 [data-bilingual="off"] .term-en { display:none; }
